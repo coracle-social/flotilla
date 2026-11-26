@@ -16,5 +16,8 @@ export const navigate = async (path: string, {keepModal, ...options}: NavigateOp
 
   const dropped = await dropModals()
 
-  return goto(path, {...options, replaceState: options.replaceState && !dropped})
+  // As with SvelteKit's own links, going to the page that's already open replaces its entry.
+  const isCurrentUrl = new URL(path, location.href).href === location.href
+
+  return goto(path, {...options, replaceState: isCurrentUrl || (options.replaceState && !dropped)})
 }

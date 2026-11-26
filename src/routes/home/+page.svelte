@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {afterNavigate} from "$app/navigation"
   import Home from "@assets/icons/home.svg?dataurl"
   import Compass from "@assets/icons/compass.svg?dataurl"
   import Icon from "@lib/components/Icon.svelte"
@@ -14,6 +15,13 @@
   import {PLATFORM_RELAYS, ENABLE_HOSTING} from "@app/core/env"
 
   let element: Element | undefined = $state()
+
+  // Clicking Home while already here navigates to the same page.
+  afterNavigate(({from, to}) => {
+    if (from?.url.pathname === to?.url.pathname) {
+      element?.scrollTo({top: 0, behavior: "smooth"})
+    }
+  })
 </script>
 
 <Page>
