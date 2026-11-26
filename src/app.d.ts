@@ -17,6 +17,10 @@ declare global {
     }
     // interface Platform {}
   }
+
+  interface Window {
+    CapacitorWebFetch?: typeof fetch
+  }
 }
 
 export {}

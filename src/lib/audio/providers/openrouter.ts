@@ -9,7 +9,9 @@ export const makeOpenRouterProvider = ({getKey}: {getKey: () => string}): VoiceP
     body: BodyInit,
     {headers, signal}: {headers?: Record<string, string>; signal?: AbortSignal} = {},
   ) => {
-    const response = await fetch(`https://openrouter.ai/api/v1/${path}`, {
+    // Capacitor's fetch carries a POST's response over from native code as text, which corrupts the audio.
+    const webFetch = window.CapacitorWebFetch ?? fetch
+    const response = await webFetch(`https://openrouter.ai/api/v1/${path}`, {
       method: "POST",
       headers: {Authorization: `Bearer ${getKey()}`, ...headers},
       body,
