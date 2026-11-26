@@ -168,6 +168,12 @@ export const makeAuthorFeed = ({
 
   const older: Pager = {status, page: merged.older.page, settle: merged.older.settle}
 
+  // A timeline loads its first window on its own, and the rest of the feed pages back only when scrolled.
+  const addTimelines = (added: Timeline[]) => {
+    timelines.update($timelines => [...$timelines, ...added])
+    added.forEach(timeline => timeline.older.page().catch(error => console.error(error)))
+  }
+
   const startTimelines = (group: AuthorGroup) => {
     const filters = getFilters(group.authors)
     const byUrl = app.get().use(Events).byIdByUrl(filters)
@@ -186,8 +192,7 @@ export const makeAuthorFeed = ({
           const spare = group.spares.shift()
 
           if (spare && !controller.signal.aborted) {
-            timelines.update($timelines => [...$timelines, startTimeline(spare)])
-            older.page()
+            addTimelines([startTimeline(spare)])
           }
         },
       })
@@ -197,8 +202,7 @@ export const makeAuthorFeed = ({
 
   const addGroups = (groups: AuthorGroup[]) => {
     if (!controller.signal.aborted) {
-      timelines.update($timelines => [...$timelines, ...groups.flatMap(startTimelines)])
-      older.page()
+      addTimelines(groups.flatMap(startTimelines))
     }
   }
 
