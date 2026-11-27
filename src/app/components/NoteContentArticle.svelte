@@ -15,9 +15,9 @@
   const image = $derived(article.image())
 </script>
 
-<div class="flex flex-col gap-2">
+<div class="flex max-w-2xl flex-col gap-2">
   {#if image}
-    <img src={image} alt="" class="h-40 w-full rounded-2xl object-cover" />
+    <img src={image} alt="" class="h-48 w-full rounded-2xl object-cover" />
   {/if}
   {#if title}
     <p class="text-xl">{title}</p>

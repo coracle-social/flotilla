@@ -57,7 +57,7 @@
     }
 
     blockquote {
-      @apply border-line text-content-muted border-l-4 border-solid pl-4;
+      @apply border-primary text-content-muted border-l-4 border-solid pl-4;
     }
 
     table {
@@ -110,15 +110,6 @@
 
     li {
       @apply my-0;
-    }
-
-    /* Pull-quote: resets the base rule's left border/indent for a centered line. */
-    blockquote {
-      @apply text-content border-line my-2 border-0 border-y py-6 pl-0 text-xl leading-snug font-bold text-balance;
-
-      p {
-        @apply m-0;
-      }
     }
 
     img {
