@@ -6,6 +6,7 @@
     image: string
     topics: string[]
     content: string | object
+    publishedAt?: number
   }
 </script>
 
@@ -14,6 +15,7 @@
   import type {Snippet} from "svelte"
   import {writable} from "svelte/store"
   import {goto} from "$app/navigation"
+  import type {TextSerializer} from "@tiptap/core"
   import {now, randomId} from "@welshman/lib"
   import {getAddress} from "@welshman/util"
   import {Article} from "@welshman/domain"
@@ -46,20 +48,33 @@
     h?: string
     shareToChat?: boolean
     header: Snippet
+    initialValues?: Values
   }
 
-  const {url, h, shareToChat = false, header}: Props = $props()
+  let {url, h, shareToChat = false, header, initialValues}: Props = $props()
 
-  const draftKey = new DraftKey<Values>(`article:${url ?? ""}:${h ?? ""}`)
-  const initialValues = draftKey.get()
+  // An edit starts from the event, and saving it as a draft would carry it into the next article.
+  const editing = Boolean(initialValues)
+  const draftKey = editing ? undefined : new DraftKey<Values>(`article:${url ?? ""}:${h ?? ""}`)
+
+  if (draftKey) {
+    initialValues = draftKey.get()
+  }
 
   const coverInputId = randomId()
 
   const uploading = writable(false)
 
-  const back = () => (url ? goto(pages.articles.path({url})) : history.back())
+  const back = () => (url && !editing ? goto(pages.articles.path({url})) : history.back())
 
   const selectFiles = () => editor.then(ed => ed.commands.selectFiles())
+
+  // Markdown shows a bare url as a link, but an image an edit loaded already sits in markdown's syntax.
+  const serializeImage: TextSerializer = ({node, parent, index}) => {
+    const before = index > 0 ? (parent.child(index - 1).text ?? "") : ""
+
+    return before.endsWith("](") ? node.attrs.src : `![](${node.attrs.src})`
+  }
 
   const clearCover = () => {
     image = ""
@@ -101,7 +116,9 @@
       }
 
       const ed = await editor
-      const content = ed.getText({blockSeparator: "\n"}).trim()
+      const content = ed
+        .getText({blockSeparator: "\n", textSerializers: {image: serializeImage}})
+        .trim()
 
       if (!content) {
         return pushToast({
@@ -115,7 +132,7 @@
         .setContent(content)
         .setTitle(title)
         .setTopics(topics)
-        .setPublishedAt(now())
+        .setPublishedAt(initialValues?.publishedAt ?? now())
         .addTags(...ed.storage.nostr.getEditorTags())
 
       if (summary) {
@@ -138,9 +155,11 @@
         return pushToast({theme: "error", message: error})
       }
 
-      draftKey.clear()
+      draftKey?.clear()
 
-      if (url) {
+      if (editing) {
+        history.back()
+      } else if (url) {
         goto(pages.article.path({url, address: getAddress(publication.event)}))
       } else {
         history.back()
@@ -182,7 +201,7 @@
   })
 
   $effect(() => {
-    draftKey.set({d, title, summary, image, topics, content})
+    draftKey?.set({d, title, summary, image, topics, content})
   })
 </script>
 

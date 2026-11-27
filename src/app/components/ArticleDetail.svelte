@@ -4,6 +4,8 @@
   import {formatTimestamp} from "@welshman/lib"
   import {Article} from "@welshman/domain"
   import {getIdFilters} from "@welshman/util"
+  import Pen2 from "@assets/icons/pen-2.svg?dataurl"
+  import Icon from "@lib/components/Icon.svelte"
   import PageContent from "@lib/components/PageContent.svelte"
   import LoadingFallback from "@lib/components/LoadingFallback.svelte"
   import MenuButton from "@lib/components/MenuButton.svelte"
@@ -14,9 +16,12 @@
   import EventComments from "@app/components/EventComments.svelte"
   import EventMenu from "@app/components/EventMenu.svelte"
   import ReadingProgress from "@app/components/ReadingProgress.svelte"
+  import Link from "@app/components/Link.svelte"
   import {events, network} from "@app/core/plugins"
   import {reader} from "@app/core/domain"
+  import {user} from "@app/core/user"
   import {displayReadingTime} from "@app/areas/spaces/articles"
+  import * as pages from "@app/navigation/pages"
 
   type Props = {
     address: string
@@ -28,9 +33,23 @@
 
   const event = $events.one(address, relays).$
   const article = derived(event, $event => ($event ? reader(Article)($event) : undefined))
+  const editPath = $derived(
+    url ? pages.articleEdit.path({url, address}) : pages.networkArticleEdit.path({address, relays}),
+  )
 
   let contentElement = $state<Element>()
 </script>
+
+{#snippet editAction()}
+  {#if $event?.pubkey === $user.pubkey}
+    <li>
+      <Link href={editPath}>
+        <Icon size={4} icon={Pen2} />
+        Edit Article
+      </Link>
+    </li>
+  {/if}
+{/snippet}
 
 <ReadingProgress element={contentElement} />
 
@@ -50,7 +69,7 @@
                 </h1>
                 <MenuButton
                   component={EventMenu}
-                  componentProps={{url, noun: "Article", event: $event}}
+                  componentProps={{url, noun: "Article", event: $event, customActions: editAction}}
                   aria-label="Article options" />
               </div>
               {#if $article.summary()}

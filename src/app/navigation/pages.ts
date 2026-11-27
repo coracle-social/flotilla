@@ -290,17 +290,35 @@ export const article = defineRoute("/spaces/[relay]/articles/[address]", {
   title: ({address}) => readArticleTitle(address),
 })
 
+export const articleEdit = defineRoute("/spaces/[relay]/articles/[address]/edit", {
+  encode: encodeByAddress,
+  decode: decodeByAddress,
+  title: () => "Edit Article",
+})
+
+type NetworkArticleParams = {address: string; relays?: string[]}
+
+const encodeNaddr = ({address, relays = []}: NetworkArticleParams) => ({
+  naddr: Address.from(address, relays).toNaddr(),
+})
+
+const decodeNaddr = ({naddr}: {naddr: string}) => {
+  const address = tryCatch(() => Address.fromNaddr(naddr))
+
+  return {address: address?.toString() ?? "", relays: address?.relays ?? []}
+}
+
 // The same reader with no space behind it, for an article found on the network.
 export const networkArticle = defineRoute("/articles/[naddr]", {
-  encode: ({address, relays = []}: {address: string; relays?: string[]}) => ({
-    naddr: Address.from(address, relays).toNaddr(),
-  }),
-  decode: ({naddr}) => {
-    const address = tryCatch(() => Address.fromNaddr(naddr))
-
-    return {address: address?.toString() ?? "", relays: address?.relays ?? []}
-  },
+  encode: encodeNaddr,
+  decode: decodeNaddr,
   title: ({address}) => readArticleTitle(address),
+})
+
+export const networkArticleEdit = defineRoute("/articles/[naddr]/edit", {
+  encode: encodeNaddr,
+  decode: decodeNaddr,
+  title: () => "Edit Article",
 })
 
 export const library = defineRoute("/spaces/[relay]/library", {
@@ -390,7 +408,9 @@ const pageRoutes: Record<PageId, PageRoute> = {
   [articleCreate.id]: articleCreate,
   [networkArticleCreate.id]: networkArticleCreate,
   [article.id]: article,
+  [articleEdit.id]: articleEdit,
   [networkArticle.id]: networkArticle,
+  [networkArticleEdit.id]: networkArticleEdit,
   [library.id]: library,
   [board.id]: board,
   [settingsAbout.id]: settingsAbout,
