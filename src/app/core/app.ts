@@ -15,6 +15,7 @@ import {
   SearchRelayLists,
   User,
   appPolicyCacheDecrypt,
+  appPolicyConnectivity,
   appPolicyLogSignerMethods,
   appPolicyRelayStats,
   appPolicyWraps,
@@ -32,6 +33,7 @@ import {
 export const appPolicies: AppPolicy[] = [
   appPolicyWraps,
   appPolicyRelayStats,
+  appPolicyConnectivity,
   appPolicyCacheDecrypt,
   appPolicyLogSignerMethods,
 ]
