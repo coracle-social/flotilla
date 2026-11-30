@@ -1,14 +1,16 @@
 <script lang="ts">
   import type {Component as SvelteComponent} from "svelte"
   import type {Readable} from "svelte/store"
+  import {onMount} from "svelte"
   import {fly} from "svelte/transition"
   import cx from "classnames"
   import {throttle, clamp} from "@welshman/lib"
+  import type {SuggestionSearch} from "@welshman/editor"
   import {preventDefault, stopPropagation} from "@lib/html"
 
   type Props = {
     term: Readable<string>
-    search: (term: string) => string[]
+    search: SuggestionSearch
     select: (value: string) => void
     component: SvelteComponent<{value: string}>
     style?: string
@@ -26,9 +28,23 @@
 
   let index = $state(0)
   let items: string[] = $state([])
+  let controller = new AbortController()
 
-  const populateItems = throttle(300, (term: string) => {
-    items = term ? search(term).slice(0, 5) : []
+  const populateItems = throttle(300, async (term: string) => {
+    controller.abort()
+    controller = new AbortController()
+
+    const {signal} = controller
+
+    try {
+      const values = term ? await search(term, signal) : []
+
+      items = values.slice(0, 5)
+    } catch (error) {
+      if (!signal.aborted) {
+        console.error(error)
+      }
+    }
   })
 
   const setIndex = (newIndex: number) => {
@@ -74,6 +90,8 @@
   $effect(() => {
     populateItems($term)
   })
+
+  onMount(() => () => controller.abort())
 </script>
 
 <div transition:fly|local={{duration: 200}} class="tiptap-suggestions" {style}>

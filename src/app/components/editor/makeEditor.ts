@@ -70,9 +70,11 @@ export const makeEditor = async ({
   // When given, `/` at the start of the composer suggests commands scoped to this target
   commandTarget?: CommandScopeTarget
 }) => {
+  const profileSearch = fromApp($app => $app.use(Profiles).getSearch())
+
   const searchProfiles = derived(
     [
-      fromApp($app => $app.use(Profiles).getSearch()),
+      profileSearch,
       throttled(
         800,
         fromApp($app => $app.use(RelayMemberLists).forUrl(url ?? "")),
@@ -81,8 +83,11 @@ export const makeEditor = async ({
     ([$profileSearch, $spaceMembers]) => {
       const memberPubkeys = new Set($spaceMembers?.pubkeys())
 
-      return (term: string) =>
-        sortBy(pubkey => (memberPubkeys.has(pubkey) ? 0 : 1), $profileSearch.searchValues(term))
+      return async (term: string, signal: AbortSignal) => {
+        const pubkeys = await $profileSearch.searchValuesAsync(term, signal)
+
+        return sortBy(pubkey => (memberPubkeys.has(pubkey) ? 0 : 1), pubkeys)
+      }
     },
   )
 
@@ -215,7 +220,7 @@ export const makeEditor = async ({
 
     // Each build of the search indexes every profile, so the names share one
     if (names.length > 0) {
-      const search = get(searchProfiles)
+      const search = get(profileSearch).searchValues
       const tr = view.state.tr
 
       // Backwards, so a replacement never moves a range this still has to visit.
@@ -332,7 +337,8 @@ export const makeEditor = async ({
                 return [
                   MentionSuggestion({
                     editor: this.editor,
-                    search: (term: string) => get(searchProfiles)(term),
+                    search: (term: string, signal: AbortSignal) =>
+                      get(searchProfiles)(term, signal),
                     getRelays: (pubkey: string) => relayLists.get().writeUrls(pubkey).get(),
                     updateSignal: searchProfiles,
                     createSuggestion: (value: string) => {

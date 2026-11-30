@@ -29,7 +29,8 @@
 
   const profileSearch = $profiles.getSearch()
 
-  const search = (term: string) => $profileSearch.searchValues(term)
+  const search = (term: string, signal: AbortSignal) =>
+    $profileSearch.searchValuesAsync(term, signal)
 
   const selectPubkey = (pubkey: string) => {
     term.set("")

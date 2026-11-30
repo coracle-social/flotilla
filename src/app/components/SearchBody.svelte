@@ -34,6 +34,7 @@
   const profileSearch = $profiles.getSearch()
 
   let term = $state("")
+  let people = $state<string[]>([])
   let results = $state<TrustedEvent[]>([])
   let loading = $state(false)
   let controller: AbortController | undefined
@@ -107,15 +108,31 @@
     goToEvent(event, {keepFocus: true})
   }
 
-  const people = $derived.by(() => {
-    const memberSet = members && new Set(members)
-    // An empty term matches every profile there is, which is not what an unused search looks like
-    const matches = term ? $profileSearch.searchValues(term) : []
-
-    return matches.filter(pubkey => !memberSet || memberSet.has(pubkey)).slice(0, 10)
-  })
-
   const eventsByAge = $derived(groupBy(e => getAgeSection(e.created_at), results))
+
+  // Searching every profile takes a while, so the last term's people stay until this term's arrive
+  $effect(() => {
+    const peopleController = new AbortController()
+    const memberSet = members && new Set(members)
+
+    if (term) {
+      $profileSearch.searchValuesAsync(term, peopleController.signal).then(
+        matches => {
+          people = matches.filter(pubkey => !memberSet || memberSet.has(pubkey)).slice(0, 10)
+        },
+        error => {
+          if (!peopleController.signal.aborted) {
+            console.error(error)
+          }
+        },
+      )
+    } else {
+      // An empty term matches every profile there is, which is not what an unused search looks like
+      people = []
+    }
+
+    return () => peopleController.abort()
+  })
 
   onMount(() => () => controller?.abort())
 </script>
