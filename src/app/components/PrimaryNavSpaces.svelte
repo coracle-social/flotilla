@@ -1,6 +1,8 @@
 <script lang="ts">
   import cx from "classnames"
   import {identity} from "@welshman/lib"
+  import Compass from "@assets/icons/nav/compass.png"
+  import Icon from "@lib/components/Icon.svelte"
   import ImageIcon from "@lib/components/ImageIcon.svelte"
   import Divider from "@lib/components/Divider.svelte"
   import DragList from "@lib/components/DragList.svelte"
@@ -63,6 +65,13 @@
           <PrimaryNavItemSpace {url} />
         {/snippet}
       </DragList>
+      <PrimaryNavItem
+        href="/spaces"
+        title="All Spaces"
+        prefix="no-highlight"
+        aria-label="All Spaces">
+        <Icon icon={Compass} size={10} />
+      </PrimaryNavItem>
     </div>
   {/each}
 </div>

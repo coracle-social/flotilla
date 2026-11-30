@@ -1,7 +1,6 @@
 <script lang="ts">
   import type {Snippet} from "svelte"
   import Bookmark from "@assets/icons/nav/bookmark.png"
-  import Compass from "@assets/icons/nav/compass.png"
   import Letter from "@assets/icons/nav/letter.png"
   import Magnifier from "@assets/icons/nav/magnifier.png"
   import UserRounded from "@assets/icons/user-rounded.svg?dataurl"
@@ -64,15 +63,6 @@
         <ImageIcon alt="Settings" src={UserRounded} class="rounded-full" size={8} />
       {/if}
     </PrimaryNavItem>
-    {#if PLATFORM_RELAYS.length === 0}
-      <PrimaryNavItem
-        href="/spaces"
-        title="All Spaces"
-        prefix="no-highlight"
-        aria-label="All Spaces">
-        <Icon icon={Compass} size={10} />
-      </PrimaryNavItem>
-    {/if}
     <PrimaryNavItem
       title="Messages"
       aria-label="Messages"
@@ -118,11 +108,6 @@
           notification={$unreadDots.has("/chat")}>
           <Icon icon={Letter} size={8} />
         </PrimaryNavItem>
-        {#if PLATFORM_RELAYS.length === 0}
-          <PrimaryNavItem href="/spaces" aria-label="All Spaces">
-            <Icon icon={Compass} size={8} />
-          </PrimaryNavItem>
-        {/if}
       </div>
       <PrimaryNavItem onclick={showSettingsMenu} aria-label="Settings">
         {#if $userProfile?.picture()}
