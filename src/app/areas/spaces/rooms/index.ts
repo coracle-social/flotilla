@@ -12,7 +12,7 @@ import {
 } from "@welshman/util"
 import {registerRetention} from "@app/core/database"
 import {registerSync, syncEach} from "@app/core/sync"
-import {currentSpaceUrls, syncedSpaceUrls} from "@app/navigation/history"
+import {servedCurrentSpaceUrls, servedSpaceUrls} from "@app/areas/spaces/sync"
 import {syncCurrentSpaceRooms, syncSpaceRooms} from "@app/areas/spaces/rooms/sync"
 
 export * from "@app/areas/spaces/rooms/room"
@@ -22,8 +22,8 @@ export * from "@app/areas/spaces/rooms/search"
 export * from "@app/areas/spaces/rooms/transcript"
 
 export const registerRooms = () => {
-  registerSync(() => syncEach(syncedSpaceUrls, syncSpaceRooms))
-  registerSync(() => syncEach(currentSpaceUrls, syncCurrentSpaceRooms))
+  registerSync(() => syncEach(servedSpaceUrls, syncSpaceRooms))
+  registerSync(() => syncEach(servedCurrentSpaceUrls, syncCurrentSpaceRooms))
 
   registerRetention({
     match: event =>

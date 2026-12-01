@@ -1,16 +1,31 @@
+import {derived} from "svelte/store"
 import {ago, WEEK} from "@welshman/lib"
 import {DELETE, POLL_RESPONSE, REPORT} from "@welshman/util"
 import type {Filter} from "@welshman/util"
 import {makeCommentFilter} from "@lib/util"
 import {network, relays} from "@app/core/plugins"
 import {REACTION_KINDS} from "@app/core/env"
+import {servedRelays} from "@app/core/relays"
 import {pullAndListen, syncEach} from "@app/core/sync"
 import {CONTENT_KINDS} from "@app/tools/content"
-import {currentSpaceUrls} from "@app/navigation/history"
-import {userSpaceUrls} from "@app/core/user"
+import {currentSpaceUrls, syncedSpaceUrls} from "@app/navigation/history"
+import {activeSpaceUrls, userSpaceUrls} from "@app/core/user"
+
+// The user's spaces, and the one on screen once its relay has served a read, so a paid or closed relay isn't asked for content it won't give.
+export const servedSpaceUrls = derived(
+  [syncedSpaceUrls, activeSpaceUrls, servedRelays],
+  ([$syncedSpaceUrls, $activeSpaceUrls, $servedRelays]) =>
+    $syncedSpaceUrls.filter(url => $activeSpaceUrls.includes(url) || $servedRelays.has(url)),
+)
+
+export const servedCurrentSpaceUrls = derived(
+  [currentSpaceUrls, servedSpaceUrls],
+  ([$currentSpaceUrls, $servedSpaceUrls]) =>
+    $currentSpaceUrls.filter(url => $servedSpaceUrls.includes(url)),
+)
 
 export const syncCurrentSpace = (filters: Filter[]) =>
-  syncEach(currentSpaceUrls, url => pullAndListen(url, filters))
+  syncEach(servedCurrentSpaceUrls, url => pullAndListen(url, filters))
 
 export const syncSpaceRelays = () => {
   const unsubscribeCurrent = currentSpaceUrls.subscribe($currentSpaceUrls => {

@@ -16,6 +16,7 @@ import {
   isRelayOk,
   matchReason,
 } from "@welshman/net"
+import {withGetter} from "@welshman/store"
 import {BlockedRelayLists, RelayStats} from "@welshman/app"
 import type {IApp} from "@welshman/app"
 import {appPolicies, fromApp} from "@app/core/app"
@@ -44,6 +45,9 @@ export type RelayAccess =
 
 // Relays that refused several requests in a row, with the reason they gave last.
 const deniedRelays = writable<Record<string, string>>({})
+
+// Relays that have served a read this session, which a relay turning the session away never does.
+export const servedRelays = withGetter(writable(new Set<string>()))
 
 // A socket open for five seconds that was asked something and has heard nothing since it opened isn't answering.
 const isUnresponsive = (socket: Socket, stats: Maybe<RelayStatsItem>) =>
@@ -179,11 +183,10 @@ const makeBlockPolicy = ($app: IApp) => (socket: Socket) => {
   }
 }
 
-const isServed = (message: RelayMessage) =>
-  isRelayEvent(message) ||
-  isRelayEose(message) ||
-  isRelayNegMsg(message) ||
-  (isRelayOk(message) && message[2])
+const isRead = (message: RelayMessage) =>
+  isRelayEvent(message) || isRelayEose(message) || isRelayNegMsg(message)
+
+const isServed = (message: RelayMessage) => isRead(message) || (isRelayOk(message) && message[2])
 
 // A read refused for access is about the session, since a REQ carries nothing to object to.
 const isAccessRefusal = (message: RelayMessage) =>
@@ -212,6 +215,11 @@ const denialPolicy = (socket: Socket) => {
   }
 
   const onReceive = (message: RelayMessage) => {
+    // An accepted sign-in or write says nothing about whether the relay will serve reads
+    if (isRead(message) && !servedRelays.get().has(socket.url)) {
+      servedRelays.update($served => new Set([...$served, socket.url]))
+    }
+
     if (isServed(message)) {
       allow()
     } else if (isAccessRefusal(message)) {
