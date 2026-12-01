@@ -87,6 +87,10 @@ export class EventDatabase {
       await this.sqlite.call("idle")
       await this.sqlite.evict([{ids}])
     }
+
+    // Pages freed by earlier sweeps count too, so this runs whether or not anything went now
+    await this.sqlite.call("idle")
+    await this.sqlite.vacuum()
   }
 
   // Read the wrap index back, and keep its table in step from then on.
