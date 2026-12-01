@@ -14,7 +14,7 @@ import {Handles, Plaintext, Relays, RelayStats, Zappers} from "@welshman/app"
 import type {AppOptions, AppPolicy, IApp, MapPlugin} from "@welshman/app"
 import {appPolicies} from "@app/core/app"
 import {EventDatabase} from "@app/core/database"
-import type {PluginItems} from "@app/core/database.plugins"
+import type {PluginItems} from "@app/core/database"
 
 type StringStorage = {
   get: (key: string) => Promise<Maybe<string>>
