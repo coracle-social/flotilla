@@ -8,14 +8,13 @@ import {
   removeUndefined,
   secondsToDate,
   sortBy,
-  uniqBy,
 } from "@welshman/lib"
 import type {Maybe} from "@welshman/lib"
 import {getIdAndAddress, getIdFilters} from "@welshman/util"
-import type {TrustedEvent} from "@welshman/util"
+import type {EventRef, TrustedEvent} from "@welshman/util"
 import {Events} from "@welshman/app"
 import type {IApp} from "@welshman/app"
-import {observeEventsById, synced, throttled} from "@welshman/store"
+import {observeEventsById, synced, throttled, withGetter} from "@welshman/store"
 import {app} from "@app/core/app"
 import {kv} from "@app/core/storage"
 import {latestActivityByPath, unreadPaths} from "@app/tools/activity"
@@ -83,15 +82,33 @@ const getNoteResolver = ($app: IApp) => {
   return resolver
 }
 
-// Asks for every note on each arrival, since the resolver retries a miss only when asked, and emits the set as a string.
-const noteKeys = derived([app, throttled(ms(1), taggedEvents)], ([$app, $events]) => {
-  const refs = uniqBy(ref => ref.getAddressOrId(), removeUndefined($events.map(getNoteRef)))
+// The notes the tagged events are about, by id or address, which the home rule keeps beside them.
+export const noteRefsByKey = withGetter(
+  derived(throttled(ms(1), taggedEvents), $events => {
+    const refsByKey = new Map<string, EventRef>()
 
-  if (refs.length > 0) {
-    getNoteResolver($app).resolve(refs.map(ref => ({ref})))
+    for (const ref of removeUndefined($events.map(getNoteRef))) {
+      const key = ref.getAddressOrId()
+
+      if (key && !refsByKey.has(key)) {
+        refsByKey.set(key, ref)
+      }
+    }
+
+    return refsByKey
+  }),
+)
+
+export const isActivityNote = (event: TrustedEvent) =>
+  getIdAndAddress(event).some(key => noteRefsByKey.get().has(key))
+
+// Asks for every note on each arrival, since the resolver retries a miss only when asked, and emits the set as a string.
+const noteKeys = derived([app, noteRefsByKey], ([$app, $refsByKey]) => {
+  if ($refsByKey.size > 0) {
+    getNoteResolver($app).resolve([...$refsByKey.values()].map(ref => ({ref})))
   }
 
-  return JSON.stringify(removeUndefined(refs.map(ref => ref.getAddressOrId())))
+  return JSON.stringify([...$refsByKey.keys()])
 })
 
 // A ref names its note by id or by address, so the map answers to either.
