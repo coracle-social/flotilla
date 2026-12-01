@@ -239,13 +239,18 @@ class PluginCaches {
     })
   }
 
-  private initRelays = () =>
-    this.persistMapPlugin(
+  // The app renders before this read, so a document it fetched meanwhile is newer than the cached one
+  private initRelays = () => {
+    const relays = this.app.use(Relays)
+
+    return this.persistMapPlugin(
       "relays",
-      this.app.use(Relays),
-      (row: RelayInfo & {url: string}) => [row.url, new Relay(row.url, row)],
+      relays,
+      (row: RelayInfo & {url: string}) =>
+        relays.get(row.url) ? undefined : [row.url, new Relay(row.url, row)],
       (_url, relay) => ({...relay}),
     )
+  }
 
   private initRelayStats = () =>
     this.persistMapPlugin(

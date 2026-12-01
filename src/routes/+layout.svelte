@@ -39,7 +39,7 @@
   import {setupShareIntents} from "@app/components/flows/share"
   import {setupWebViewDownloads} from "@app/shell/downloads"
   import {setupAudioPlayback} from "@lib/audio/playback"
-  import {syncApplicationData} from "@app/core/sync"
+  import {stopApplicationData, syncApplicationData} from "@app/core/sync"
   import {shouldUnwrap} from "@app/areas/messages"
   import * as env from "@app/core/env"
   import {flTheme, syncTheme, theme} from "@app/tools/theme"
@@ -127,9 +127,6 @@
 
     await migratePushState()
 
-    // Wait for the caches sync reads from only
-    await pluginCaches.get()?.ready
-
     // Handle warm and cold start deep links
     unsubscribers.push(await setupDeepLinks())
 
@@ -137,7 +134,7 @@
     unsubscribers.push(closeDatabase)
 
     // History, navigation, application data
-    unsubscribers.push(setupHistory(), setupAnalytics(), syncApplicationData())
+    unsubscribers.push(setupHistory(), setupAnalytics())
 
     // Listen for links shared into the app from elsewhere on the device
     unsubscribers.push(setupShareIntents())
@@ -163,16 +160,25 @@
     // Initialize background notifications
     unsubscribers.push(syncPush(), syncReminders())
 
-    // Wait for the new app's caches the way startup does, so sync reconciles against cached events.
+    // Sync reconciles against the plugin caches, so it waits for them while the app renders, and for a new app's.
     let currentApp = app.get()
+    let isStopped = false
 
     const resync = async () => {
       await pluginCaches.get()?.ready
 
-      syncApplicationData()
+      if (!isStopped) {
+        syncApplicationData()
+      }
     }
 
+    resync()
+
     unsubscribers.push(
+      () => {
+        isStopped = true
+        stopApplicationData()
+      },
       app.subscribe(nextApp => {
         if (nextApp !== currentApp) {
           currentApp = nextApp

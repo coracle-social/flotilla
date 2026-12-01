@@ -76,15 +76,15 @@ export const syncEach = (
 
 let unsubscribe: Unsubscriber | undefined
 
+export const stopApplicationData = () => {
+  unsubscribe?.()
+  unsubscribe = undefined
+}
+
 export const syncApplicationData = () => {
   unsubscribe?.()
 
   const unsubscribers = syncs.map(call)
 
   unsubscribe = () => unsubscribers.forEach(call)
-
-  return () => {
-    unsubscribe?.()
-    unsubscribe = undefined
-  }
 }
