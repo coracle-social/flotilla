@@ -1,5 +1,5 @@
 import {derived} from "svelte/store"
-import {append, int, poll, remove, MONTH} from "@welshman/lib"
+import {append, int, remove, MONTH} from "@welshman/lib"
 import {APP_DATA, matchFilter} from "@welshman/util"
 import {projectFrom, withGetter} from "@welshman/store"
 import type {Projection} from "@welshman/store"
@@ -110,21 +110,10 @@ export const userSettingsValues = withGetter(fromApp($app => $app.use(Settings).
 // Settings arrive from an encrypted APP_DATA event, so the form adopts them while it is still pristine.
 export const createSettingsForm = () => createForm(userSettingsValues)
 
-// A send reads the delay when it is clicked, and the settings event is readable only once it decrypts.
 export const loadSendDelay = async () => {
   const $app = app.get()
-  const {pubkey} = User.require($app)
-  const decrypted = () => Boolean($app.use(Settings).get(pubkey))
 
-  if (!decrypted()) {
-    await $app.use(Settings).load(pubkey)
-
-    const stored = await $app.repository.count([{...settingsFilter, authors: [pubkey]}])
-
-    if (stored > 0) {
-      await poll({interval: 30, condition: decrypted, signal: AbortSignal.timeout(3000)})
-    }
-  }
+  await $app.use(Settings).load(User.require($app).pubkey)
 
   return userSettingsValues.get().send_delay
 }
