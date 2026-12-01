@@ -42,7 +42,7 @@
   import {syncApplicationData} from "@app/core/sync"
   import {shouldUnwrap} from "@app/areas/messages"
   import * as env from "@app/core/env"
-  import {applySavedTheme, flTheme, syncTheme, theme} from "@app/tools/theme"
+  import {flTheme, syncTheme, theme} from "@app/tools/theme"
   import {checked, syncChecked, syncCheckedRemote} from "@app/tools/checked"
   import {pendingCheckouts} from "@app/tools/spaces"
   import {unreadCount, backgroundUnreadCount} from "@app/tools/activity"
@@ -60,7 +60,6 @@
   const {children}: LayoutProps = $props()
 
   registerAll()
-  applySavedTheme()
 
   // Add stuff to window for convenience
   Object.assign(window, {
@@ -105,6 +104,10 @@
 
     // Attach the user before anything reads or decrypts on their behalf
     unsubscribers.push(await restoreSession())
+
+    // As early as it can run, since the text size it mirrors comes from the user's settings
+    await Promise.all([theme.ready, flTheme.ready])
+    unsubscribers.push(syncTheme())
 
     // Set up logging, and logout in another tab
     unsubscribers.push(setupLogging(), syncLogout())
@@ -180,9 +183,6 @@
 
     // Listen for signer errors, report to user via toast
     unsubscribers.push(syncSignerAlerts())
-
-    // Sync theme and font size
-    unsubscribers.push(syncTheme())
 
     return () => unsubscribers.forEach(lib.call)
   })

@@ -1,6 +1,6 @@
 import twColors from "tailwindcss/colors"
 import {debounce} from "throttle-debounce"
-import {derived, get, readable} from "svelte/store"
+import {derived, readable} from "svelte/store"
 import {call, hash} from "@welshman/lib"
 import {synced} from "@welshman/store"
 import {FL_THEME} from "@app/core/env"
@@ -64,21 +64,9 @@ export const activeTheme = derived([theme, prefersDark], ([$theme, $prefersDark]
   return $theme
 })
 
-// The stores syncTheme mirrors load well after first paint, so stamp their last values first.
-export const applySavedTheme = () => {
-  const savedTheme = localStorage.getItem("theme")
-  const initialTheme =
-    savedTheme === "light" || savedTheme === "dark"
-      ? savedTheme
-      : get(prefersDark)
-        ? "dark"
-        : "light"
-
-  document.documentElement.style.fontSize = `${localStorage.getItem("font-size") || 1.1}rem`
-  document.documentElement.style.colorScheme = initialTheme
-  document.body.setAttribute("data-fl-theme", localStorage.getItem("fl-theme") || FL_THEME)
-  document.body.setAttribute("data-theme", initialTheme)
-}
+// The splash paints this before any styles load, so it matches the app the next time it starts
+const rememberBackground = () =>
+  localStorage.setItem("background", getComputedStyle(document.body).backgroundColor)
 
 export const syncTheme = () => {
   const unsubscribers = [
@@ -86,10 +74,12 @@ export const syncTheme = () => {
       localStorage.setItem("theme", $activeTheme)
       document.body.setAttribute("data-theme", $activeTheme)
       document.documentElement.style.colorScheme = $activeTheme
+      rememberBackground()
     }),
     flTheme.subscribe($flTheme => {
       localStorage.setItem("fl-theme", $flTheme)
       document.body.setAttribute("data-fl-theme", $flTheme)
+      rememberBackground()
     }),
     userSettingsValues.subscribe(
       debounce(100, $settings => {

@@ -21,14 +21,26 @@
     await resetSession()
   }
 
+  // The splash in app.html stays up until startup ends, so its pulse never restarts
+  const removeSplash = () => document.getElementById("splash")?.remove()
+
   if (error) {
     console.error(error)
   }
 
+  $effect(() => {
+    if (error || stalled) {
+      removeSplash()
+    }
+  })
+
   onMount(() => {
     const timeout = setTimeout(() => (stalled = true), ms(10))
 
-    return () => clearTimeout(timeout)
+    return () => {
+      clearTimeout(timeout)
+      removeSplash()
+    }
   })
 </script>
 
