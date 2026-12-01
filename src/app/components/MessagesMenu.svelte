@@ -12,7 +12,8 @@
   import {HIDE_NOSTR} from "@app/core/env"
   import {pushModal} from "@app/navigation/dialogs"
   import {setChecked} from "@app/tools/checked"
-  import {alertSettings, updateAlertSettings} from "@app/tools/alerts/settings"
+  import {setMessageNotifications, userNotificationSettings} from "@app/tools/alerts/preferences"
+  import {pushToast} from "@app/navigation/toast"
 
   type Props = {
     onClick: () => void
@@ -22,7 +23,26 @@
 
   const markAsRead = () => setChecked("/chat/*")
 
-  const toggleAlerts = () => updateAlertSettings({messages: !$alertSettings.messages})
+  const isAlerting = $derived($userNotificationSettings.messages.level === "all")
+
+  const showError = () =>
+    pushToast({theme: "error", message: "Failed to change your message alerts."})
+
+  // The label follows the change at once, and a relay failure is reported afterwards.
+  const toggleAlerts = async () => {
+    try {
+      const publication = await setMessageNotifications(isAlerting ? "off" : "all")
+
+      publication.settled().then(({state}) => {
+        if (state.stage === "failed") {
+          showError()
+        }
+      })
+    } catch (error) {
+      console.error(error)
+      showError()
+    }
+  }
 
   const showRelays = () =>
     pushModal(RelayList, {
@@ -44,7 +64,7 @@
   </li>
   <li>
     <Button onclick={toggleAlerts}>
-      {#if $alertSettings.messages}
+      {#if isAlerting}
         <Icon size={4} icon={BellOff} />
         Disable alerts
       {:else}

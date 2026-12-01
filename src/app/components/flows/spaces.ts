@@ -7,6 +7,7 @@ import SpaceRedirect from "@app/components/SpaceRedirect.svelte"
 import SpaceTrustRelay from "@app/components/SpaceTrustRelay.svelte"
 import SpaceUnreachable from "@app/components/SpaceUnreachable.svelte"
 import {app} from "@app/core/app"
+import {userNotificationSettings} from "@app/tools/alerts/preferences"
 import {
   addSpace,
   getPendingCheckout,
@@ -22,7 +23,7 @@ import {pushToast} from "@app/navigation/toast"
 // Paying for a space is consent to add it, so a payment that lands adds the space without asking.
 const addPaidSpace = async (url: string) => {
   try {
-    await addSpace(url, true)
+    await addSpace(url, userNotificationSettings.get().spaces.level)
     pushToast({message: "Welcome to the space!"})
   } catch (e) {
     console.error(e)

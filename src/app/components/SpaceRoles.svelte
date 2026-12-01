@@ -12,7 +12,7 @@
   import ModalTitle from "@lib/components/ModalTitle.svelte"
   import ModalSubtitle from "@lib/components/ModalSubtitle.svelte"
   import ModalFooter from "@lib/components/ModalFooter.svelte"
-  import RelayName from "@app/components/RelayName.svelte"
+  import RelayLabel from "@app/components/RelayLabel.svelte"
   import RoleCreate from "@app/components/RoleCreate.svelte"
   import RoleItem from "@app/components/RoleItem.svelte"
   import SpaceRoleMenu from "@app/components/SpaceRoleMenu.svelte"
@@ -40,7 +40,7 @@
   <ModalBody>
     <ModalHeader>
       <ModalTitle>Manage Roles</ModalTitle>
-      <ModalSubtitle>on <RelayName {url} class="text-primary" /></ModalSubtitle>
+      <ModalSubtitle>on <RelayLabel {url} class="text-primary" /></ModalSubtitle>
     </ModalHeader>
     {#if roles.length === 0}
       <div class="card bg-surface p-4 text-sm opacity-70">

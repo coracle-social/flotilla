@@ -41,7 +41,7 @@
   <ModalBody>
     <ModalHeader>
       <ModalTitle>Can't reach this space</ModalTitle>
-      <ModalSubtitle><RelayLabel {url} /></ModalSubtitle>
+      <ModalSubtitle><RelayLabel {url} class="text-primary" /></ModalSubtitle>
     </ModalHeader>
     <p>
       {#if reason === "silent"}

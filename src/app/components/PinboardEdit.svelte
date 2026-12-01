@@ -16,7 +16,7 @@
   import ModalFooter from "@lib/components/ModalFooter.svelte"
   import StringMultiInput from "@lib/components/StringMultiInput.svelte"
   import ImageInputButton from "@app/components/ImageInputButton.svelte"
-  import RelayName from "@app/components/RelayName.svelte"
+  import RelayLabel from "@app/components/RelayLabel.svelte"
   import {writer} from "@app/core/domain"
   import {navigate} from "@app/navigation/navigate"
   import * as pages from "@app/navigation/pages"
@@ -88,7 +88,7 @@
   <ModalBody>
     <ModalHeader>
       <ModalTitle>{board ? "Edit Shelf" : "Create Shelf"}</ModalTitle>
-      <ModalSubtitle>on <RelayName {url} class="text-primary" /></ModalSubtitle>
+      <ModalSubtitle>on <RelayLabel {url} class="text-primary" /></ModalSubtitle>
     </ModalHeader>
     <Field>
       {#snippet label()}

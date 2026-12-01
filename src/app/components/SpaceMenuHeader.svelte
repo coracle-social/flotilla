@@ -10,9 +10,13 @@
   import SpaceMenuActions from "@app/components/SpaceMenuActions.svelte"
   import RelayName from "@app/components/RelayName.svelte"
   import {deriveSpaceActionItems} from "@app/areas/spaces/actionItems"
-  import {deriveShouldNotify} from "@app/core/settings"
   import {HIDE_NOSTR} from "@app/core/env"
   import {alertSettings} from "@app/tools/alerts/settings"
+  import {
+    getResolvedNotificationPreference,
+    isSilent,
+    userNotificationSettings,
+  } from "@app/tools/alerts/preferences"
   import {pushModal} from "@app/navigation/dialogs"
 
   type Props = {
@@ -23,7 +27,7 @@
   const {url, mobile = false}: Props = $props()
 
   const actionItems = deriveSpaceActionItems(url)
-  const shouldNotify = deriveShouldNotify(url)
+  const level = $derived(getResolvedNotificationPreference($userNotificationSettings, url).level)
 
   const openMenu = () => {
     if (mobile) {
@@ -69,7 +73,7 @@
           $actionItems.length > 0 ? "opacity-100" : "opacity-0",
         )}>
       </div>
-      {#if $alertSettings.push && !$shouldNotify}
+      {#if $alertSettings.push && isSilent(level)}
         <Icon icon={BellOff} size={3} class="opacity-50" />
       {/if}
     </strong>

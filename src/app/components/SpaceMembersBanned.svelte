@@ -35,7 +35,7 @@
   <ModalBody>
     <ModalHeader>
       <ModalTitle>Banned users</ModalTitle>
-      <ModalSubtitle>on <RelayLabel {url} /></ModalSubtitle>
+      <ModalSubtitle>on <RelayLabel {url} class="text-primary" /></ModalSubtitle>
     </ModalHeader>
     <div class="flex flex-col gap-2">
       {#if $bans.length === 0}

@@ -13,7 +13,7 @@
   import ModalSubtitle from "@lib/components/ModalSubtitle.svelte"
   import ModalFooter from "@lib/components/ModalFooter.svelte"
   import Profile from "@app/components/Profile.svelte"
-  import RelayName from "@app/components/RelayName.svelte"
+  import RelayLabel from "@app/components/RelayLabel.svelte"
   import SpaceMemberMethods from "@app/components/SpaceMemberMethods.svelte"
   import {fromApp} from "@app/core/app"
   import {
@@ -59,7 +59,7 @@
   <ModalBody>
     <ModalHeader>
       <ModalTitle>Admins</ModalTitle>
-      <ModalSubtitle>on <RelayName {url} class="text-primary" /></ModalSubtitle>
+      <ModalSubtitle>on <RelayLabel {url} class="text-primary" /></ModalSubtitle>
     </ModalHeader>
     <div class="flex flex-col gap-2">
       {#if $relay?.pubkey}

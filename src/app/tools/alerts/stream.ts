@@ -6,10 +6,13 @@ import type {IApp} from "@welshman/app"
 import type {RepositoryUpdate, Unsubscriber} from "@welshman/store"
 import {DM_KINDS} from "@lib/util"
 import {app} from "@app/core/app"
-import {shouldNotify} from "@app/core/settings"
+import type {NotificationSettings} from "@app/core/settings"
 import {getAlertTypes} from "@app/tools/alerts/policy"
 import type {AlertType} from "@app/tools/alerts/policy"
-import {alertSettings} from "@app/tools/alerts/settings"
+import {
+  getResolvedNotificationPreference,
+  userNotificationSettings,
+} from "@app/tools/alerts/preferences"
 
 export type Alert = {event: TrustedEvent; types: AlertType[]}
 
@@ -23,21 +26,41 @@ const notify = (alert: Alert) => {
   }
 }
 
+// An event's alert types that its space or room allows, at the loudest level of the spaces it came from.
+const getAllowedTypes = (
+  $app: IApp,
+  settings: NotificationSettings,
+  event: TrustedEvent,
+  pubkey: string,
+) => {
+  const types = getAlertTypes(event, pubkey)
+
+  if (types.includes("messages")) {
+    return settings.messages.level === "all" ? types : []
+  }
+
+  const h = tagValue(tagSpec("h"), event.tags)
+  const levels = Array.from($app.repository.tracker.getRelays(event.id), url => {
+    return getResolvedNotificationPreference(settings, url, h).level
+  })
+
+  return types.filter(type =>
+    levels.some(level => level === "all" || (level === "mentions" && type === "mentions")),
+  )
+}
+
 const onUpdate = ($app: IApp, {added}: RepositoryUpdate) => {
   const pubkey = $app.user?.pubkey
 
   if (pubkey) {
+    const settings = userNotificationSettings.get()
+
     for (const event of added) {
       if (event.pubkey !== pubkey) {
-        const h = tagValue(tagSpec("h"), event.tags)
-        const relays = $app.repository.tracker.getRelays(event.id)
+        const types = getAllowedTypes($app, settings, event, pubkey)
 
-        if (Array.from(relays).some(url => shouldNotify(url, h))) {
-          const types = getAlertTypes(event, pubkey).filter(type => alertSettings.get()[type])
-
-          if (types.length > 0) {
-            notify({event, types})
-          }
+        if (types.length > 0) {
+          notify({event, types})
         }
       }
     }

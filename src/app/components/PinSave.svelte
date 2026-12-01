@@ -18,7 +18,7 @@
   import ModalSubtitle from "@lib/components/ModalSubtitle.svelte"
   import ModalFooter from "@lib/components/ModalFooter.svelte"
   import StringMultiInput from "@lib/components/StringMultiInput.svelte"
-  import RelayName from "@app/components/RelayName.svelte"
+  import RelayLabel from "@app/components/RelayLabel.svelte"
   import EditorContent from "@app/components/editor/EditorContent.svelte"
   import {makeEditor} from "@app/components/editor/makeEditor"
   import {reader, writer} from "@app/core/domain"
@@ -120,7 +120,7 @@
           Add a Link
         {/if}
       </ModalTitle>
-      <ModalSubtitle>on <RelayName {url} class="text-primary" /></ModalSubtitle>
+      <ModalSubtitle>on <RelayLabel {url} class="text-primary" /></ModalSubtitle>
     </ModalHeader>
     <Field>
       {#snippet label()}

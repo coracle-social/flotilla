@@ -9,6 +9,7 @@
   import ModalBody from "@lib/components/ModalBody.svelte"
   import ModalHeader from "@lib/components/ModalHeader.svelte"
   import ModalTitle from "@lib/components/ModalTitle.svelte"
+  import ModalSubtitle from "@lib/components/ModalSubtitle.svelte"
   import ModalFooter from "@lib/components/ModalFooter.svelte"
   import RelayLabel from "@app/components/RelayLabel.svelte"
   import {leaveSpace} from "@app/tools/spaces"
@@ -34,9 +35,8 @@
 <Modal tag="form" onsubmit={preventDefault(exit)}>
   <ModalBody>
     <ModalHeader>
-      <ModalTitle>
-        You are leaving<br /><RelayLabel {url} class="text-primary" />
-      </ModalTitle>
+      <ModalTitle>Leaving space</ModalTitle>
+      <ModalSubtitle><RelayLabel {url} class="text-primary" /></ModalSubtitle>
     </ModalHeader>
     <p class="text-center">Are you sure you want to leave?</p>
   </ModalBody>

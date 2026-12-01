@@ -1,7 +1,7 @@
 <script lang="ts">
-  import cx from "classnames"
   import {displayRelayUrl} from "@welshman/util"
   import AltArrowLeft from "@assets/icons/alt-arrow-left.svg?dataurl"
+  import AltArrowRight from "@assets/icons/alt-arrow-right.svg?dataurl"
   import LinkRound from "@assets/icons/link-round.svg?dataurl"
   import EyeClosed from "@assets/icons/eye-closed.svg?dataurl"
   import Eye from "@assets/icons/eye.svg?dataurl"
@@ -10,7 +10,6 @@
   import Microphone from "@assets/icons/microphone.svg?dataurl"
   import Bookmark from "@assets/icons/bookmark.svg?dataurl"
   import Bell from "@assets/icons/bell.svg?dataurl"
-  import BellOff from "@assets/icons/bell-off.svg?dataurl"
   import Icon from "@lib/components/Icon.svelte"
   import Button from "@lib/components/Button.svelte"
   import MenuButton from "@lib/components/MenuButton.svelte"
@@ -24,16 +23,13 @@
   import RoomInvite from "@app/components/RoomInvite.svelte"
   import RoomName from "@app/components/RoomName.svelte"
   import RoomImage from "@app/components/RoomImage.svelte"
+  import NotificationsDialog from "@app/components/NotificationsDialog.svelte"
+  import NotificationSummary from "@app/components/NotificationSummary.svelte"
   import {roomLists, rooms} from "@app/core/plugins"
   import {HIDE_NOSTR} from "@app/core/env"
   import {deriveRoomMembers, deriveRoomPermissions, deriveUserRooms} from "@app/areas/spaces/rooms"
   import {publishRoomList} from "@app/tools/publish"
-  import {
-    deriveIsMuted,
-    deriveShouldNotify,
-    toggleRoomMuted,
-    toggleRoomNotifications,
-  } from "@app/core/settings"
+  import {userNotificationSettings} from "@app/tools/alerts/preferences"
   import {pushModal} from "@app/navigation/dialogs"
 
   type Props = {
@@ -50,8 +46,6 @@
 
   const meta = $derived($room?.meta)
   const isFavorite = $derived($userRooms.includes(h))
-  const shouldNotify = deriveShouldNotify(url, h)
-  const isMuted = deriveIsMuted(url, h)
 
   const back = () => history.back()
 
@@ -59,20 +53,14 @@
 
   const createInvite = () => pushModal(RoomInvite, {url, h})
 
+  const showNotifications = () => pushModal(NotificationsDialog, {url, h})
+
   const toggleFavorite = () => {
     if (isFavorite) {
       $roomLists.removeRoom(h, url).then(publishRoomList)
     } else {
       $roomLists.addRoom(h, url).then(publishRoomList)
     }
-  }
-
-  const toggleShouldNotify = () => {
-    toggleRoomNotifications(url, h)
-  }
-
-  const toggleMuted = () => {
-    toggleRoomMuted(url, h)
   }
 </script>
 
@@ -168,28 +156,18 @@
         </div>
         <input type="checkbox" class="toggle" checked={isFavorite} onchange={toggleFavorite} />
       </div>
-      <div class="flex items-center justify-between gap-4">
+      <Button class="flex items-center justify-between gap-4 text-left" onclick={showNotifications}>
         <div class="flex min-w-0 items-center gap-2">
-          <Icon icon={BellOff} />
+          <Icon icon={Bell} />
           <div class="flex min-w-0 flex-col">
-            <span>Mute</span>
-            <span class="text-sm opacity-75">Hide alerts and unread badges for this room</span>
+            <span>Notifications</span>
+            <span class="text-sm opacity-75">
+              <NotificationSummary settings={$userNotificationSettings} {url} {h} />
+            </span>
           </div>
         </div>
-        <input type="checkbox" class="toggle" checked={$isMuted} onchange={toggleMuted} />
-      </div>
-      <div class={cx("flex items-center justify-between", {"opacity-50": $isMuted})}>
-        <div class="flex items-center gap-2">
-          <Icon icon={Bell} />
-          <span>Notifications</span>
-        </div>
-        <input
-          type="checkbox"
-          class="toggle"
-          checked={$shouldNotify}
-          disabled={$isMuted}
-          onchange={toggleShouldNotify} />
-      </div>
+        <Icon icon={AltArrowRight} />
+      </Button>
     </div>
   </ModalBody>
   <ModalFooter>

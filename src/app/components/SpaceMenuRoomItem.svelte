@@ -6,8 +6,12 @@
   import VoiceRoomItem from "@app/components/VoiceRoomItem.svelte"
   import {rooms} from "@app/core/plugins"
   import {RoomType, getRoomType} from "@app/areas/spaces/rooms"
-  import {deriveIsMuted} from "@app/core/settings"
   import {unreadDots} from "@app/tools/activity"
+  import {
+    getNotificationOverride,
+    isSilent,
+    userNotificationSettings,
+  } from "@app/tools/alerts/preferences"
   import * as pages from "@app/navigation/pages"
 
   type Props = {
@@ -21,9 +25,10 @@
   const room = $rooms.forRoom(url, h)
   const roomType = $derived(getRoomType($room))
   const path = pages.room.path({url, h})
-  const isMuted = deriveIsMuted(url, h)
   const notification = $derived($unreadDots.has(path))
   const roomName = $derived($room?.meta?.name() || h)
+  // Only a room quieter by its own setting is marked, since a quiet space is marked on its header.
+  const level = $derived(getNotificationOverride($userNotificationSettings, url, h).level)
 </script>
 
 {#if roomType === RoomType.Voice}
@@ -31,7 +36,7 @@
 {:else}
   <SecondaryNavItem href={path} title={tooltip ? roomName : ""} {notification}>
     <RoomNameWithImage {url} {h} />
-    {#if $isMuted}
+    {#if level && isSilent(level)}
       <Icon icon={BellOff} size={4} class="ml-auto opacity-50" />
     {/if}
   </SecondaryNavItem>

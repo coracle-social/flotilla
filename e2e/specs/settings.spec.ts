@@ -3,6 +3,7 @@ import type {Page} from "@playwright/test"
 import {
   dialog,
   expect,
+  openRoomDetail,
   relayCard,
   roomPath,
   settingToggle,
@@ -69,7 +70,9 @@ test("US-086 configure alerts", async ({seed, as}) => {
   const page = await as(users.alice, "/settings/alerts")
 
   const sound = settingToggle(page, "Play notification sounds")
-  const alertTypes = page.locator("div.card").filter({has: page.getByText("Alert Types")})
+  const alertTypes = page
+    .locator("div.card")
+    .filter({has: page.getByText("Defaults for all spaces")})
 
   await expect(sound).toBeChecked()
 
@@ -104,6 +107,54 @@ test("US-086 configure alerts", async ({seed, as}) => {
   await expect(settingToggle(page, "Play notification sounds")).not.toBeChecked()
   await expect(reminders).toHaveCount(2)
   await expect(reminders.nth(1).locator("input")).toHaveValue("1440")
+})
+
+test("US-154 review the spaces and rooms that differ from your defaults", async ({seed, as}) => {
+  const scenario = await seed(({relay, user}) => {
+    const space = relay("space")
+
+    space.room("general", {name: "General"})
+    space.join(user.alice, "general")
+
+    space.relayList(user.alice)
+  })
+
+  const {url} = scenario.space("space")
+  const page = await as(users.alice, roomPath(url, "general"))
+
+  await openRoomDetail(page)
+  await page.getByRole("button", {name: /^Notifications/}).click()
+
+  const roomDialog = page.getByRole("dialog", {name: "Room notifications"})
+
+  await roomDialog.getByRole("button", {name: "Off", exact: true}).click()
+  await roomDialog.getByRole("button", {name: "Save"}).click()
+
+  await page.goto("/settings/alerts")
+
+  const overrides = page
+    .locator("div.card")
+    .filter({has: page.getByText("Space and room overrides")})
+  // A room's row sits indented under its space's.
+  const row = overrides.locator("div.pl-13").filter({hasText: "General"})
+
+  await expect(row).toContainText("Off")
+
+  await row.getByRole("button", {name: "Change"}).click()
+
+  const changeDialog = page.getByRole("dialog", {name: "Room notifications"})
+
+  // Picking the level the room would get anyway removes its own setting when saved.
+  const all = changeDialog.getByRole("button", {name: "All", exact: true})
+
+  await all.click()
+
+  await expect(all).toHaveAttribute("aria-pressed", "true")
+
+  await changeDialog.getByRole("button", {name: "Save"}).click()
+
+  await expect(row).toHaveCount(0)
+  await expect(overrides).toContainText("None yet")
 })
 
 test("US-087 configure content display", async ({seed, as}) => {

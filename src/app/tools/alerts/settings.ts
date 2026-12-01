@@ -1,33 +1,32 @@
 import {synced, withGetter} from "@welshman/store"
 import {kv} from "@app/core/storage"
 
+// How this device alerts. What to alert about is synced, as the settings event's `notifications`.
 export type AlertSettings = {
   push: boolean
   sound: boolean
   badge: boolean
-  spaces: boolean
-  mentions: boolean
-  messages: boolean
-  events: boolean
   reminder_minutes: number[]
 }
 
-export type AlertTypes = Pick<AlertSettings, "spaces" | "mentions" | "messages">
+// What to alert about, as this device stored it before it was synced, read only to carry it over.
+export type LegacyAlertTypes = {
+  spaces?: boolean
+  mentions?: boolean
+  messages?: boolean
+  events?: boolean
+}
 
 const defaultAlertSettings: AlertSettings = {
   push: false,
   sound: true,
   badge: false,
-  spaces: true,
-  mentions: true,
-  messages: true,
-  events: true,
   reminder_minutes: [5],
 }
 
 // The stored key predates the name, and moving it would drop everyone's settings.
 export const alertSettings = withGetter(
-  synced<AlertSettings>({
+  synced<AlertSettings & LegacyAlertTypes>({
     key: "notificationSettings",
     storage: kv,
     defaultValue: defaultAlertSettings,

@@ -47,7 +47,7 @@
     <ModalHeader>
       <ModalTitle>Edit a Room</ModalTitle>
       <ModalSubtitle>
-        On <RelayLabel {url} class="text-primary" />
+        on <RelayLabel {url} class="text-primary" />
       </ModalSubtitle>
     </ModalHeader>
   {/snippet}

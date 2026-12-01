@@ -740,6 +740,19 @@ Acceptance:
   join a space.
 - An article on a space alice has joined still opens inside that space.
 
+### US-154 — Review the spaces and rooms that differ from your defaults
+
+As alice, I want to see every space and room I've set apart from my defaults,
+so that I can find and undo one without remembering where it was.
+
+Acceptance:
+
+- Settings › Alerts lists each space with settings of its own or rooms that
+  have some, with those rooms indented beneath it. Each row has a phrase for
+  what applies and a Change button that opens its dialog.
+- Changing a default removes the overrides that now match it, and their rows
+  go with them.
+
 ### US-042 — Start a thread and see it filed under its room
 
 As alice, I want threads grouped by the room they belong to, so that the Threads
@@ -1519,8 +1532,10 @@ Acceptance:
 
 - Settings › Alerts opens with toggles reflecting the stored preferences; saving
   shows a confirmation toast and the values survive a reload.
-- With every channel off, the alert-type section (activity, mentions, messages)
-  appears disabled.
+- With every channel off, the defaults section (messages in spaces, reminders,
+  direct messages) appears disabled.
+- The defaults sync with alice's other devices; push, sound, badge and reminder
+  times stay on each device.
 - Turning on push notifications triggers a browser permission request; if
   permission is refused, an error toast reports it and the push toggle settles
   off, leaving badge and sound settings untouched.
@@ -1847,20 +1862,22 @@ Acceptance:
 - Opening the room clears its dot, and the dot stays cleared when he leaves the
   space.
 
-### US-104 — Mute a room or a whole space
+### US-104 — Quiet a room or a whole space
 
 As alice, I want to silence one noisy room or an entire space, so that I only
 get pinged for what I care about.
 
 Acceptance:
 
-- Turning off Notifications in a room's detail panel shows a muted-bell icon on
-  that room only, and new messages there produce no unread dot while a sibling
-  room's still do.
-- "Turn off notifications" in the space menu relabels itself to "Turn on
-  notifications" and shows a muted-bell beside the space name, after which no
-  room in it raises an unread dot.
-- Turning either back on restores unread indicators for subsequent activity.
+- Notifications in a room's details opens that room's dialog, with four levels:
+  All, Mentions, Badges only and Off. Under each setting a line says what it
+  does.
+- A room at Off shows a muted-bell icon and its new messages raise no unread
+  dot. A room at Badges only shows the icon too, but still raises a dot.
+- Notifications in the space menu opens the space's dialog. A space at Badges
+  only or Off shows a muted-bell beside its name.
+- Changes in a dialog take effect when she saves them. Picking the level a room
+  or space would get anyway removes its own setting when she saves.
 
 ### US-120 — Read what a notification says
 

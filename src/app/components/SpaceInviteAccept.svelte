@@ -26,6 +26,7 @@
   import * as pages from "@app/navigation/pages"
   import {goToSpace} from "@app/navigation/history"
   import {acceptInvite, parseInviteLink} from "@app/areas/spaces/invites"
+  import {userNotificationSettings} from "@app/tools/alerts/preferences"
   import {trackSubmit} from "@app/components/flows/submit"
 
   type Props = {
@@ -47,7 +48,7 @@
 
   const joinRelay = async () => {
     const data = inviteData!
-    error = await acceptInvite(data, notifications)
+    error = await acceptInvite(data, level)
 
     if (error) {
       return
@@ -75,7 +76,7 @@
 
   let error = $state(maybe<string>())
   let showScanner = $state(false)
-  let notifications = $state(true)
+  let level = $state(userNotificationSettings.get().spaces.level)
 
   const inviteData = $derived(parseInviteLink(invite))
   const isRoomInvite = $derived(Boolean(inviteData?.h))
@@ -118,7 +119,7 @@
           <div class="card flex flex-col gap-4">
             <p class="opacity-75">You're about to join:</p>
             <RelaySummary url={inviteData.url} />
-            <SpaceJoinNotifications bind:notifications />
+            <SpaceJoinNotifications bind:level />
             {#if error}
               <SpaceJoinStatus {error} />
             {/if}

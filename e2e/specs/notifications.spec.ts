@@ -34,7 +34,7 @@ import type {SeededEvent, SeededSpace, TestUser} from "../harness"
 const unreadDot = (scope: Locator) =>
   scope.locator("div.h-2.w-2.rounded-full.bg-primary, div.secondary-nav__dot")
 
-// An icon is a css mask built from a data url, so a room only renders this one when it is muted.
+// An icon is a css mask built from a data url, so a room only renders this one when it's quieter by its own setting.
 const mutedRoomBell = (room: Locator) => room.locator("div.ml-auto.opacity-50")
 
 // The only other absolutely-positioned dot in that button is the admin action-items one, at opacity-0.
@@ -169,7 +169,7 @@ test("US-103 see and clear unread indicators", async ({seed, as}) => {
   await expect(unreadDot(navItem)).toHaveCount(0)
 })
 
-test("US-104 mute a room or a whole space", async ({seed, as}) => {
+test("US-104 quiet a room or a whole space", async ({seed, as}) => {
   const scenario = await seed(({relay, user}) => {
     const space = relay("space")
 
@@ -183,7 +183,7 @@ test("US-104 mute a room or a whole space", async ({seed, as}) => {
 
   const space = scenario.space("space")
 
-  // Silencing a whole space is only offered once push notifications are on.
+  // The space's bell only shows once push notifications are on.
   const alice = await as(users.alice, "/settings/alerts", {
     context: {permissions: ["notifications"]},
   })
@@ -198,23 +198,29 @@ test("US-104 mute a room or a whole space", async ({seed, as}) => {
   const general = roomLink(alice, "General")
   const random = roomLink(alice, "Random")
 
-  await general.click()
+  // Off hides a room's unread dot as well as its alerts; Badges only keeps the dot.
+  const setRoomLevel = async (room: Locator, level: string) => {
+    await room.click()
+    await openRoomDetail(alice)
+    await alice.getByRole("button", {name: /^Notifications/}).click()
 
-  await expect(alice).toHaveURL(pathPattern(roomPath(space.url, "general")))
+    const dialog = alice.getByRole("dialog", {name: "Room notifications"})
 
-  // Mute is the stronger of the two settings there: it forces notifications off and hides badges.
-  await openRoomDetail(alice)
+    const choice = dialog.getByRole("button", {name: level, exact: true})
 
-  const roomMute = settingRow(alice, "Mute").getByRole("checkbox")
+    await choice.click()
 
-  await expect(roomMute).not.toBeChecked()
+    await expect(choice).toHaveAttribute("aria-pressed", "true")
 
-  await roomMute.check()
-  await alice.getByRole("button", {name: "Go back"}).click()
+    await dialog.getByRole("button", {name: "Save"}).click()
+    await alice.getByRole("button", {name: "Go back"}).click()
+  }
 
-  await expect(random).toBeVisible()
+  await setRoomLevel(general, "Off")
+  await setRoomLevel(random, "Badges only")
+
   await expect(mutedRoomBell(general)).toBeVisible()
-  await expect(mutedRoomBell(random)).toHaveCount(0)
+  await expect(mutedRoomBell(random)).toBeVisible()
 
   // Step out of both rooms, so either one is free to raise a dot
   await alice.getByRole("link", {name: "About", exact: true}).click()
@@ -224,11 +230,10 @@ test("US-104 mute a room or a whole space", async ({seed, as}) => {
   await post(bob, "deploy is broken")
   await postTo(bob, "Random", "lunch?")
 
-  // The sibling room's message raises a dot, the muted room's does not
   await expect(unreadDot(random)).toBeVisible()
   await expect(unreadDot(general)).toHaveCount(0)
 
-  // The muted room's message did arrive, it just raised nothing
+  // The quiet room's message did arrive, it just raised nothing
   await general.click()
 
   await expect(message(alice, "deploy is broken")).toBeVisible()
@@ -236,7 +241,17 @@ test("US-104 mute a room or a whole space", async ({seed, as}) => {
   const menu = spaceMenu(alice, space.url)
 
   await openSpaceMenu(menu)
-  await alice.getByRole("button", {name: "Turn off notifications"}).click()
+  await alice.getByRole("button", {name: "Notifications", exact: true}).click()
+
+  const dialog = alice.getByRole("dialog", {name: "Space notifications"})
+
+  const badgesOnly = dialog.getByRole("button", {name: "Badges only", exact: true})
+
+  await badgesOnly.click()
+
+  await expect(badgesOnly).toHaveAttribute("aria-pressed", "true")
+
+  await dialog.getByRole("button", {name: "Save"}).click()
 
   await expect(mutedSpaceBell(menu)).toBeVisible()
 })

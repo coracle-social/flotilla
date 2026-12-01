@@ -5,7 +5,7 @@
   import ModalHeader from "@lib/components/ModalHeader.svelte"
   import ModalTitle from "@lib/components/ModalTitle.svelte"
   import ModalSubtitle from "@lib/components/ModalSubtitle.svelte"
-  import RelayName from "@app/components/RelayName.svelte"
+  import RelayLabel from "@app/components/RelayLabel.svelte"
   import RoleForm, {type Values} from "@app/components/RoleForm.svelte"
   import {relayManagement} from "@app/core/plugins"
   import {pushToast} from "@app/navigation/toast"
@@ -40,7 +40,7 @@
   <ModalBody>
     <ModalHeader>
       <ModalTitle>Create Role</ModalTitle>
-      <ModalSubtitle>in <RelayName {url} class="text-primary" /></ModalSubtitle>
+      <ModalSubtitle>in <RelayLabel {url} class="text-primary" /></ModalSubtitle>
     </ModalHeader>
     <RoleForm loading={$loading} {onSubmit} />
   </ModalBody>

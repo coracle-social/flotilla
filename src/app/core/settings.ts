@@ -1,6 +1,5 @@
-import type {Writable} from "svelte/store"
-import {derived, writable} from "svelte/store"
-import {append, equals, int, poll, remove, spec, toggle, MONTH} from "@welshman/lib"
+import {derived} from "svelte/store"
+import {append, int, poll, remove, MONTH} from "@welshman/lib"
 import {APP_DATA, matchFilter} from "@welshman/util"
 import {projectFrom, withGetter} from "@welshman/store"
 import type {Projection} from "@welshman/store"
@@ -8,6 +7,7 @@ import {AppData} from "@welshman/domain"
 import type {AppDataReader} from "@welshman/domain"
 import {DerivedPlugin, Domain, Network, User} from "@welshman/app"
 import type {IApp} from "@welshman/app"
+import {createForm} from "@lib/form"
 import {app, fromApp} from "@app/core/app"
 import {usePlugin} from "@app/core/plugins"
 import {registerRetention} from "@app/core/database"
@@ -21,7 +21,28 @@ export enum RelayAuthMode {
   Conservative = "conservative",
 }
 
-export type SpaceNotificationSettings = {
+// How loud a space or room is: All and Mentions notify, Badges only keeps unread dots, and Off hides them too
+export type NotificationLevel = "all" | "mentions" | "badges" | "off"
+
+// What a space or room sets for itself; a missing key follows the space, then the defaults
+export type NotificationPreference = {
+  level?: NotificationLevel
+  reminders?: boolean
+}
+
+export type SpaceNotificationOverride = NotificationPreference & {
+  rooms?: Record<string, NotificationPreference>
+}
+
+export type MessageNotificationLevel = "all" | "off"
+
+export type NotificationSettings = {
+  messages: {level: MessageNotificationLevel}
+  spaces: Required<NotificationPreference> & {overrides: Record<string, SpaceNotificationOverride>}
+}
+
+// Space notifications from before `notifications`, read only to carry them over. Older app versions still read it.
+export type LegacySpaceAlerts = {
   url: string
   notify: boolean
   exceptions: string[]
@@ -36,7 +57,8 @@ export type SettingsValues = {
   relay_auth: RelayAuthMode
   send_delay: number
   font_size: number
-  alerts: SpaceNotificationSettings[]
+  alerts: LegacySpaceAlerts[]
+  notifications?: NotificationSettings
   zap_amounts: number[]
   openrouter_key: string
   min_dm_pow: number
@@ -86,35 +108,7 @@ export const settings = usePlugin(Settings)
 export const userSettingsValues = withGetter(fromApp($app => $app.use(Settings).values.$))
 
 // Settings arrive from an encrypted APP_DATA event, so the form adopts them while it is still pristine.
-export const createSettingsForm = (): Writable<SettingsValues> => {
-  let current = {...userSettingsValues.get()}
-  let baseline = userSettingsValues.get()
-
-  const store = writable(current, set =>
-    userSettingsValues.subscribe($settings => {
-      if ($settings !== baseline) {
-        if (equals(current, baseline)) {
-          current = {...$settings}
-          set(current)
-        }
-
-        baseline = $settings
-      }
-    }),
-  )
-
-  return {
-    subscribe: store.subscribe,
-    set(value) {
-      current = value
-      store.set(value)
-    },
-    update(fn) {
-      current = fn(current)
-      store.set(current)
-    },
-  }
-}
+export const createSettingsForm = () => createForm(userSettingsValues)
 
 // A send reads the delay when it is clicked, and the settings event is readable only once it decrypts.
 export const loadSendDelay = async () => {
@@ -139,39 +133,6 @@ export const zapAmounts = derived(userSettingsValues, $settings => $settings.zap
 
 export const getSetting = <K extends keyof SettingsValues>(key: K) => userSettingsValues.get()[key]
 
-export const getMutedRooms = ({alerts}: SettingsValues, url: string) =>
-  alerts.find(spec({url}))?.muted ?? []
-
-export const getIsMuted = (settings: SettingsValues, url: string, h: string) =>
-  getMutedRooms(settings, url).includes(h)
-
-export const deriveIsMuted = (url: string, h: string) =>
-  derived(userSettingsValues, $settings => getIsMuted($settings, url, h))
-
-// Ignores mute, so a room's preference survives being muted and comes back as it was.
-export const getNotifyPreference = ({alerts}: SettingsValues, url: string, h?: string) => {
-  const pref = alerts.find(spec({url}))
-
-  if (!pref) {
-    return true
-  }
-  if (!h) {
-    return pref.notify
-  }
-
-  return pref.notify ? !pref.exceptions.includes(h) : pref.exceptions.includes(h)
-}
-
-// Muting forces notifications off, and this is only editable while the room is not muted.
-export const getShouldNotify = (settings: SettingsValues, url: string, h?: string) =>
-  h && getIsMuted(settings, url, h) ? false : getNotifyPreference(settings, url, h)
-
-export const shouldNotify = (url: string, h?: string) =>
-  getShouldNotify(userSettingsValues.get(), url, h)
-
-export const deriveShouldNotify = (url: string, h?: string) =>
-  derived(userSettingsValues, $settings => getShouldNotify($settings, url, h))
-
 export const publishSettings = async (params: Partial<SettingsValues>) => {
   const $app = app.get()
   const reader = await settings.get().forceLoad(User.require($app).pubkey)
@@ -192,28 +153,6 @@ export const addTrustedRelay = (url: string) =>
 
 export const removeTrustedRelay = (url: string) =>
   publishSettings({trusted_relays: remove(url, getSetting("trusted_relays"))})
-
-const updateSpaceAlert = (
-  url: string,
-  update: (alert: SpaceNotificationSettings) => SpaceNotificationSettings,
-) => {
-  const alerts = getSetting("alerts")
-
-  if (alerts.some(spec({url}))) {
-    return publishSettings({alerts: alerts.map(s => (s.url === url ? update(s) : s))})
-  }
-
-  return publishSettings({alerts: [...alerts, update({url, notify: true, exceptions: []})]})
-}
-
-export const setSpaceNotifications = (url: string, notify: boolean) =>
-  updateSpaceAlert(url, alert => ({...alert, notify, exceptions: []}))
-
-export const toggleRoomNotifications = (url: string, h: string) =>
-  updateSpaceAlert(url, alert => ({...alert, exceptions: toggle(h, alert.exceptions)}))
-
-export const toggleRoomMuted = (url: string, h: string) =>
-  updateSpaceAlert(url, alert => ({...alert, muted: toggle(h, alert.muted ?? [])}))
 
 export const registerSettings = () => {
   registerRetention({match: event => matchFilter(settingsFilter, event), ttl: int(1, MONTH)})

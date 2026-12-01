@@ -19,6 +19,7 @@
     joinRefusals,
     joinSpace,
   } from "@app/tools/spaces"
+  import {userNotificationSettings} from "@app/tools/alerts/preferences"
   import {clearModals, pushModal} from "@app/navigation/dialogs"
   import {pushToast} from "@app/navigation/toast"
   import {trackSubmit} from "@app/components/flows/submit"
@@ -41,10 +42,10 @@
       if (needsInvite) {
         pushModal(SpaceAccessRequest, {url, callback: back})
       } else if (add) {
-        await addSpace(url, notifications)
+        await addSpace(url, level)
         welcome()
       } else {
-        const joinRefusal = await joinSpace(url, {notifications})
+        const joinRefusal = await joinSpace(url, {level})
 
         if (!joinRefusal) {
           welcome()
@@ -53,7 +54,7 @@
     },
   )
 
-  let notifications = $state(true)
+  let level = $state(userNotificationSettings.get().spaces.level)
 
   const add = $derived($step.step === "add")
   const refusal = $derived($joinRefusals[url])
@@ -75,7 +76,7 @@
 <Modal label="Join space" tag="form" onsubmit={preventDefault(join)}>
   <ModalBody>
     <RelaySummary {url} />
-    <SpaceJoinNotifications bind:notifications />
+    <SpaceJoinNotifications bind:level />
     {#if refusal}
       <SpaceJoinStatus error={displayRefusal(refusal)} />
     {/if}

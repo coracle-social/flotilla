@@ -8,7 +8,6 @@
   import Letter from "@assets/icons/letter.svg?dataurl"
   import Login from "@assets/icons/login-3.svg?dataurl"
   import Bell from "@assets/icons/bell.svg?dataurl"
-  import BellOff from "@assets/icons/bell-off.svg?dataurl"
   import CreditCard from "@assets/icons/card.svg?dataurl"
   import Pulse from "@assets/icons/pulse.svg?dataurl"
   import Icon from "@lib/components/Icon.svelte"
@@ -19,6 +18,7 @@
   import SpaceEdit from "@app/components/SpaceEdit.svelte"
   import SpaceActionItems from "@app/components/SpaceActionItems.svelte"
   import SpaceConnectionStatus from "@app/components/SpaceConnectionStatus.svelte"
+  import NotificationsDialog from "@app/components/NotificationsDialog.svelte"
   import {deriveSpaceStep, deriveUserIsSpaceMember, payForSpace} from "@app/tools/spaces"
   import {openSpacePrompt} from "@app/components/flows/spaces"
   import {user} from "@app/core/user"
@@ -28,8 +28,6 @@
   import {deriveSpacePermissions} from "@app/areas/spaces/management"
   import {userSpaceUrls} from "@app/core/user"
   import {deriveSpaceActionItems} from "@app/areas/spaces/actionItems"
-  import {deriveShouldNotify, setSpaceNotifications} from "@app/core/settings"
-  import {alertSettings} from "@app/tools/alerts/settings"
   import {popModal, pushModal} from "@app/navigation/dialogs"
   import * as pages from "@app/navigation/pages"
   import {openMessages} from "@app/components/flows/messages"
@@ -45,7 +43,6 @@
   const permissions = deriveSpacePermissions(url)
   const hostedRelay = deriveHostedRelay(url)
   const actionItems = deriveSpaceActionItems(url)
-  const shouldNotify = deriveShouldNotify(url)
   const isMember = deriveUserIsSpaceMember(url)
 
   const step = deriveSpaceStep(url)
@@ -62,6 +59,8 @@
 
   const showConnectionStatus = () => pushModal(SpaceConnectionStatus, {url}, {replaceState: sheet})
 
+  const showNotifications = () => pushModal(NotificationsDialog, {url}, {replaceState: sheet})
+
   const contactOwner = () => openMessages([$relay!.pubkey!], {replaceState: sheet})
 
   const manageMembership = () => {
@@ -73,11 +72,6 @@
   const canManageMembership = $derived(
     ENABLE_PAID_SPACES && $relay?.isPaid() && $relay?.pubkey !== $user.pubkey && $isMember,
   )
-
-  const toggleSpaceNotifications = () => {
-    popModal()
-    setSpaceNotifications(url, !$shouldNotify)
-  }
 </script>
 
 {#snippet actionButton(
@@ -152,15 +146,7 @@
 {#if $relay?.pubkey && $relay.pubkey !== $user.pubkey}
   {@render actionButton(contactOwner, Letter, "Contact Owner")}
 {/if}
-{#if $alertSettings.push}
-  {@render actionButton(
-    toggleSpaceNotifications,
-    $shouldNotify ? Bell : BellOff,
-    `${$shouldNotify ? "Turn off" : "Turn on"} notifications`,
-  )}
-{:else}
-  {@render actionLink("/settings/alerts", Bell, "Enable notifications")}
-{/if}
+{@render actionButton(showNotifications, Bell, "Notifications")}
 {#if canManageMembership}
   {@render actionButton(manageMembership, CreditCard, "Manage membership")}
 {/if}

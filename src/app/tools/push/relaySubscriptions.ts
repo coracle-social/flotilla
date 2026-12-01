@@ -4,16 +4,11 @@ import {merged} from "@welshman/store"
 import {User} from "@welshman/app"
 import {app} from "@app/core/app"
 import {messagingRelayLists, roomLists} from "@app/core/plugins"
-import {userSettingsValues} from "@app/core/settings"
-import {alertSettings} from "@app/tools/alerts/settings"
-import {getMessageAlertFilters, getSpaceAlertFilters} from "@app/tools/alerts/policy"
+import {userNotificationSettings} from "@app/tools/alerts/preferences"
+import {getMessagePushFilters, getSpacePushFilters} from "@app/tools/alerts/policy"
+import type {PushFilters} from "@app/tools/alerts/policy"
 
-export type RelaySubscription = {
-  relay: string
-  key: string
-  filters: Filter[]
-  ignore: Filter[]
-}
+export type RelaySubscription = PushFilters & {relay: string}
 
 const diffRelaySubscriptions = (
   current: Map<string, RelaySubscription>,
@@ -52,12 +47,11 @@ export const syncRelaySubscriptions = (
   const unsubscribe = merged([
     roomLists.get().urls($pubkey).$,
     messagingRelayLists.get().urls($pubkey).$,
-    alertSettings,
-    userSettingsValues,
+    userNotificationSettings,
   ]).subscribe(
-    throttle(3000, ([$spaceUrls, $messagingUrls, $types, $settings]) => {
+    throttle(3000, ([$spaceUrls, $messagingUrls, $settings]) => {
       const next = new Map<string, RelaySubscription>()
-      const messageFilters = getMessageAlertFilters($types, $pubkey)
+      const messageFilters = getMessagePushFilters($settings, $pubkey)
 
       const addSubscription = (relay: string, key: string, filters: Filter[], ignore: Filter[]) => {
         if (filters.length > 0) {
@@ -66,14 +60,9 @@ export const syncRelaySubscriptions = (
       }
 
       for (const url of $spaceUrls) {
-        const {include, ignore} = getSpaceAlertFilters({
-          url,
-          types: $types,
-          settings: $settings,
-          pubkey: $pubkey,
-        })
-
-        addSubscription(url, "spaces", include, ignore)
+        for (const {key, filters, ignore} of getSpacePushFilters($settings, url, $pubkey)) {
+          addSubscription(url, key, filters, ignore)
+        }
       }
 
       for (const url of $messagingUrls) {

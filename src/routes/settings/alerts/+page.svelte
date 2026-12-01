@@ -1,28 +1,51 @@
 <script lang="ts">
+  import {derived} from "svelte/store"
   import cx from "classnames"
   import {equals, removeAt, replaceAt, sleep} from "@welshman/lib"
+  import {withGetter} from "@welshman/store"
   import {Capacitor} from "@capacitor/core"
   import Bell from "@assets/icons/bell.svg?dataurl"
   import AddCircle from "@assets/icons/add-circle.svg?dataurl"
   import TrashBin2 from "@assets/icons/trash-bin-2.svg?dataurl"
   import {preventDefault} from "@lib/html"
+  import {createForm} from "@lib/form"
   import FieldInline from "@lib/components/FieldInline.svelte"
   import ToggleInput from "@lib/components/ToggleInput.svelte"
   import Icon from "@lib/components/Icon.svelte"
   import Button from "@lib/components/Button.svelte"
   import PageContent from "@lib/components/PageContent.svelte"
   import {getPermissionMessage, isGranted} from "@lib/push/permission"
+  import NotificationLevelInput from "@app/components/NotificationLevelInput.svelte"
+  import NotificationOverrides from "@app/components/NotificationOverrides.svelte"
   import SettingsFooter from "@app/components/SettingsFooter.svelte"
   import {pushToast} from "@app/navigation/toast"
   import {badgesSupported} from "@app/shell/badges"
   import {alertSettings} from "@app/tools/alerts/settings"
+  import {
+    getNotificationDefaults,
+    setNotificationDefaults,
+    userNotificationSettings,
+    withNotificationDefaults,
+  } from "@app/tools/alerts/preferences"
   import {saveAlertSettings} from "@app/tools/push/actions"
   import {trackSubmit} from "@app/components/flows/submit"
 
   const showSound = !Capacitor.isNativePlatform()
 
+  const savedDefaults = withGetter(derived(userNotificationSettings, getNotificationDefaults))
+
+  // The defaults arrive in an encrypted event, so the form takes them while it's untouched.
+  const defaults = createForm(savedDefaults)
+
   const reset = () => {
     settings = {...alertSettings.get()}
+    defaults.set(savedDefaults.get())
+  }
+
+  const getMessagesChecked = () => $defaults.messages === "all"
+
+  const setMessagesChecked = (checked: boolean) => {
+    $defaults.messages = checked ? "all" : "off"
   }
 
   const addReminder = () => {
@@ -42,11 +65,21 @@
   const {loading, submit: save} = trackSubmit(
     () => "Failed to save your alert settings.",
     async () => {
-      if (settings.events && settings.reminder_minutes.some(minutes => minutes < 1)) {
+      if ($defaults.reminders && settings.reminder_minutes.some(minutes => minutes < 1)) {
         return pushToast({
           theme: "error",
           message: "A reminder must come at least a minute before the event starts.",
         })
+      }
+
+      // The defaults are synced, so saving them waits for a relay to take them.
+      if (defaultsDirty) {
+        const publication = await setNotificationDefaults($defaults)
+        const error = await publication.getFatalError()
+
+        if (error) {
+          return pushToast({theme: "error", message: `Your defaults weren't saved: ${error}`})
+        }
       }
 
       const permission = await saveAlertSettings($state.snapshot(settings))
@@ -67,7 +100,9 @@
 
   let settings = $state({...alertSettings.get()})
 
-  const dirty = $derived(!equals($state.snapshot(settings), alertSettings.get()))
+  const defaultsDirty = $derived(!equals($defaults, $savedDefaults))
+  const draftSettings = $derived(withNotificationDefaults($userNotificationSettings, $defaults))
+  const dirty = $derived(!equals($state.snapshot(settings), alertSettings.get()) || defaultsDirty)
   const anyChannelOn = $derived(
     ($badgesSupported && settings.badge) || (showSound && settings.sound) || settings.push,
   )
@@ -113,40 +148,25 @@
       class={cx("card bg-surface flex flex-col gap-4", {
         "pointer-events-none opacity-50": !anyChannelOn,
       })}>
-      <strong class="text-lg">Alert Types</strong>
-      <FieldInline>
-        {#snippet label()}
-          <p>Notify me about new messages in my spaces</p>
-        {/snippet}
-        {#snippet input()}
-          <ToggleInput bind:checked={settings.spaces} />
-        {/snippet}
-      </FieldInline>
-      <FieldInline>
-        {#snippet label()}
-          <p>Always notify me when mentioned</p>
-        {/snippet}
-        {#snippet input()}
-          <ToggleInput bind:checked={settings.mentions} />
-        {/snippet}
-      </FieldInline>
-      <FieldInline>
-        {#snippet label()}
-          <p>Notify me about new direct messages</p>
-        {/snippet}
-        {#snippet input()}
-          <ToggleInput bind:checked={settings.messages} />
-        {/snippet}
-      </FieldInline>
+      <div class="flex flex-col gap-1">
+        <strong class="text-lg">Defaults for all spaces</strong>
+        <p class="text-sm text-content-muted">
+          Unless specified otherwise, all of your spaces and rooms will use these settings.
+        </p>
+      </div>
+      <div class="flex flex-col gap-2">
+        <p>Messages in spaces</p>
+        <NotificationLevelInput bind:value={$defaults.level} />
+      </div>
       <FieldInline>
         {#snippet label()}
           <p>Remind me about events I'm going to</p>
         {/snippet}
         {#snippet input()}
-          <ToggleInput bind:checked={settings.events} />
+          <ToggleInput bind:checked={$defaults.reminders} />
         {/snippet}
       </FieldInline>
-      {#if settings.events}
+      {#if $defaults.reminders}
         <div class="flex flex-col gap-2">
           <!-- eslint-disable-next-line svelte/require-each-key -->
           {#each settings.reminder_minutes as minutes, index}
@@ -173,7 +193,16 @@
           </Button>
         </div>
       {/if}
+      <FieldInline>
+        {#snippet label()}
+          <p>Notify me about new direct messages</p>
+        {/snippet}
+        {#snippet input()}
+          <ToggleInput bind:checked={getMessagesChecked, setMessagesChecked} />
+        {/snippet}
+      </FieldInline>
     </div>
+    <NotificationOverrides settings={draftSettings} />
     <SettingsFooter {dirty} loading={$loading} {reset} />
   </PageContent>
 </form>

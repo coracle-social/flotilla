@@ -50,7 +50,9 @@
     <ModalHeader>
       <ModalTitle>Request Access</ModalTitle>
       <ModalSubtitle
-        >Enter an invite code below to request access to <RelayLabel {url} />.</ModalSubtitle>
+        >Enter an invite code below to request access to <RelayLabel
+          {url}
+          class="text-primary" />.</ModalSubtitle>
     </ModalHeader>
     <Field>
       {#snippet label()}

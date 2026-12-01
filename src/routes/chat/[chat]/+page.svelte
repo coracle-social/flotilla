@@ -17,6 +17,7 @@
   import * as pages from "@app/navigation/pages"
   import {pushModal} from "@app/navigation/dialogs"
   import {alertSettings} from "@app/tools/alerts/settings"
+  import {userNotificationSettings} from "@app/tools/alerts/preferences"
   import {checkPushPermission} from "@app/tools/push/push"
   import type {PageProps} from "./$types"
 
@@ -27,7 +28,8 @@
   onMount(async () => {
     await Promise.all([dmNotificationsPrompted.ready, alertSettings.ready])
 
-    const {push, messages} = alertSettings.get()
+    const {push} = alertSettings.get()
+    const messages = userNotificationSettings.get().messages.level === "all"
 
     if (!$dmNotificationsPrompted && !(push && messages)) {
       dmNotificationsPrompted.set(true)

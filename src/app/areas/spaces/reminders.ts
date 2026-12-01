@@ -5,12 +5,13 @@ import {CalendarRsvp, TimeEvent} from "@welshman/domain"
 import {app} from "@app/core/app"
 import {network, roomLists} from "@app/core/plugins"
 import {reader} from "@app/core/domain"
-import {alertSettings} from "@app/tools/alerts/settings"
-import {clearReminders, scheduleReminders} from "@app/tools/reminders"
+import {clearReminders, isReminded, scheduleReminders} from "@app/tools/reminders"
 import type {ReminderSource, Upcoming} from "@app/tools/reminders"
 import {getEventStart, isAttending} from "@app/areas/spaces/calendar"
 
 const getEventTitle = (event: TrustedEvent) => reader(TimeEvent)(event).title() || "Upcoming event"
+
+const getEventRoom = (event: TrustedEvent) => reader(TimeEvent)(event).room()
 
 const loadAttendedEvents = async (pubkey: string) => {
   const $network = network.get()
@@ -66,20 +67,23 @@ const loadAttendedEvents = async (pubkey: string) => {
   return [...rsvped.flat(), ...hosted].flatMap(({event, relay}): Upcoming[] => {
     const start = getEventStart(event)
 
-    return start && start > now() ? [{event, relay, start, title: getEventTitle(event)}] : []
+    return start && start > now()
+      ? [{event, relay, h: getEventRoom(event), start, title: getEventTitle(event)}]
+      : []
   })
 }
 
 export const calendarReminders: ReminderSource = {
-  isEnabled: settings => settings.events,
   load: loadAttendedEvents,
 }
 
 export const setEventReminders = async (relay: string, event: TrustedEvent, attending: boolean) => {
   const start = getEventStart(event)
 
-  if (attending && start && calendarReminders.isEnabled(alertSettings.get())) {
-    await scheduleReminders({event, relay, start, title: getEventTitle(event)})
+  const h = getEventRoom(event)
+
+  if (attending && start && isReminded({relay, h})) {
+    await scheduleReminders({event, relay, h, start, title: getEventTitle(event)})
   } else {
     await clearReminders({event, relay})
   }

@@ -13,7 +13,7 @@
   import ModalTitle from "@lib/components/ModalTitle.svelte"
   import ModalSubtitle from "@lib/components/ModalSubtitle.svelte"
   import Link from "@app/components/Link.svelte"
-  import RelayName from "@app/components/RelayName.svelte"
+  import RelayLabel from "@app/components/RelayLabel.svelte"
   import PinSave from "@app/components/PinSave.svelte"
   import {events} from "@app/core/plugins"
   import {reader} from "@app/core/domain"
@@ -41,7 +41,7 @@
 <Modal class="flex flex-col gap-2">
   <ModalHeader>
     <ModalTitle>Add to Library</ModalTitle>
-    <ModalSubtitle>on <RelayName {url} class="text-primary" /></ModalSubtitle>
+    <ModalSubtitle>on <RelayLabel {url} class="text-primary" /></ModalSubtitle>
   </ModalHeader>
   <ModalBody class="flex flex-col gap-2">
     {#if $boards.length === 0}
