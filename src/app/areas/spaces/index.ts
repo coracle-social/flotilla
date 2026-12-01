@@ -37,8 +37,10 @@ export const registerSpaces = () => {
   // A space is asked for its own content on every load, so a month of it bounds the read at startup.
   registerRetention({
     match: event =>
-      [MESSAGE, COMMENT, DELETE, REPORT, POLL_RESPONSE, ...CONTENT_KINDS].includes(event.kind) &&
-      Boolean(tagValue(tagSpec("h"), event.tags)),
+      // Messages belong only to spaces, and a space chat's have no h
+      event.kind === MESSAGE ||
+      ([COMMENT, DELETE, REPORT, POLL_RESPONSE, ...CONTENT_KINDS].includes(event.kind) &&
+        Boolean(tagValue(tagSpec("h"), event.tags))),
     maxAge: int(1, MONTH),
     provenance: true,
   })

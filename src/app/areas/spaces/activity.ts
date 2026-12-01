@@ -1,5 +1,5 @@
 import {derived} from "svelte/store"
-import {first, groupBy, identity, spec} from "@welshman/lib"
+import {ago, first, groupBy, identity, spec, MONTH} from "@welshman/lib"
 import type {TrustedEvent} from "@welshman/util"
 import {MESSAGE, sortEventsDesc, tagSpec, tagValue} from "@welshman/util"
 import {throttled} from "@welshman/store"
@@ -48,7 +48,7 @@ const latestContentActivity = (url: string, events: TrustedEvent[]) => {
   return byPath
 }
 
-// The latest message in each room or in the space's chat, and on each content item, in every active space.
+// The latest message in each room or space chat, and on each content item, within the month the space rule keeps.
 export const spaceActivity = derived(
   throttled(
     1000,
@@ -57,13 +57,16 @@ export const spaceActivity = derived(
         activeSpaceUrls,
         // Only here to recompute once a relay's NIP-11 says whether the space supports rooms
         fromApp($app => $app.use(Relays).index.$),
-        fromApp(
-          $app =>
-            $app
-              .use(Events)
-              .byIdByUrl([{kinds: [MESSAGE, ...CONTENT_KINDS]}, makeCommentFilter(CONTENT_KINDS)])
-              .$,
-        ),
+        fromApp($app => {
+          const since = ago(1, MONTH)
+
+          return $app
+            .use(Events)
+            .byIdByUrl([
+              {kinds: [MESSAGE, ...CONTENT_KINDS], since},
+              makeCommentFilter(CONTENT_KINDS, {since}),
+            ]).$
+        }),
         userNotificationSettings,
       ],
       identity,
