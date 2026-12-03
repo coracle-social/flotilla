@@ -19,6 +19,17 @@ export const requestDevicePermission = async (constraints: MediaStreamConstraint
   stream?.getTracks().forEach(t => t.stop())
 }
 
+// The root mean square of a waveform an analyser sampled as bytes, from 0 to 1.
+export const rootMeanSquare = (samples: Uint8Array) => {
+  let sumSquares = 0
+
+  for (const sample of samples) {
+    sumSquares += ((sample - 128) / 128) ** 2
+  }
+
+  return Math.sqrt(sumSquares / samples.length)
+}
+
 // Calls onFrame with the root mean square of the stream's waveform, from 0 to 1, on every animation frame.
 export const watchAudioLevel = (stream: MediaStream, onFrame: (rms: number) => void) => {
   const context = new AudioContext()
@@ -33,13 +44,7 @@ export const watchAudioLevel = (stream: MediaStream, onFrame: (rms: number) => v
   const measure = () => {
     analyser.getByteTimeDomainData(samples)
 
-    let sumSquares = 0
-
-    for (const sample of samples) {
-      sumSquares += ((sample - 128) / 128) ** 2
-    }
-
-    onFrame(Math.sqrt(sumSquares / samples.length))
+    onFrame(rootMeanSquare(samples))
 
     frame = requestAnimationFrame(measure)
   }

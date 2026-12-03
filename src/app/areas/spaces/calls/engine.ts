@@ -16,6 +16,7 @@ import {Capacitor, type PluginListenerHandle} from "@capacitor/core"
 import {get} from "svelte/store"
 import {not, nthEq, reject, spec} from "@welshman/lib"
 import {makeRoomKey} from "@welshman/app"
+import {makeSpeechDetector} from "@lib/audio/speech"
 import {ScreenShare, ScreenShareDenied} from "@app/areas/spaces/calls/screenShare"
 import type {PickSource} from "@app/areas/spaces/calls/screenShare"
 import {pushToast} from "@app/navigation/toast"
@@ -133,6 +134,8 @@ export const joinVoiceRoom = async (url: string, h: string, media: JoinMedia): P
     liveKitRoom.on(RoomEvent.TrackSubscribed, onTrackSubscribed)
     liveKitRoom.on(RoomEvent.TrackUnsubscribed, onTrackUnsubscribed)
     liveKitRoom.on(RoomEvent.LocalTrackUnpublished, onLocalTrackUnpublished)
+    liveKitRoom.on(RoomEvent.LocalTrackPublished, watchLocalMic)
+    liveKitRoom.on(RoomEvent.LocalTrackUnpublished, unwatchLocalMic)
     liveKitRoom.on(RoomEvent.ActiveSpeakersChanged, onActiveSpeakersChanged)
     liveKitRoom.on(RoomEvent.AudioPlaybackStatusChanged, onAudioPlaybackStatusChanged)
     liveKitRoom.on(RoomEvent.TrackMuted, onParticipantMediaChanged)
@@ -383,6 +386,11 @@ export const startCallAudio = async () => {
   }
 }
 
+// Measured in the browser, since LiveKit's speaker updates arrive a few hundred milliseconds late.
+const speech = makeSpeechDetector({
+  onChange: identities => speakingParticipants.set(identities.map(participantFromLiveKitIdentity)),
+})
+
 // The room whose events may mutate shared state, so an abandoned one cannot clobber it.
 let activeRoom: LiveKitRoom | undefined
 let reconnectTimeout: ReturnType<typeof setTimeout> | undefined
@@ -423,6 +431,7 @@ window.addEventListener("pagehide", () => void activeRoom?.disconnect())
 const teardownRoom = (livekit: LiveKitRoom) => {
   if (activeRoom === livekit) {
     activeRoom = undefined
+    speech.clear()
   }
 
   livekit.removeAllListeners()
@@ -640,6 +649,7 @@ const makeOnRoomDisconnected = (livekit: LiveKitRoom) => (reason?: DisconnectRea
 
   // Livekit unsubscribes remote tracks before Disconnected, so their audio elements are already gone.
   activeRoom = undefined
+  speech.clear()
   livekit.removeAllListeners()
 
   // Captured before the reset, so a full rejoin comes back as it was rather than muted with the camera off.
@@ -678,7 +688,11 @@ const onParticipantMediaChanged = (publication: TrackPublication, participant: P
   }
 }
 
-const onTrackSubscribed = (track: Track) => {
+const onTrackSubscribed = (
+  track: Track,
+  publication: TrackPublication,
+  participant: Participant,
+) => {
   if (track.kind === Track.Kind.Audio) {
     // LiveKit detaches a track's elements itself, before it reports the track unsubscribed
     track.on(TrackEvent.ElementDetached, element => element.remove())
@@ -689,16 +703,49 @@ const onTrackSubscribed = (track: Track) => {
   } else if (track.kind === Track.Kind.Video) {
     triggerVideoTrackRevision()
   }
-}
 
-const onTrackUnsubscribed = (track: Track) => {
-  if (track.kind === Track.Kind.Video) {
-    triggerVideoTrackRevision()
+  if (publication.source === Track.Source.Microphone) {
+    speech.watch(participant.identity, track.mediaStreamTrack)
   }
 }
 
+const onTrackUnsubscribed = (
+  track: Track,
+  publication: TrackPublication,
+  participant: Participant,
+) => {
+  if (track.kind === Track.Kind.Video) {
+    triggerVideoTrackRevision()
+  }
+
+  if (publication.source === Track.Source.Microphone) {
+    speech.unwatch(participant.identity)
+  }
+}
+
+// A mic is measured again when its track restarts, as it does on a new device.
+const watchLocalMic = (publication: LocalTrackPublication, participant: LocalParticipant) => {
+  const {track} = publication
+
+  if (track && publication.source === Track.Source.Microphone) {
+    const watch = () => speech.watch(participant.identity, track.mediaStreamTrack)
+
+    track.on(TrackEvent.Restarted, watch)
+    watch()
+  }
+}
+
+const unwatchLocalMic = (publication: LocalTrackPublication, participant: LocalParticipant) => {
+  if (publication.source === Track.Source.Microphone) {
+    speech.unwatch(participant.identity)
+  }
+}
+
+// Only where the browser won't run the speech detector's AudioContext.
 const onActiveSpeakersChanged = (participants: {identity: string}[]) => {
-  speakingParticipants.set(participants.map(p => participantFromLiveKitIdentity(p.identity)))
+  if (!speech.isRunning()) {
+    speakingParticipants.set(participants.map(p => participantFromLiveKitIdentity(p.identity)))
+  }
 }
 
 const onAudioPlaybackStatusChanged = (playing: boolean) => {
