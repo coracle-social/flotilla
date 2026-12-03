@@ -1,5 +1,5 @@
-import {registerSync} from "@app/core/sync"
-import {syncCurrentSpace} from "@app/areas/spaces/sync"
+import {pullAndListen, registerSync, syncEach} from "@app/core/sync"
+import {servedSpaceUrls} from "@app/areas/spaces/sync"
 import {LIVEKIT_PARTICIPANTS} from "@app/areas/spaces/calls/participants"
 
 export * from "@app/areas/spaces/calls/controls"
@@ -11,5 +11,8 @@ export * from "@app/areas/spaces/calls/layout"
 export * from "@app/areas/spaces/calls/reactions"
 
 export const registerCalls = () => {
-  registerSync(() => syncCurrentSpace([{kinds: [LIVEKIT_PARTICIPANTS]}]))
+  // Every space, not only the one on screen, since the home page lists the calls going on in each.
+  registerSync(() =>
+    syncEach(servedSpaceUrls, url => pullAndListen(url, [{kinds: [LIVEKIT_PARTICIPANTS]}])),
+  )
 }

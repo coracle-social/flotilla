@@ -1,10 +1,12 @@
 import {derived} from "svelte/store"
-import {first, uniqBy} from "@welshman/lib"
-import {sortEventsDesc, tagSpec, tagValues} from "@welshman/util"
+import {first, groupBy, uniqBy} from "@welshman/lib"
+import {getIdentifier, sortEventsDesc, tagSpec, tagValues} from "@welshman/util"
 import {deriveDeduplicated} from "@welshman/store"
-import {Events, makeRoomKey} from "@welshman/app"
+import {Events, Rooms, makeRoomKey} from "@welshman/app"
 import {fromApp} from "@app/core/app"
 import {network} from "@app/core/plugins"
+import {activeSpaceUrls} from "@app/core/user"
+import {RoomType, getRoomType} from "@app/areas/spaces/rooms/room"
 import {
   callTargetRoom,
   participantMediaState,
@@ -53,6 +55,27 @@ export const deriveCallParticipants = (url: string, h: string) =>
       )
     },
   )
+
+// Voice rooms in the user's spaces whose latest participant list names someone.
+export const ongoingCallRooms = derived(
+  [
+    activeSpaceUrls,
+    fromApp($app => $app.use(Rooms).byUrl.$),
+    fromApp($app => $app.use(Events).byIdByUrl([{kinds: [LIVEKIT_PARTICIPANTS]}]).$),
+  ],
+  ([$activeSpaceUrls, $roomsByUrl, $eventsByIdByUrl]) =>
+    $activeSpaceUrls.flatMap(url => {
+      const events = sortEventsDesc($eventsByIdByUrl.get(url)?.values() ?? [])
+      const participantListsByH = groupBy(getIdentifier, events)
+
+      return ($roomsByUrl.get(url) ?? []).filter(room => {
+        const participantList = first(participantListsByH.get(room.h) ?? [])
+        const participants = tagValues(tagSpec("participant"), participantList?.tags ?? [])
+
+        return getRoomType(room) === RoomType.Voice && participants.length > 0
+      })
+    }),
+)
 
 export const pubkeyFromLiveKitIdentity = (liveKitIdentity: string): string | undefined =>
   /^[a-f0-9]{64}$/.test(liveKitIdentity.slice(0, 64)) ? liveKitIdentity.slice(0, 64) : undefined

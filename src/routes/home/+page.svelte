@@ -7,6 +7,7 @@
   import PageContent from "@lib/components/PageContent.svelte"
   import ScrollToTop from "@lib/components/ScrollToTop.svelte"
   import Link from "@app/components/Link.svelte"
+  import HomeCalls from "@app/components/HomeCalls.svelte"
   import HomeFeed from "@app/components/HomeFeed.svelte"
   import HomeHealthChecks from "@app/components/HomeHealthChecks.svelte"
   import HomeHosting from "@app/components/HomeHosting.svelte"
@@ -40,7 +41,10 @@
         {/if}
       </div>
       <div class="flex min-w-0 flex-col gap-0 @3xl:flex-row @3xl:items-start md:gap-3">
-        <HomeFeed class="@3xl:min-w-0 @3xl:flex-1" />
+        <div class="flex min-w-0 flex-col gap-0 @3xl:flex-1 md:gap-3">
+          <HomeCalls />
+          <HomeFeed />
+        </div>
         <div class="contents @3xl:flex @3xl:w-80 @3xl:shrink-0 @3xl:flex-col @3xl:gap-3">
           <HomeHealthChecks class="@max-3xl:hidden" />
           {#if PLATFORM_RELAYS.length > 0}
