@@ -395,6 +395,8 @@ let reconnectMedia: JoinMedia = {muted: true, cameraOn: false}
 let joinAbortController: AbortController | undefined
 let hadCallSession = false
 let appStateListener: Promise<PluginListenerHandle> | undefined
+// Set when going to the background turned the camera off, rather than the user, so coming back turns it on again.
+let cameraOffInBackground = false
 
 const isMobilePlatform = ["android", "ios"].includes(Capacitor.getPlatform())
 
@@ -405,6 +407,7 @@ currentCallSession.subscribe(session => {
     appStateListener ??= App.addListener("appStateChange", ({isActive}) => {
       if (isActive) {
         void reacquireMicrophoneIfNeeded()
+        void restoreCameraFromBackground()
       } else if (isMobilePlatform) {
         void turnOffCameraInBackground()
       }
@@ -415,6 +418,7 @@ currentCallSession.subscribe(session => {
     return
   }
   hadCallSession = false
+  cameraOffInBackground = false
   void appStateListener?.then(l => l.remove())
   appStateListener = undefined
   resetVideoSpotlight()
@@ -578,6 +582,16 @@ const turnOffCameraInBackground = async () => {
 
   if (session?.cameraOn) {
     await setCamera(session, false)
+    cameraOffInBackground = !get(currentCallSession)?.cameraOn
+  }
+}
+
+const restoreCameraFromBackground = async () => {
+  const session = get(currentCallSession)
+
+  if (session && cameraOffInBackground) {
+    cameraOffInBackground = false
+    await setCamera(session, true)
   }
 }
 
