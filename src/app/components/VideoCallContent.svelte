@@ -17,7 +17,9 @@
     videoPrimaryTileKey,
     currentCallSession,
     callTargetRoom,
+    isParticipantSpeaking,
     mediaStateByIdentity,
+    participantFromLiveKitIdentity,
     participantMediaState,
     pubkeyFromLiveKitIdentity,
     videoTrackRevision,
@@ -113,6 +115,16 @@
     {:else}
       <div class="absolute inset-0 flex items-center justify-center">
         <ProfileCircle pubkey={pubkeyFromLiveKitIdentity(tile.liveKitIdentity)} size={14} />
+      </div>
+    {/if}
+    {#if tile.source === Track.Source.Camera}
+      <div
+        class={cx(
+          "pointer-events-none absolute inset-0 rounded-2xl border-2 border-success transition-opacity",
+          $isParticipantSpeaking(participantFromLiveKitIdentity(tile.liveKitIdentity))
+            ? "opacity-100"
+            : "opacity-0",
+        )}>
       </div>
     {/if}
     {#if tile.track}
