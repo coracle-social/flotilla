@@ -96,8 +96,8 @@
 
   const closeDatabase = () => void EventDatabase.of(app.get().repository)?.close()
 
-  // Cleanup on page close
-  window.addEventListener("beforeunload", closeDatabase)
+  // Not beforeunload, which Android's WebView also fires for an external link that leaves the page open
+  window.addEventListener("pagehide", closeDatabase)
 
   const unsubscribe = lib.call(async () => {
     const unsubscribers: Unsubscriber[] = []

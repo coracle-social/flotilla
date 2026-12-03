@@ -120,7 +120,12 @@ export const joinVoiceRoom = async (
       throw new AbortError()
     }
 
-    const liveKitRoom = new LiveKitRoom({adaptiveStream: true, dynacast: true})
+    // LiveKit would also leave on beforeunload, which Android fires for an external link, so we leave on pagehide
+    const liveKitRoom = new LiveKitRoom({
+      adaptiveStream: true,
+      dynacast: true,
+      disconnectOnPageLeave: false,
+    })
     activeRoom = liveKitRoom
 
     liveKitRoom.on(RoomEvent.Disconnected, makeOnRoomDisconnected(liveKitRoom))
@@ -393,6 +398,8 @@ currentCallSession.subscribe(session => {
   resetVideoCallLayout()
 })
 
+window.addEventListener("pagehide", () => void activeRoom?.disconnect())
+
 const teardownRoom = (livekit: LiveKitRoom) => {
   if (activeRoom === livekit) {
     activeRoom = undefined
@@ -598,7 +605,8 @@ const makeOnRoomDisconnected = (livekit: LiveKitRoom) => (reason?: DisconnectRea
 
   callMicMuted.set(true)
   currentCallSession.set(undefined)
-  if (reason !== undefined && reason !== DisconnectReason.CLIENT_INITIATED) {
+  // Our own leaves drop these listeners first, so a CLIENT_INITIATED here is LiveKit leaving on its own, as on freeze
+  if (reason !== undefined) {
     callState.set(CallState.Disconnected)
     if (reason === DisconnectReason.JOIN_FAILURE) {
       pushToast({theme: "error", message: "Could not connect to voice room. Please try again."})
