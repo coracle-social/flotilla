@@ -39,10 +39,18 @@
   const travelled = (e: PointerEvent) =>
     held ? Math.hypot(e.clientX - held.x, e.clientY - held.y) : 0
 
+  // Items slide into place after a move, so each is hit where it will land rather than where it's drawn.
   const keyAt = (x: number, y: number) => {
-    const target = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-drag-key]")
+    for (const target of element?.querySelectorAll<HTMLElement>(":scope > [data-drag-key]") ?? []) {
+      const rect = target.getBoundingClientRect()
+      const slide = new DOMMatrixReadOnly(getComputedStyle(target).transform)
+      const left = rect.left - slide.m41
+      const top = rect.top - slide.m42
 
-    return target && element?.contains(target) ? target.dataset.dragKey : undefined
+      if (x >= left && x < left + rect.width && y >= top && y < top + rect.height) {
+        return target.dataset.dragKey
+      }
+    }
   }
 
   const moveTo = (source: string, target: string) => {
@@ -143,6 +151,9 @@
     release()
   }
 
+  // An image or link in an item starts the browser's own drag, which cancels the pointer.
+  const onDragStart = (e: DragEvent) => e.preventDefault()
+
   let element: HTMLElement | undefined = $state()
   let preview = $state.raw<T[] | undefined>()
   let lastItems = $state.raw<T[]>([])
@@ -165,7 +176,7 @@
   {#each order as value (getKey(value))}
     {@const key = getKey(value)}
     <div
-      animate:flip={{duration: 300, easing: cubicOut}}
+      animate:flip={{duration: dragged === key ? 0 : 300, easing: cubicOut}}
       class={cx("transition-opacity duration-200", itemClass, {"opacity-50": dragged === key})}
       data-drag-key={key}
       role={itemRole}
@@ -173,6 +184,7 @@
       onpointermove={onPointerMove}
       onpointerup={onPointerUp}
       onpointercancel={onPointerCancel}
+      ondragstart={onDragStart}
       oncontextmenu={e => dragged && e.preventDefault()}>
       {@render item(value)}
     </div>
