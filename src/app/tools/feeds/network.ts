@@ -36,6 +36,7 @@ import type {NoteEntry, NoteGroup} from "@app/tools/feeds/cards"
 import {includedNoteFacets, includesAnyFacet, whenIncluded} from "@app/tools/feeds/facets"
 import type {FacetCounts, NoteFacet} from "@app/tools/feeds/facets"
 import {makeNoteResolver} from "@app/tools/notes"
+import {isEventMuted} from "@app/tools/people/muting"
 import {derivePinnedEvents} from "@app/tools/people/pins"
 import {CONTENT_KINDS, getPublishedTimestamp} from "@app/tools/content"
 
@@ -230,6 +231,21 @@ const getInteractionFilters = (authors: string[]) => {
   return filters
 }
 
+// A muted note stays out of the feed, but one already admitted keeps its place when its author is muted.
+const leaveOutMuted = (cards: Readable<NoteEntry[]>) => {
+  const admitted = new Set<string>()
+
+  return derived([cards, isEventMuted], ([$cards, $isEventMuted]) =>
+    $cards.filter(entry => {
+      if (!admitted.has(entry.key) && !$isEventMuted(entry.note)) {
+        admitted.add(entry.key)
+      }
+
+      return admitted.has(entry.key)
+    }),
+  )
+}
+
 // The follows the feed starts with, loaded first if they aren't here yet.
 const loadFollowPubkeys = async () => {
   const pubkey = app.get().user?.pubkey
@@ -271,7 +287,7 @@ export const makeNetworkFeed = (): NoteFeed => {
     noteSource,
     interactionSource,
     included: includedNoteFacets,
-    order: cards => appendOnly(cards, entry => entry.key, byPublished, at),
+    order: cards => appendOnly(leaveOutMuted(cards), entry => entry.key, byPublished, at),
   })
 
   const stop = () => {

@@ -1,5 +1,4 @@
 <script lang="ts">
-  import cx from "classnames"
   import {publish} from "@welshman/app"
   import Bell from "@assets/icons/bell.svg?dataurl"
   import Planet from "@assets/icons/planet.svg?dataurl"
@@ -41,15 +40,6 @@
   // The network feed asks every follow's relays for their posts, so it loads when it is asked for.
   let tab = $state<HomeTab>("activity")
 
-  // Once loaded, the network feed stays mounted so switching back finds it where it was left.
-  let networkOpened = $state(false)
-
-  $effect(() => {
-    if (tab === "network") {
-      networkOpened = true
-    }
-  })
-
   const showRelays = () =>
     pushModal(RelayList, {
       title: "Your Relays",
@@ -86,9 +76,7 @@
   {#if tab === "activity"}
     <HomeActivity />
   {/if}
-  {#if networkOpened}
-    <div class={cx({hidden: tab !== "network"})}>
-      <HomeNetworkRecent />
-    </div>
+  {#if tab === "network"}
+    <HomeNetworkRecent />
   {/if}
 </HomeSection>
