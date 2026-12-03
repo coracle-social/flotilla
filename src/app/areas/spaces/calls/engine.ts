@@ -119,12 +119,7 @@ export const joinVoiceRoom = async (url: string, h: string, media: JoinMedia): P
       throw new AbortError()
     }
 
-    // LiveKit would also leave on beforeunload, which Android fires for an external link, so we leave on pagehide
-    const liveKitRoom = new LiveKitRoom({
-      adaptiveStream: true,
-      dynacast: true,
-      disconnectOnPageLeave: false,
-    })
+    const liveKitRoom = new LiveKitRoom({adaptiveStream: true, dynacast: true})
     activeRoom = liveKitRoom
 
     liveKitRoom.on(RoomEvent.Disconnected, makeOnRoomDisconnected(liveKitRoom))
@@ -425,8 +420,6 @@ currentCallSession.subscribe(session => {
   resetVideoSpotlight()
   resetVideoCallLayout()
 })
-
-window.addEventListener("pagehide", () => void activeRoom?.disconnect())
 
 const teardownRoom = (livekit: LiveKitRoom) => {
   if (activeRoom === livekit) {

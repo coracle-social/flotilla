@@ -1,9 +1,33 @@
 import {readable} from "svelte/store"
 import {sleep} from "@welshman/lib"
+import {AppLauncher} from "@capacitor/app-launcher"
 import {Capacitor} from "@capacitor/core"
 import {Directory, Filesystem} from "@capacitor/filesystem"
 import {Share} from "@capacitor/share"
 export {preventDefault, stopPropagation} from "svelte/legacy"
+
+// A native WebView follows a link out of the app itself, firing beforeunload before Capacitor hands the URL off.
+export const handOffExternalNavigations = () => {
+  const onNavigate = (event: NavigateEvent) => {
+    const url = new URL(event.destination.url)
+    const isExternal = url.origin !== location.origin && !["blob:", "data:"].includes(url.protocol)
+
+    if (event.cancelable && isExternal) {
+      event.preventDefault()
+      AppLauncher.openUrl({url: url.href}).catch(console.error)
+    }
+  }
+
+  if (
+    Capacitor.isNativePlatform() &&
+    Capacitor.isPluginAvailable("AppLauncher") &&
+    window.navigation
+  ) {
+    window.navigation.addEventListener("navigate", onNavigate)
+  }
+
+  return () => window.navigation?.removeEventListener("navigate", onNavigate)
+}
 
 /** Whether the tab is visible and focused, since `document.hidden` alone misses window blur. */
 export const documentActive = readable(

@@ -15,7 +15,7 @@
   import * as lib from "@welshman/lib"
   import * as domain from "@welshman/domain"
   import * as plugins from "@welshman/app"
-  import {isMobile, documentActive} from "@lib/html"
+  import {isMobile, documentActive, handOffExternalNavigations} from "@lib/html"
   import {syncKeyboard} from "@lib/keyboard"
   import AppContainer from "@app/components/AppContainer.svelte"
   import Startup from "@app/components/Startup.svelte"
@@ -93,6 +93,8 @@
       App.exitApp()
     }
   })
+
+  handOffExternalNavigations()
 
   const closeDatabase = () => void EventDatabase.of(app.get().repository)?.close()
 
