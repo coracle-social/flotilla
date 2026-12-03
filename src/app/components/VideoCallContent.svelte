@@ -2,6 +2,7 @@
   import {removeUndefined} from "@welshman/lib"
   import cx from "classnames"
   import {Track} from "livekit-client"
+  import Monitor from "@assets/icons/monitor.svg?dataurl"
   import Pin from "@assets/icons/pin.svg?dataurl"
   import Button from "@lib/components/Button.svelte"
   import Icon from "@lib/components/Icon.svelte"
@@ -100,7 +101,15 @@
         track={tile.track}
         muted={tile.isLocal}
         fit={tile.source === Track.Source.ScreenShare ? "contain" : "cover"}
-        class="pointer-events-none absolute inset-0" />
+        class={cx("pointer-events-none absolute inset-0", tile.paused && "opacity-40")} />
+      {#if tile.paused}
+        <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
+          <span class="flex items-center gap-1.5 rounded bg-surface/80 px-2 py-1 text-sm">
+            <Icon icon={Monitor} size={4} />
+            Screen share paused
+          </span>
+        </div>
+      {/if}
     {:else}
       <div class="absolute inset-0 flex items-center justify-center">
         <ProfileCircle pubkey={pubkeyFromLiveKitIdentity(tile.liveKitIdentity)} size={14} />

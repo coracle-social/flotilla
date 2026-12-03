@@ -632,8 +632,13 @@ const makeOnRoomDisconnected = (livekit: LiveKitRoom) => (reason?: DisconnectRea
   callAudioBlocked.set(false)
 }
 
-const onParticipantMediaChanged = (_publication: TrackPublication, participant: Participant) => {
+const onParticipantMediaChanged = (publication: TrackPublication, participant: Participant) => {
   syncParticipantMedia(participant)
+
+  // A screenshare's mute changes no participant state, so tiles are told about video changes directly
+  if (publication.kind === Track.Kind.Video) {
+    triggerVideoTrackRevision()
+  }
 }
 
 const onTrackSubscribed = (track: Track) => {
@@ -706,6 +711,7 @@ export type VideoTile = {
   trackSid: string
   track: Track | undefined
   source: Track.Source.Camera | Track.Source.ScreenShare
+  paused: boolean
 }
 
 // LiveKit can change trackSid after publish, so a tile is keyed by identity and source.
@@ -723,6 +729,7 @@ export const getVideoTiles = ({livekit, cameraOn, screenShareOn}: CallSession) =
       trackSid: localPub?.trackSid ?? "local-camera",
       track: localPub?.track,
       source: Track.Source.Camera,
+      paused: false,
     })
   }
 
@@ -735,6 +742,7 @@ export const getVideoTiles = ({livekit, cameraOn, screenShareOn}: CallSession) =
       trackSid: localScreenPub.trackSid,
       track: localScreenPub.track,
       source: Track.Source.ScreenShare,
+      paused: false,
     })
   }
 
@@ -748,16 +756,19 @@ export const getVideoTiles = ({livekit, cameraOn, screenShareOn}: CallSession) =
         trackSid: camPub.trackSid,
         track: camPub.track,
         source: Track.Source.Camera,
+        paused: false,
       })
     }
     const screenPub = rp.getTrackPublication(Track.Source.ScreenShare)
-    if (screenPub?.isSubscribed && screenPub.track && !screenPub.isMuted) {
+    // A share is muted while its capture stops producing frames, as a minimized window does
+    if (screenPub?.isSubscribed && screenPub.track) {
       videoTiles.push({
         liveKitIdentity: rp.identity,
         isLocal: false,
         trackSid: screenPub.trackSid,
         track: screenPub.track,
         source: Track.Source.ScreenShare,
+        paused: screenPub.isMuted,
       })
     }
     if (!videoTiles.some(spec({liveKitIdentity: rp.identity}))) {
@@ -767,6 +778,7 @@ export const getVideoTiles = ({livekit, cameraOn, screenShareOn}: CallSession) =
         trackSid: `avatar-${rp.identity}`,
         track: undefined,
         source: Track.Source.Camera,
+        paused: false,
       })
     }
   }
@@ -778,6 +790,7 @@ export const getVideoTiles = ({livekit, cameraOn, screenShareOn}: CallSession) =
       trackSid: "local-avatar",
       track: undefined,
       source: Track.Source.Camera,
+      paused: false,
     })
   }
 
