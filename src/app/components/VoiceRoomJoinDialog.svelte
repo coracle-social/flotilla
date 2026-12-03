@@ -16,7 +16,7 @@
   import MicLevelMeter from "@app/components/MicLevelMeter.svelte"
   import RelayLabel from "@app/components/RelayLabel.svelte"
   import {displayRoom} from "@app/areas/spaces/rooms"
-  import {AbortError, TimeoutError, joinVoiceRoom} from "@app/areas/spaces/calls"
+  import {AbortError, TimeoutError, joinVoiceRoom, lastJoinMedia} from "@app/areas/spaces/calls"
   import {popModal} from "@app/navigation/dialogs"
   import {pushToast} from "@app/navigation/toast"
 
@@ -95,6 +95,7 @@
 
   const join = async () => {
     closing = true
+    lastJoinMedia.set({muted: !micOn, cameraOn})
     popModal()
     await joinVoiceRoom(url, h, {
       muted: !micOn,
@@ -104,8 +105,8 @@
     }).catch(handleJoinError)
   }
 
-  let micOn = $state(false)
-  let cameraOn = $state(false)
+  let micOn = $state(!$lastJoinMedia.muted)
+  let cameraOn = $state($lastJoinMedia.cameraOn)
   let closing = $state(false)
   let audioInputs = $state<MediaDeviceInfo[]>([])
   let videoInputs = $state<MediaDeviceInfo[]>([])

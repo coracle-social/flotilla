@@ -1,6 +1,8 @@
 import {derived, writable} from "svelte/store"
+import {synced} from "@welshman/store"
 import type {Room} from "@welshman/app"
 import type {Room as LiveKitRoom} from "livekit-client"
+import {kv} from "@app/core/storage"
 import type {CallParticipant} from "@app/areas/spaces/calls/participants"
 
 export type CallSession = {
@@ -20,6 +22,13 @@ export type ParticipantMediaState = {
   muted: boolean
   cameraOn: boolean
 }
+
+// The mic and camera the join dialog last joined with on this device, which it starts from next time.
+export const lastJoinMedia = synced<ParticipantMediaState>({
+  key: "lastJoinMedia",
+  storage: kv,
+  defaultValue: {muted: true, cameraOn: false},
+})
 
 // The mic and camera to join a call with, on the default devices unless ids are given.
 export type JoinMedia = ParticipantMediaState & {
