@@ -38,6 +38,7 @@ import {
   type ParticipantMediaState,
 } from "@app/areas/spaces/calls/state"
 import {participantFromLiveKitIdentity} from "@app/areas/spaces/calls/participants"
+import {addCallReaction, clearCallReactions} from "@app/areas/spaces/calls/reactions"
 import {resetVideoCallLayout, resetVideoSpotlight} from "@app/areas/spaces/calls/layout"
 
 const LIVEKIT_DEFAULT_DEVICE_ID = "default"
@@ -133,6 +134,7 @@ export const joinVoiceRoom = async (url: string, h: string, media: JoinMedia): P
     liveKitRoom.on(RoomEvent.LocalTrackUnpublished, unwatchLocalMic)
     liveKitRoom.on(RoomEvent.ActiveSpeakersChanged, onActiveSpeakersChanged)
     liveKitRoom.on(RoomEvent.AudioPlaybackStatusChanged, onAudioPlaybackStatusChanged)
+    liveKitRoom.on(RoomEvent.DataReceived, onDataReceived)
     liveKitRoom.on(RoomEvent.TrackMuted, onParticipantMediaChanged)
     liveKitRoom.on(RoomEvent.TrackUnmuted, onParticipantMediaChanged)
     liveKitRoom.on(RoomEvent.TrackPublished, onParticipantMediaChanged)
@@ -386,6 +388,32 @@ const speech = makeSpeechDetector({
   onChange: identities => speakingParticipants.set(identities.map(participantFromLiveKitIdentity)),
 })
 
+// Reactions travel as data messages on this topic, so only the people in the call see them.
+const REACTION_TOPIC = "reaction"
+
+export const sendCallReaction = async (emoji: string) => {
+  const session = get(currentCallSession)
+
+  if (session) {
+    const {localParticipant} = session.livekit
+
+    // LiveKit doesn't echo a data message back to its sender.
+    addCallReaction(localParticipant.identity, emoji)
+
+    try {
+      const message = JSON.stringify({emoji, identity: localParticipant.identity})
+
+      await localParticipant.publishData(new TextEncoder().encode(message), {
+        reliable: true,
+        topic: REACTION_TOPIC,
+      })
+    } catch (error) {
+      console.error(error)
+      pushToast({theme: "error", message: "Could not send your reaction"})
+    }
+  }
+}
+
 // The room whose events may mutate shared state, so an abandoned one cannot clobber it.
 let activeRoom: LiveKitRoom | undefined
 let reconnectTimeout: ReturnType<typeof setTimeout> | undefined
@@ -429,6 +457,7 @@ const teardownRoom = (livekit: LiveKitRoom) => {
   if (activeRoom === livekit) {
     activeRoom = undefined
     speech.clear()
+    clearCallReactions()
   }
 
   livekit.removeAllListeners()
@@ -657,6 +686,7 @@ const makeOnRoomDisconnected = (livekit: LiveKitRoom) => (reason?: DisconnectRea
   // Livekit unsubscribes remote tracks before Disconnected, so their audio elements are already gone.
   activeRoom = undefined
   speech.clear()
+  clearCallReactions()
   livekit.removeAllListeners()
 
   // Captured before the reset, so a full rejoin comes back as it was rather than muted with the camera off.
@@ -757,6 +787,20 @@ const onActiveSpeakersChanged = (participants: {identity: string}[]) => {
 
 const onAudioPlaybackStatusChanged = (playing: boolean) => {
   callAudioBlocked.set(!playing)
+}
+
+const onDataReceived = (
+  payload: Uint8Array,
+  participant?: Participant,
+  _kind?: unknown,
+  topic?: string,
+) => {
+  if (topic === REACTION_TOPIC) {
+    const {emoji, identity} = JSON.parse(new TextDecoder().decode(payload))
+
+    // A participant who joined a moment ago isn't known yet, so the sender's own identity stands in.
+    addCallReaction(participant?.identity ?? identity, emoji)
+  }
 }
 
 const playJoinSound = () => {

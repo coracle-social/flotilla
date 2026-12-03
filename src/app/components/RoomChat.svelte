@@ -12,6 +12,7 @@
   import Icon from "@lib/components/Icon.svelte"
   import ComposeArea, {type ComposeValues} from "@app/components/ComposeArea.svelte"
   import RoomCallPane from "@app/components/RoomCallPane.svelte"
+  import CallReactions from "@app/components/CallReactions.svelte"
   import RoomMembershipButton from "@app/components/RoomMembershipButton.svelte"
   import RoomPinnedMessages from "@app/components/RoomPinnedMessages.svelte"
   import RoomTranscript from "@app/components/RoomTranscript.svelte"
@@ -179,11 +180,12 @@
 
 <div
   class={cx(
-    "room flex min-h-0 min-w-0 flex-1 flex-col",
+    "room relative flex min-h-0 min-w-0 flex-1 flex-col",
     voiceConnectedHere && "bg-surface xl:flex-row xl:overflow-hidden",
   )}>
   {#if h && voiceConnectedHere}
     <RoomCallPane {url} {h} />
+    <CallReactions />
   {/if}
 
   <!-- Closed at xl, the negative margin takes the panel out of the flex line without

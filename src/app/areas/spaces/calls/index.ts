@@ -8,6 +8,7 @@ export * from "@app/areas/spaces/calls/errors"
 export * from "@app/areas/spaces/calls/state"
 export * from "@app/areas/spaces/calls/participants"
 export * from "@app/areas/spaces/calls/layout"
+export * from "@app/areas/spaces/calls/reactions"
 
 export const registerCalls = () => {
   registerSync(() => syncCurrentSpace([{kinds: [LIVEKIT_PARTICIPANTS]}]))

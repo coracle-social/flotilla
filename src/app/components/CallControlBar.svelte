@@ -17,6 +17,7 @@
   import VoiceCallAudioSettingsDialog from "@app/components/VoiceCallAudioSettingsDialog.svelte"
   import VoiceRoomJoinDialog from "@app/components/VoiceRoomJoinDialog.svelte"
   import ScreenSharePicker from "@app/components/ScreenSharePicker.svelte"
+  import CallReactionButton from "@app/components/CallReactionButton.svelte"
   import {rooms} from "@app/core/plugins"
   import {ScreenShare} from "@app/areas/spaces/calls/screenShare"
   import type {PickSource} from "@app/areas/spaces/calls/screenShare"
@@ -157,6 +158,7 @@
             </Button>
           {/if}
         {/if}
+        <CallReactionButton class={cx(buttonClass, "button-neutral")} />
         <Button
           data-tip="Call settings"
           aria-label="Call settings"

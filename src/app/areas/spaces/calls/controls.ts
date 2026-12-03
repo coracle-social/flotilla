@@ -57,3 +57,9 @@ export const startCallAudio = async () => {
 
   return engine.startCallAudio()
 }
+
+export const sendCallReaction = async (emoji: string) => {
+  const engine = await loadEngine()
+
+  return engine.sendCallReaction(emoji)
+}
