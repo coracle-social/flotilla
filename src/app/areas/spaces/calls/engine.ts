@@ -4,6 +4,7 @@ import {
   Room as LiveKitRoom,
   RoomEvent,
   Track,
+  TrackEvent,
   type AudioCaptureOptions,
   type LocalParticipant,
   type LocalTrackPublication,
@@ -23,6 +24,7 @@ import {AbortError, TimeoutError} from "@app/areas/spaces/calls/errors"
 import {
   CallState,
   DeviceKind,
+  callAudioBlocked,
   callMicMuted,
   callState,
   callTargetRoom,
@@ -136,6 +138,7 @@ export const joinVoiceRoom = async (
     liveKitRoom.on(RoomEvent.TrackUnsubscribed, onTrackUnsubscribed)
     liveKitRoom.on(RoomEvent.LocalTrackUnpublished, onLocalTrackUnpublished)
     liveKitRoom.on(RoomEvent.ActiveSpeakersChanged, onActiveSpeakersChanged)
+    liveKitRoom.on(RoomEvent.AudioPlaybackStatusChanged, onAudioPlaybackStatusChanged)
     liveKitRoom.on(RoomEvent.TrackMuted, onParticipantMediaChanged)
     liveKitRoom.on(RoomEvent.TrackUnmuted, onParticipantMediaChanged)
     liveKitRoom.on(RoomEvent.TrackPublished, onParticipantMediaChanged)
@@ -241,6 +244,7 @@ export const leaveVoiceRoom = async () => {
     currentCallSession.set(undefined)
     speakingParticipants.set([])
     participantMediaState.set(new Map())
+    callAudioBlocked.set(false)
   }
 }
 
@@ -362,6 +366,19 @@ export const switchCallActiveDevice = async (
   }
 }
 
+// A browser that blocks autoplay lets the call's audio play only from a click, which calls this.
+export const startCallAudio = async () => {
+  const session = get(currentCallSession)
+
+  if (session) {
+    try {
+      await session.livekit.startAudio()
+    } catch {
+      pushToast({theme: "error", message: "Could not play the call's audio"})
+    }
+  }
+}
+
 // The room whose events may mutate shared state, so an abandoned one cannot clobber it.
 let activeRoom: LiveKitRoom | undefined
 let reconnectTimeout: ReturnType<typeof setTimeout> | undefined
@@ -403,13 +420,6 @@ window.addEventListener("pagehide", () => void activeRoom?.disconnect())
 const teardownRoom = (livekit: LiveKitRoom) => {
   if (activeRoom === livekit) {
     activeRoom = undefined
-  }
-
-  // Dropping the listeners first keeps TrackUnsubscribed from removing these audio elements.
-  for (const participant of livekit.remoteParticipants.values()) {
-    for (const publication of participant.audioTrackPublications.values()) {
-      publication.track?.detach().forEach(el => el.remove())
-    }
   }
 
   livekit.removeAllListeners()
@@ -619,6 +629,7 @@ const makeOnRoomDisconnected = (livekit: LiveKitRoom) => (reason?: DisconnectRea
   }
   speakingParticipants.set([])
   participantMediaState.set(new Map())
+  callAudioBlocked.set(false)
 }
 
 const onParticipantMediaChanged = (_publication: TrackPublication, participant: Participant) => {
@@ -627,17 +638,18 @@ const onParticipantMediaChanged = (_publication: TrackPublication, participant: 
 
 const onTrackSubscribed = (track: Track) => {
   if (track.kind === Track.Kind.Audio) {
+    // LiveKit detaches a track's elements itself, before it reports the track unsubscribed
+    track.on(TrackEvent.ElementDetached, element => element.remove())
+
     const element = track.attach()
     element.style.display = "none"
     document.body.appendChild(element)
-    element.play().catch(() => {})
   } else if (track.kind === Track.Kind.Video) {
     triggerVideoTrackRevision()
   }
 }
 
 const onTrackUnsubscribed = (track: Track) => {
-  track.detach().forEach(el => el.remove())
   if (track.kind === Track.Kind.Video) {
     triggerVideoTrackRevision()
   }
@@ -645,6 +657,10 @@ const onTrackUnsubscribed = (track: Track) => {
 
 const onActiveSpeakersChanged = (participants: {identity: string}[]) => {
   speakingParticipants.set(participants.map(p => participantFromLiveKitIdentity(p.identity)))
+}
+
+const onAudioPlaybackStatusChanged = (playing: boolean) => {
+  callAudioBlocked.set(!playing)
 }
 
 const playJoinSound = () => {

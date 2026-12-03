@@ -5,6 +5,7 @@
   import Microphone from "@assets/icons/microphone.svg?dataurl"
   import MicrophoneOff from "@assets/icons/microphone-off.svg?dataurl"
   import EndCall from "@assets/icons/end-call-rounded.svg?dataurl"
+  import VolumeLoud from "@assets/icons/volume-loud.svg?dataurl"
   import Icon from "@lib/components/Icon.svelte"
   import Button from "@lib/components/Button.svelte"
   import Banner from "@app/components/Banner.svelte"
@@ -15,9 +16,11 @@
     CallState,
     callState,
     callTargetRoom,
+    callAudioBlocked,
     callMicMuted,
     deriveIsCallActiveElsewhere,
     endCall,
+    startCallAudio,
     toggleMute,
   } from "@app/areas/spaces/calls"
 
@@ -67,6 +70,15 @@
     </Button>
     <div class="flex shrink-0 items-center gap-2">
       {#if $callState === CallState.Connected}
+        {#if $callAudioBlocked}
+          <Button
+            data-tip="Your browser held back the call's audio until you click"
+            aria-label="Play call audio"
+            class="button button-circle button-sm button-primary"
+            onclick={startCallAudio}>
+            <Icon icon={VolumeLoud} size={4} />
+          </Button>
+        {/if}
         <Button
           aria-label={$callMicMuted ? "Unmute microphone" : "Mute microphone"}
           aria-pressed={!$callMicMuted}

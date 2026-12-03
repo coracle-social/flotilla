@@ -14,6 +14,8 @@ export type CallSession = {
 /** Mic mute state is separate so toggling it does not re-render video tiles. */
 export const callMicMuted = writable(true)
 
+export const callAudioBlocked = writable(false)
+
 export type ParticipantMediaState = {
   muted: boolean
   cameraOn: boolean

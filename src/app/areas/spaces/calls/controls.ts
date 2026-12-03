@@ -56,3 +56,9 @@ export const switchCallActiveDevice = async (kind: DeviceKind, targetDeviceId: s
 
   return engine.switchCallActiveDevice(kind, targetDeviceId)
 }
+
+export const startCallAudio = async () => {
+  const engine = await loadEngine()
+
+  return engine.startCallAudio()
+}

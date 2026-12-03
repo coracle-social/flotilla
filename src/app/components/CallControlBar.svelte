@@ -11,6 +11,7 @@
   import ChatRound from "@assets/icons/chat-round.svg?dataurl"
   import CloseCircle from "@assets/icons/close-circle.svg?dataurl"
   import Settings from "@assets/icons/settings.svg?dataurl"
+  import VolumeLoud from "@assets/icons/volume-loud.svg?dataurl"
   import Icon from "@lib/components/Icon.svelte"
   import Button from "@lib/components/Button.svelte"
   import VoiceCallAudioSettingsDialog from "@app/components/VoiceCallAudioSettingsDialog.svelte"
@@ -28,10 +29,12 @@
     videoCallLayout,
     CallState,
     currentCallSession,
+    callAudioBlocked,
     callMicMuted,
     deriveRoomCallState,
     cancelJoinVoiceRoom,
     leaveVoiceRoom,
+    startCallAudio,
     toggleCamera,
     toggleMute,
     toggleScreenShare,
@@ -106,7 +109,16 @@
       <div
         in:fade={{duration: 160}}
         out:fade={{duration: 120}}
-        class="col-start-1 row-start-1 flex items-center gap-1.5 rounded-full border border-line bg-surface/95 p-1.5 shadow-xl backdrop-blur-md md:gap-2 md:p-2">
+        class="relative col-start-1 row-start-1 flex items-center gap-1.5 rounded-full border border-line bg-surface/95 p-1.5 shadow-xl backdrop-blur-md md:gap-2 md:p-2">
+        {#if $callAudioBlocked}
+          <Button
+            data-tip="Your browser held back the call's audio until you click"
+            class="button button-sm button-primary absolute bottom-full left-1/2 mb-2 -translate-x-1/2 whitespace-nowrap rounded-full shadow-xl"
+            onclick={startCallAudio}>
+            <Icon icon={VolumeLoud} size={4} />
+            Play call audio
+          </Button>
+        {/if}
         <Button
           data-tip={$callMicMuted ? "Unmute" : "Mute"}
           aria-label={$callMicMuted ? "Unmute microphone" : "Mute microphone"}
