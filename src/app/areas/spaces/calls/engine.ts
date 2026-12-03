@@ -33,6 +33,7 @@ import {
   speakingParticipants,
   triggerVideoTrackRevision,
   type CallSession,
+  type JoinMedia,
   type ParticipantMediaState,
 } from "@app/areas/spaces/calls/state"
 import {participantFromLiveKitIdentity} from "@app/areas/spaces/calls/participants"
@@ -69,12 +70,7 @@ const screenShareContext = (session: CallSession) => ({
   participant: session.livekit.localParticipant,
 })
 
-export const joinVoiceRoom = async (
-  url: string,
-  h: string,
-  startMuted = true,
-  preferredMicId?: string,
-): Promise<void> => {
+export const joinVoiceRoom = async (url: string, h: string, media: JoinMedia): Promise<void> => {
   abortJoinVoiceRoom()
 
   callTargetRoom.set({url, h, id: makeRoomKey(url, h)})
@@ -167,14 +163,22 @@ export const joinVoiceRoom = async (
 
     // A stuck permission prompt resolves to muted rather than hanging the join.
     const muted = await setUpMicrophone(
-      startMuted,
-      preferredMicId,
+      media.muted,
+      media.micDeviceId,
       liveKitRoom.localParticipant,
       signal,
       settle.signal,
     )
 
-    // A cancel during the mic step leaks the connected room unless it is torn down here.
+    const cameraOn = await setUpCamera(
+      media.cameraOn,
+      media.cameraDeviceId,
+      liveKitRoom.localParticipant,
+      signal,
+      settle.signal,
+    )
+
+    // A cancel during the mic or camera step leaks the connected room unless it is torn down here.
     if (signal.aborted) {
       teardownRoom(liveKitRoom)
       throw new AbortError()
@@ -185,7 +189,7 @@ export const joinVoiceRoom = async (
       url,
       h,
       livekit: liveKitRoom,
-      cameraOn: false,
+      cameraOn,
       screenShareOn: false,
     })
     callState.set(CallState.Connected)
@@ -383,9 +387,8 @@ export const startCallAudio = async () => {
 let activeRoom: LiveKitRoom | undefined
 let reconnectTimeout: ReturnType<typeof setTimeout> | undefined
 let reconnectAttempt = 0
-// A full rejoin restores mic state from these, unlike LiveKit's reconnect, which reuses its tracks.
-let reconnectMicMuted = true
-let reconnectMicDeviceId: string | undefined
+// A full rejoin restores the mic and camera from this, unlike LiveKit's reconnect, which reuses its tracks.
+let reconnectMedia: JoinMedia = {muted: true, cameraOn: false}
 let joinAbortController: AbortController | undefined
 let hadCallSession = false
 let appStateListener: Promise<PluginListenerHandle> | undefined
@@ -510,6 +513,36 @@ const setUpMicrophone = async (
   return muted
 }
 
+// A stuck or refused camera joins with the camera off, and only a genuine abort reaches the caller.
+const setUpCamera = async (
+  cameraOn: boolean,
+  deviceId: string | undefined,
+  participant: LocalParticipant,
+  signal?: AbortSignal,
+  settleSignal?: AbortSignal,
+): Promise<boolean> => {
+  if (cameraOn) {
+    try {
+      await Promise.race([
+        participant.setCameraEnabled(true, {deviceId}),
+        whenTimeout(15_000, {message: "Camera access timed out.", signal: settleSignal}),
+        whenAborted(signal),
+      ])
+
+      return true
+    } catch (e) {
+      if (e instanceof AbortError) {
+        throw e
+      }
+      if (!(e instanceof TimeoutError)) {
+        pushToast({theme: "error", message: "Could not access camera"})
+      }
+    }
+  }
+
+  return false
+}
+
 const reacquireMicrophoneIfNeeded = async () => {
   const session = get(currentCallSession)
   if (!session || get(callMicMuted)) {
@@ -561,7 +594,7 @@ const attemptReconnect = async () => {
   }
 
   try {
-    await joinVoiceRoom(target.url, target.h, reconnectMicMuted, reconnectMicDeviceId)
+    await joinVoiceRoom(target.url, target.h, reconnectMedia)
   } catch {
     if (reconnectAttempt >= RECONNECT_DELAYS.length) {
       pushToast({theme: "error", message: "Voice connection lost."})
@@ -609,9 +642,13 @@ const makeOnRoomDisconnected = (livekit: LiveKitRoom) => (reason?: DisconnectRea
   activeRoom = undefined
   livekit.removeAllListeners()
 
-  // Captured before the reset, so a full rejoin restores it instead of coming back muted.
-  reconnectMicMuted = get(callMicMuted)
-  reconnectMicDeviceId = livekit.getActiveDevice(DeviceKind.AudioInput)
+  // Captured before the reset, so a full rejoin comes back as it was rather than muted with the camera off.
+  reconnectMedia = {
+    muted: get(callMicMuted),
+    micDeviceId: livekit.getActiveDevice(DeviceKind.AudioInput),
+    cameraOn: get(currentCallSession)?.cameraOn ?? false,
+    cameraDeviceId: livekit.getActiveDevice(DeviceKind.VideoInput),
+  }
 
   callMicMuted.set(true)
   currentCallSession.set(undefined)

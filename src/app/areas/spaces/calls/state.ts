@@ -21,6 +21,12 @@ export type ParticipantMediaState = {
   cameraOn: boolean
 }
 
+// The mic and camera to join a call with, on the default devices unless ids are given.
+export type JoinMedia = ParticipantMediaState & {
+  micDeviceId?: string
+  cameraDeviceId?: string
+}
+
 export enum CallState {
   Joining = "joining",
   Connected = "connected",

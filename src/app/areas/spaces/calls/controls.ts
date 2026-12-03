@@ -1,18 +1,13 @@
 import type {PickSource} from "@app/areas/spaces/calls/screenShare"
-import type {DeviceKind} from "@app/areas/spaces/calls/state"
+import type {DeviceKind, JoinMedia} from "@app/areas/spaces/calls/state"
 
 // The engine holds livekit, so it loads with the first call operation rather than at startup.
 const loadEngine = () => import("@app/areas/spaces/calls/engine")
 
-export const joinVoiceRoom = async (
-  url: string,
-  h: string,
-  startMuted?: boolean,
-  preferredMicId?: string,
-) => {
+export const joinVoiceRoom = async (url: string, h: string, media: JoinMedia) => {
   const engine = await loadEngine()
 
-  return engine.joinVoiceRoom(url, h, startMuted, preferredMicId)
+  return engine.joinVoiceRoom(url, h, media)
 }
 
 export const leaveVoiceRoom = async () => {
