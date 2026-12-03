@@ -48,6 +48,11 @@
 
     room.picture = await resolveImageInput(imageFile, imagePreview, {...compressOptions, url})
 
+    // The loaded metadata describes the room's old picture
+    if (room.picture !== initialValues.picture) {
+      room.pictureMeta = undefined
+    }
+
     const createCommand = await $rooms.createRoom(url, room)
     const createMessage = await createCommand.publish().getFatalError()
 
