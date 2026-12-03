@@ -1,12 +1,19 @@
 import {derived} from "svelte/store"
-import {getAddress, tagValues, topicTags} from "@welshman/util"
+import type {Maybe} from "@welshman/lib"
+import {COMMENT, NOTE, getAddress, tagSpec, tagValue, tagValues, topicTags} from "@welshman/util"
 import type {TrustedEvent} from "@welshman/util"
 import {withGetter} from "@welshman/store"
 import {user, userMuteList} from "@app/core/user"
 import {profiles} from "@app/core/plugins"
 import {getTargetKeys} from "@app/tools/targets"
 
-export const isEventMuted = withGetter(
+export type MuteReason = "person" | "event" | "topic" | "word"
+
+// Muted words reach only public notes and comments, never anything posted to a room in a space.
+const isPublicPost = (e: TrustedEvent) =>
+  [NOTE, COMMENT].includes(e.kind) && !tagValue(tagSpec("h"), e.tags)
+
+export const getMuteReason = withGetter(
   derived([user, userMuteList], ([$user, $muteList]) => {
     const mutedEvents = new Set($muteList?.ids())
     const mutedPubkeys = new Set($muteList?.pubkeys())
@@ -17,45 +24,50 @@ export const isEventMuted = withGetter(
       .map(word => word.toLowerCase().trim())
       .filter(Boolean)
       .map(word => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
-    const regex = mutedWords.length > 0 ? new RegExp(`\\b(${mutedWords.join("|")})\\b`) : undefined
+    // \b only knows ASCII letters, so a word starting or ending in é or an emoji would never match.
+    const regex =
+      mutedWords.length > 0
+        ? new RegExp(`(?<![\\p{L}\\p{N}_])(${mutedWords.join("|")})(?![\\p{L}\\p{N}_])`, "u")
+        : undefined
 
-    return (e: TrustedEvent) => {
-      if (!$muteList) {
-        return false
-      }
-      if ($user.pubkey === e.pubkey) {
-        return false
+    return (e: TrustedEvent): Maybe<MuteReason> => {
+      if (!$muteList || $user.pubkey === e.pubkey) {
+        return undefined
       }
       if (mutedPubkeys.has(e.pubkey)) {
-        return true
+        return "person"
       }
-      if (mutedEvents.has(e.id)) {
-        return true
-      }
-      if (mutedAddresses.has(getAddress(e))) {
-        return true
+      if (mutedEvents.has(e.id) || mutedAddresses.has(getAddress(e))) {
+        return "event"
       }
       if (getTargetKeys(e).some(v => mutedEvents.has(v) || mutedAddresses.has(v))) {
-        return true
+        return "event"
       }
       if (tagValues(topicTags("t"), e.tags).some(t => mutedTopics.has(t))) {
-        return true
+        return "topic"
       }
 
-      if (regex) {
+      if (regex && isPublicPost(e)) {
         const profile = profiles.get().get(e.pubkey)
 
+        if (e.content.toLowerCase().match(regex)) {
+          return "word"
+        }
         if (profile?.display().toLowerCase().match(regex)) {
-          return true
+          return "word"
         }
         if (profile?.nip05()?.toLowerCase().match(regex)) {
-          return true
+          return "word"
         }
       }
 
-      return false
+      return undefined
     }
   }),
+)
+
+export const isEventMuted = withGetter(
+  derived(getMuteReason, $getMuteReason => (e: TrustedEvent) => Boolean($getMuteReason(e))),
 )
 
 export const derivePubkeyMuted = (pubkey: string) =>

@@ -1,6 +1,6 @@
 <script lang="ts">
   import cx from "classnames"
-  import {difference, equals} from "@welshman/lib"
+  import {difference, equals, spec, uniq} from "@welshman/lib"
   import {BlossomServerLists, publish} from "@welshman/app"
   import NotesMinimalistic from "@assets/icons/notes-minimalistic.svg?dataurl"
   import Accessibility from "@assets/icons/accessibility.svg?dataurl"
@@ -22,6 +22,7 @@
   import LocalSttSettings from "@app/components/LocalSttSettings.svelte"
   import SettingsFooter from "@app/components/SettingsFooter.svelte"
   import ProfileMultiSelect from "@app/components/ProfileMultiSelect.svelte"
+  import WordListInput from "@app/components/WordListInput.svelte"
   import {deriveUserItem, userMuteList} from "@app/core/user"
   import {blossomServerLists, muteLists} from "@app/core/plugins"
   import {pushToast} from "@app/navigation/toast"
@@ -35,6 +36,7 @@
   const reset = () => {
     settings.set({...$userSettingsValues})
     mutedPubkeys = $userMuteList?.pubkeys() ?? []
+    mutedWords = $userMuteList?.words() ?? []
     blossomServers = $userBlossomServerList?.urls() ?? []
   }
 
@@ -51,17 +53,27 @@
     async () => {
       const publications = [await publishSettings($settings)]
 
-      const previous = $userMuteList?.pubkeys() ?? []
-      const added = difference(mutedPubkeys, previous)
-      const removed = difference(previous, mutedPubkeys)
+      const previousPubkeys = $userMuteList?.pubkeys() ?? []
+      const addedPubkeys = difference(mutedPubkeys, previousPubkeys)
+      const removedPubkeys = difference(previousPubkeys, mutedPubkeys)
 
-      // Private and non-pubkey mutes aren't shown here, so only the pubkeys the user changed are touched.
-      if (added.length > 0 || removed.length > 0) {
+      // NIP-51 keeps muted words lowercase.
+      const words = uniq(mutedWords.map(word => word.toLowerCase().trim()).filter(Boolean))
+      const previousWords = $userMuteList?.words() ?? []
+      const addedWords = difference(words, previousWords)
+      const removedWords = difference(previousWords, words)
+
+      // The list holds mutes this page doesn't show, so only the pubkeys and words the user changed are touched.
+      if (
+        [addedPubkeys, removedPubkeys, addedWords, removedWords].some(changes => changes.length > 0)
+      ) {
         publications.push(
           await $muteLists
             .update(writer => {
-              added.forEach(pubkey => writer.mutePublicly(pubkey))
-              removed.forEach(pubkey => writer.unmute(pubkey))
+              addedPubkeys.forEach(pubkey => writer.mutePublicly(pubkey))
+              removedPubkeys.forEach(pubkey => writer.unmute(pubkey))
+              addedWords.forEach(word => writer.addPrivate(["word", word]))
+              removedWords.forEach(word => writer.dropTags(spec(["word", word])))
             })
             .then(publish),
         )
@@ -86,6 +98,7 @@
 
   const settings = createSettingsForm()
   let mutedPubkeys = $state($userMuteList?.pubkeys() ?? [])
+  let mutedWords = $state($userMuteList?.words() ?? [])
   let blossomServers = $state($userBlossomServerList?.urls() ?? [])
   let loadedMutes = Boolean($userMuteList)
   let loadedServers = Boolean($userBlossomServerList)
@@ -93,6 +106,7 @@
   const dirty = $derived(
     !equals($settings, $userSettingsValues) ||
       !equals(mutedPubkeys, $userMuteList?.pubkeys() ?? []) ||
+      !equals(mutedWords, $userMuteList?.words() ?? []) ||
       !equals(blossomServers, $userBlossomServerList?.urls() ?? []),
   )
 
@@ -101,6 +115,7 @@
     if (!loadedMutes && $userMuteList) {
       loadedMutes = true
       mutedPubkeys = $userMuteList.pubkeys()
+      mutedWords = $userMuteList.words()
     }
   })
 
@@ -161,6 +176,22 @@
           <div>
             <ProfileMultiSelect bind:value={mutedPubkeys} />
           </div>
+        {/snippet}
+      </Field>
+      <Field>
+        {#snippet label()}
+          <p>Muted Words</p>
+        {/snippet}
+        {#snippet input()}
+          <div>
+            <WordListInput bind:value={mutedWords} placeholder="Add a word or phrase to mute..." />
+          </div>
+        {/snippet}
+        {#snippet info()}
+          <p>
+            Hides public notes and comments that contain these, but nothing posted in a space. Only
+            you can see this list.
+          </p>
         {/snippet}
       </Field>
     </div>

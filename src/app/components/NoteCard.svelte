@@ -8,7 +8,7 @@
   import Icon from "@lib/components/Icon.svelte"
   import Profile from "@app/components/Profile.svelte"
   import ProfileName from "@app/components/ProfileName.svelte"
-  import {isEventMuted} from "@app/tools/people/muting"
+  import {getMuteReason} from "@app/tools/people/muting"
   import {goToEvent} from "@app/navigation/locations"
   import {getPublishedTimestamp} from "@app/tools/content"
 
@@ -51,18 +51,24 @@
   // Keyed by note, since a card can be handed another one after Show anyway.
   let muteDismissed = $state<string>()
 
-  const muted = $derived($isEventMuted(event) && muteDismissed !== event.id)
+  const muteReason = $derived(muteDismissed === event.id ? undefined : $getMuteReason(event))
 </script>
 
 <div
   {...restProps}
   onclick={interactive ? goToNote : undefined}
   class={cx("flex flex-col gap-2", restProps.class)}>
-  {#if muted}
+  {#if muteReason}
     <div class="flex items-center justify-between">
       <div class="flex gap-2 relative">
         <Icon icon={Danger} class="mt-1" />
-        <p>You have muted this person.</p>
+        <p>
+          {#if muteReason === "word"}
+            This post contains a word you muted.
+          {:else}
+            You have muted this person.
+          {/if}
+        </p>
       </div>
       <Button class="link ml-8" onclick={ignoreMute}>Show anyway</Button>
     </div>
