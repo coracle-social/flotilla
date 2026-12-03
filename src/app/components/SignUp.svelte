@@ -1,9 +1,9 @@
 <script lang="ts">
   import {assoc} from "@welshman/lib"
   import type {ClientOptions} from "@pomade/core"
-  import {makeSecret, RELAYS, MESSAGING_RELAYS, makeEvent} from "@welshman/util"
-  import {Profile} from "@welshman/domain"
-  import {Publisher, nip01, toSession} from "@welshman/app"
+  import {makeSecret} from "@welshman/util"
+  import {MessagingRelayList, Profile, RelayList, RoomList} from "@welshman/domain"
+  import {nip01, publishToRelays, toSession} from "@welshman/app"
   import Key from "@assets/icons/key-minimalistic.svg?dataurl"
   import Letter from "@assets/icons/letter.svg?dataurl"
   import AltArrowDown from "@assets/icons/alt-arrow-down.svg?dataurl"
@@ -33,10 +33,8 @@
   } from "@app/core/env"
   import {forceHealthChecks} from "@app/areas/home/healthChecks"
   import {loginWithPomade} from "@app/core/pomade"
-  import {publishRoomList} from "@app/tools/publish"
   import {clearModals, pushModal} from "@app/navigation/dialogs"
-  import {app} from "@app/core/app"
-  import {domain, roomLists} from "@app/core/plugins"
+  import {domain} from "@app/core/plugins"
   import {login} from "@app/core/session"
 
   setKey("signup.email", "")
@@ -56,33 +54,41 @@
     await Promise.all(DEFAULT_SPACES.map(url => requestMembership(url)))
 
     const geohash = getKey<string>("signup.geohash")
+    const relayListWriter = $domain
+      .writer(RelayList)
+      .setReadUrls(DEFAULT_RELAYS)
+      .setWriteUrls(DEFAULT_RELAYS)
+    const messagingRelayListWriter = $domain
+      .writer(MessagingRelayList)
+      .setUrls(DEFAULT_MESSAGING_RELAYS)
     const profileWriter = $domain.writer(Profile).update(getKey<ProfileValues>("signup.profile")!)
+
+    // A new key has no room list to load and edit, as roomLists.setRelays would.
+    const roomListWriter = $domain.writer(RoomList).setRelays(DEFAULT_SPACES)
 
     if (geohash) {
       profileWriter.addTags(["g", geohash])
     }
 
-    // Add default outbox/inbox/messaging relays, profile, spaces
+    // The other commands route through the outbox this list sets, which a new key would otherwise load from relays.
+    const relayListPublication = await $domain
+      .command(relayListWriter)
+      .then(publishToRelays([...INDEXER_RELAYS, ...DEFAULT_RELAYS, ...DEFAULT_SPACES]))
+
+    await relayListPublication.written()
+
     const publications = await Promise.all([
-      $app.use(Publisher).publish({
-        event: makeEvent(RELAYS, {tags: DEFAULT_RELAYS.map(url => ["r", url])}),
-        relays: [...INDEXER_RELAYS, ...DEFAULT_RELAYS, ...DEFAULT_SPACES],
-      }),
-      $app.use(Publisher).publish({
-        event: makeEvent(MESSAGING_RELAYS, {tags: DEFAULT_MESSAGING_RELAYS.map(url => ["r", url])}),
-        relays: [...DEFAULT_RELAYS, ...DEFAULT_SPACES],
-      }),
-      $app.use(Publisher).publish({
-        event: await profileWriter.renderTemplate(),
-        relays: DEFAULT_RELAYS,
-      }),
-      $roomLists.setRelays(DEFAULT_SPACES).then(publishRoomList),
+      $domain
+        .command(messagingRelayListWriter)
+        .then(publishToRelays([...DEFAULT_RELAYS, ...DEFAULT_SPACES])),
+      $domain.command(profileWriter).then(publishToRelays(DEFAULT_RELAYS)),
+      $domain.command(roomListWriter).then(publishToRelays([...DEFAULT_RELAYS, ...INDEXER_RELAYS])),
     ])
 
-    // Wait for all the publications to settle
-    await Promise.all(publications.map(publication => publication.settled()))
+    // The relays answer in the background, so setup is done once the events are written locally.
+    await Promise.all(publications.map(publication => publication.written()))
 
-    clearModals()
+    await clearModals()
   }
 
   const flows = {
