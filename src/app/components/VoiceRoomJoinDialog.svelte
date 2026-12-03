@@ -14,16 +14,9 @@
   import ToggleInput from "@lib/components/ToggleInput.svelte"
   import {listMediaDevices, selectableDevices} from "@lib/audio/devices"
   import MicLevelMeter from "@app/components/MicLevelMeter.svelte"
-  import ProfileCircles from "@app/components/ProfileCircles.svelte"
   import RelayLabel from "@app/components/RelayLabel.svelte"
   import {displayRoom} from "@app/areas/spaces/rooms"
-  import {
-    AbortError,
-    TimeoutError,
-    deriveCallParticipants,
-    joinVoiceRoom,
-    loadCallParticipants,
-  } from "@app/areas/spaces/calls"
+  import {AbortError, TimeoutError, joinVoiceRoom} from "@app/areas/spaces/calls"
   import {popModal} from "@app/navigation/dialogs"
   import {pushToast} from "@app/navigation/toast"
 
@@ -33,9 +26,6 @@
   }
 
   const {url, h}: Props = $props()
-
-  const participants = deriveCallParticipants(url, h)
-  const participantPubkeys = $derived($participants.flatMap(p => (p.pubkey ? [p.pubkey] : [])))
 
   const loadDevices = async () => {
     const devices = await listMediaDevices()
@@ -127,7 +117,6 @@
   let cameraError = $state(false)
 
   $effect(() => {
-    void loadCallParticipants(url, h)
     void loadDevices()
   })
 
@@ -177,11 +166,6 @@
         </span>
       </ModalSubtitle>
     </ModalHeader>
-    {#if participantPubkeys.length > 0}
-      <div class="flex justify-center py-2">
-        <ProfileCircles pubkeys={participantPubkeys} size={5} limit={3} />
-      </div>
-    {/if}
     <FieldInline>
       {#snippet label()}
         <p>Microphone</p>
