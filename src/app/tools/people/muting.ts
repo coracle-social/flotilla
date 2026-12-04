@@ -24,10 +24,10 @@ export const getMuteReason = withGetter(
       .map(word => word.toLowerCase().trim())
       .filter(Boolean)
       .map(word => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
-    // \b only knows ASCII letters, so a word starting or ending in é or an emoji would never match.
+    // \b only knows ASCII letters, and lookbehind needs iOS 16.4, so the boundaries are written out.
     const regex =
       mutedWords.length > 0
-        ? new RegExp(`(?<![\\p{L}\\p{N}_])(${mutedWords.join("|")})(?![\\p{L}\\p{N}_])`, "u")
+        ? new RegExp(`(?:^|[^\\p{L}\\p{N}_])(?:${mutedWords.join("|")})(?![\\p{L}\\p{N}_])`, "u")
         : undefined
 
     return (e: TrustedEvent): Maybe<MuteReason> => {
