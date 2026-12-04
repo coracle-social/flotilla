@@ -32,7 +32,7 @@
 
   const jumpToMessage = (event: TrustedEvent) => {
     back()
-    goToEvent(event)
+    goToEvent({event, url})
   }
 </script>
 

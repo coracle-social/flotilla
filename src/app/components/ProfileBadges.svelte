@@ -6,7 +6,7 @@
   import Button from "@lib/components/Button.svelte"
   import ProfileSpaces from "@app/components/ProfileSpaces.svelte"
   import {events, network, roomLists} from "@app/core/plugins"
-  import {goToEvent} from "@app/navigation/locations"
+  import {goToEvent, sourceEvent} from "@app/navigation/locations"
   import {pushModal} from "@app/navigation/dialogs"
 
   type Props = {
@@ -20,7 +20,7 @@
 
   const spaceUrls = $roomLists.urls(pubkey).$
 
-  const viewEvent = () => goToEvent($latest!)
+  const viewEvent = () => goToEvent(sourceEvent($latest!))
 
   const openSpaces = () => pushModal(ProfileSpaces, {pubkey, url}, {label: "Profile spaces"})
 

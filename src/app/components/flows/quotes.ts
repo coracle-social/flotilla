@@ -2,7 +2,7 @@ import {EventRef} from "@welshman/util"
 import type {IEventRef, TrustedEvent} from "@welshman/util"
 import {app} from "@app/core/app"
 import {pushModal} from "@app/navigation/dialogs"
-import {goToEvent} from "@app/navigation/locations"
+import {goToEvent, sourceEvent} from "@app/navigation/locations"
 import {makeQuoteContent} from "@app/tools/quotes"
 import NoteCreate from "@app/components/NoteCreate.svelte"
 import QuoteLoading from "@app/components/QuoteLoading.svelte"
@@ -13,7 +13,7 @@ export const goToQuote = async (ref: IEventRef, event: TrustedEvent, url?: strin
   const loaded = idOrAddress ? await app.get().repository.getEvent(idOrAddress) : undefined
 
   if (loaded) {
-    goToEvent(loaded)
+    goToEvent(url ? {event: loaded, url} : sourceEvent(loaded))
   } else {
     pushModal(QuoteLoading, {ref, event, url})
   }

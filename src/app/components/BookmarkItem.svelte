@@ -7,7 +7,7 @@
   import NoteContentMinimal from "@app/components/NoteContentMinimal.svelte"
   import ProfileName from "@app/components/ProfileName.svelte"
   import type {BookmarkFolder} from "@app/areas/bookmarks"
-  import {goToEvent} from "@app/navigation/locations"
+  import {goToEvent, sourceEvent} from "@app/navigation/locations"
 
   type Props = {
     folder: BookmarkFolder
@@ -19,7 +19,7 @@
 
   const open = () => {
     if (event) {
-      goToEvent(event)
+      goToEvent(sourceEvent(event))
     }
   }
 </script>

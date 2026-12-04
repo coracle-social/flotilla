@@ -5,7 +5,7 @@ import type {TrustedEvent} from "@welshman/util"
 import {app} from "@app/core/app"
 import {network} from "@app/core/plugins"
 import {navigate} from "@app/navigation/navigate"
-import {getEventPath} from "@app/navigation/locations"
+import {getEventPath, sourceEvent} from "@app/navigation/locations"
 import {goToMessages, goToSpace} from "@app/navigation/history"
 
 const ingestNotification = async (relay: string, id: string, json?: string) => {
@@ -46,10 +46,8 @@ type NotificationAction = {
 export const onPushNotificationAction = async ({relay, id, event: json}: NotificationAction) => {
   const event = await ingestNotification(relay, id, json)
   const target = event?.kind === WRAP ? await loadNotificationRumor(event) : event
-  const path = target && getEventPath(target, [relay])
-
-  if (path) {
-    navigate(path)
+  if (target) {
+    navigate(getEventPath(sourceEvent(target, [relay])))
   } else if (event?.kind === WRAP) {
     goToMessages()
   } else {

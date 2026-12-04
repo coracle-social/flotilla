@@ -2,15 +2,14 @@
   import {onMount} from "svelte"
   import * as nip19 from "nostr-tools/nip19"
   import type {TrustedEvent} from "@welshman/util"
-  import {Address, EventRef, NOTE, getIdFilters} from "@welshman/util"
+  import {Address, EventRef, getIdFilters} from "@welshman/util"
   import {LOCAL_RELAY_URL} from "@welshman/net"
   import {goto} from "$app/navigation"
   import {decodePubkey} from "@lib/util"
   import Spinner from "@lib/components/Spinner.svelte"
-  import {app} from "@app/core/app"
   import {network} from "@app/core/plugins"
   import * as pages from "@app/navigation/pages"
-  import {getEventPath, goToEvent} from "@app/navigation/locations"
+  import {getEventPage, goToEvent, sourceEvent} from "@app/navigation/locations"
   import {goToNote} from "@app/navigation/overlays"
   import type {PageProps} from "./$types"
 
@@ -27,16 +26,13 @@
       onEvent: (event: TrustedEvent) => {
         found = true
 
-        const path = getEventPath(
-          event,
-          Array.from(app.get().repository.tracker.getRelays(event.id)),
-        )
+        const sourced = sourceEvent(event)
 
         // An event with no page of its own opens over home, not over this spinner.
-        if (path && event.kind !== NOTE) {
-          goToEvent(event, {replaceState: true})
+        if (getEventPage(sourced)) {
+          goToEvent(sourced, {replaceState: true})
         } else {
-          goToNote(EventRef.fromEvent(event, relays))
+          goToNote(EventRef.fromEvent(event, relays), sourced.url)
         }
       },
       onClose: () => {

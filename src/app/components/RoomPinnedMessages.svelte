@@ -52,7 +52,7 @@
 
   const jumpToMessage = () => {
     collapse()
-    goToEvent(currentEvent)
+    goToEvent({event: currentEvent, url})
   }
 
   const onDocumentPointerDown = (event: PointerEvent) => {

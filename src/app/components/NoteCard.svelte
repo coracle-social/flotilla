@@ -35,7 +35,7 @@
     ...restProps
   }: Props = $props()
 
-  const open = $derived(onOpen ?? (() => goToEvent(event)))
+  const open = $derived(onOpen ?? (() => goToEvent({event, url})))
 
   const ignoreMute = () => {
     muteDismissed = event.id

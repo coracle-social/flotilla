@@ -36,7 +36,7 @@
 
   const openProfile = () => pushModal(ProfileDetail, {pubkey: event.pubkey, url})
 
-  const copyPermalink = () => clip(makeEventPermalink(event, url))
+  const copyPermalink = () => clip(makeEventPermalink({event, url}))
 
   const reply = () => onReply(event)
 </script>

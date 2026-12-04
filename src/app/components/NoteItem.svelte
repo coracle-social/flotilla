@@ -74,7 +74,7 @@
 
 {#snippet body()}
   {#if showThreadLinks}
-    <NoteThreadLinks {event} />
+    <NoteThreadLinks {event} {url} />
   {/if}
   <NoteContent {event} {showEntire} expandMode="inline" />
   <div class="flex w-full justify-between gap-2">

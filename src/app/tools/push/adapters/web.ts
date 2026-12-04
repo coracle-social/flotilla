@@ -7,7 +7,7 @@ import {alertSettings} from "@app/tools/alerts/settings"
 import {onAlert} from "@app/tools/alerts/stream"
 import type {PushAdapter} from "@app/tools/push/adapter"
 import {renderEventAsSummary} from "@app/tools/render"
-import {goToEvent} from "@app/navigation/locations"
+import {goToEvent, sourceEvent} from "@app/navigation/locations"
 
 export type Notify = (event: TrustedEvent, title: string, body: string) => void
 
@@ -24,7 +24,7 @@ const notifyInBrowser: Notify = (event, title, body) => {
 
   notification.onclick = () => {
     window.focus()
-    goToEvent(event)
+    goToEvent(sourceEvent(event))
     notification.close()
   }
 

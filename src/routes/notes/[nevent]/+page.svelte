@@ -1,5 +1,6 @@
 <script lang="ts">
   import {onMount} from "svelte"
+  import {page} from "$app/state"
   import Spinner from "@lib/components/Spinner.svelte"
   import {goToHome} from "@app/navigation/history"
   import {goToNote} from "@app/navigation/overlays"
@@ -8,11 +9,11 @@
 
   const {params}: PageProps = $props()
 
-  const {ref} = pages.note.decode(params)
+  const {ref, url} = pages.note.decode(params, page.url.searchParams)
 
   onMount(() => {
     if (ref) {
-      goToNote(ref)
+      goToNote(ref, url)
     } else {
       goToHome()
     }

@@ -10,7 +10,6 @@ import {
   MESSAGE,
   Address,
   EventRef,
-  NOTE,
   POLL,
   getIdOrAddress,
   hexTags,
@@ -23,10 +22,11 @@ import {DM_KINDS} from "@lib/util"
 import {app} from "@app/core/app"
 import {reader} from "@app/core/domain"
 import {PLATFORM_URL} from "@app/core/env"
+import type {Sourced} from "@app/core/sources"
 import {userSpaceUrls} from "@app/core/user"
 import {navigate} from "@app/navigation/navigate"
 import type {NavigateOptions} from "@app/navigation/navigate"
-import {openNote} from "@app/navigation/overlays"
+import {openEventNote} from "@app/navigation/overlays"
 import * as pages from "@app/navigation/pages"
 
 // What an event is activity on: the root a comment sits under, or the event itself.
@@ -50,18 +50,25 @@ const getMessagePath = (url: string, event: TrustedEvent) => {
   return h ? pages.room.path({url, h, at}) : pages.spaceChat.path({url, at})
 }
 
-// An article is ordinary nostr content, so one outside the user's spaces reads on a page of its own.
-const getArticlePath = (address: string, urls: string[]) => {
-  const spaceUrls = get(userSpaceUrls)
-  const url = urls.find(candidate => spaceUrls.includes(candidate))
+const getSeenRelays = (event: TrustedEvent) =>
+  Array.from(app.get().repository.tracker.getRelays(event.id))
 
-  return url
-    ? pages.article.path({url, address})
-    : pages.networkArticle.path({address, relays: urls.slice(0, 3)})
+// An event found by a link or a lookup is in the first of the user's spaces that sent it, or else in the relay that sent a room event, since only a space holds one.
+export const sourceEvent = (event: TrustedEvent, relays = getSeenRelays(event)): Sourced => {
+  const spaceUrls = get(userSpaceUrls)
+  const url = relays.find(relay => spaceUrls.includes(relay))
+
+  if (url) {
+    return {event, url}
+  } else if (tagValue(tagSpec("h"), event.tags)) {
+    return {event, url: relays[0]}
+  } else {
+    return {event}
+  }
 }
 
-// The page an event lives on, given the relays it was seen on.
-export const getEventPath = (event: TrustedEvent, urls: string[]): Maybe<string> => {
+// The page an event has of its own, in its space or on the network.
+export const getEventPage = ({event, url}: Sourced): Maybe<string> => {
   if (DM_KINDS.includes(event.kind)) {
     return pages.conversation.path({
       pubkeys: [event.pubkey, ...tagValues(hexTags("p"), event.tags)],
@@ -70,41 +77,35 @@ export const getEventPath = (event: TrustedEvent, urls: string[]): Maybe<string>
 
   const {kind, idOrAddress} = getActivityTarget(event)
 
+  // A comment inherits the h of the message it answers, so both anchor the same transcript.
+  if (url) {
+    return kind === MESSAGE
+      ? getMessagePath(url, event)
+      : pages.makeContentPath(url, kind, idOrAddress)
+  }
+
   if (kind === LONG_FORM && idOrAddress && Address.isAddress(idOrAddress)) {
-    return getArticlePath(idOrAddress, urls)
-  }
-
-  if (urls.length > 0) {
-    const url = urls[0]
-
-    // A comment inherits the h of the message it answers, so both anchor the same transcript.
-    if (kind === MESSAGE) {
-      return getMessagePath(url, event)
-    }
-
-    const path = pages.makeContentPath(url, kind, idOrAddress)
-
-    if (path) {
-      return path
-    }
-  }
-
-  // A note belongs to no space, so its path carries the relays it was found on.
-  if (event.kind === NOTE) {
-    return pages.note.path({ref: EventRef.fromEvent(event, urls.slice(0, 3))})
+    return pages.networkArticle.path({
+      address: idOrAddress,
+      relays: getSeenRelays(event).slice(0, 3),
+    })
   }
 }
 
-export const makeEventPermalink = (event: TrustedEvent, url?: string) => {
-  const urls = url ? [url] : Array.from(app.get().repository.tracker.getRelays(event.id))
-  const path = getEventPath(event, urls)
-  const pointer = nip19.neventEncode({id: event.id, relays: urls})
+// Where an event opens: its own page, or else the note route, which shows anything over home.
+export const getEventPath = (sourced: Sourced) => {
+  const {event, url} = sourced
+  const relays = url ? [url] : getSeenRelays(event).slice(0, 3)
 
-  if (path) {
-    return `${PLATFORM_URL}${path}${path.includes("?") ? "&" : "?"}event=${pointer}`
-  } else {
-    return `${PLATFORM_URL}/${pointer}`
-  }
+  return getEventPage(sourced) ?? pages.note.path({ref: EventRef.fromEvent(event, relays), url})
+}
+
+export const makeEventPermalink = (sourced: Sourced) => {
+  const {event, url} = sourced
+  const path = getEventPath(sourced)
+  const pointer = nip19.neventEncode({id: event.id, relays: url ? [url] : getSeenRelays(event)})
+
+  return `${PLATFORM_URL}${path}${path.includes("?") ? "&" : "?"}event=${pointer}`
 }
 
 export const getPermalinkTarget = (url: URL) => {
@@ -128,24 +129,25 @@ export const scrollToEvent = (id: string) => {
   return element instanceof HTMLElement
 }
 
-export const goToEvent = (event: TrustedEvent, options: NavigateOptions = {}) => {
-  const urls = Array.from(app.get().repository.tracker.getRelays(event.id))
-  // A note and a poll open as a card over the page, read as notes wherever they turn up.
-  const path = [NOTE, POLL].includes(event.kind) ? undefined : getEventPath(event, urls)
+export const goToEvent = (sourced: Sourced, options: NavigateOptions = {}) => {
+  const {event, url} = sourced
+  // A poll opens as a card over the page, read as a note wherever it turns up.
+  const path = event.kind === POLL ? undefined : getEventPage(sourced)
 
   if (path) {
     if (!scrollToEvent(event.id)) {
       // A message's transcript anchors on its timestamp, so the pointer lets the jump wait
       // for this exact event instead of landing on whatever sits at or after the anchor.
+      const relays = url ? [url] : getSeenRelays(event)
       const pointer =
-        event.kind === MESSAGE ? nip19.neventEncode({id: event.id, relays: urls}) : undefined
+        event.kind === MESSAGE ? nip19.neventEncode({id: event.id, relays}) : undefined
       const target = pointer ? `${path}${path.includes("?") ? "&" : "?"}event=${pointer}` : path
       const replaceState = target.replace(/\?.*$/, "") === page.url.pathname
 
       navigate(target, {replaceState, ...options})
     }
   } else {
-    // A kind with no page of its own opens there too, rather than in another client.
-    openNote(EventRef.fromEvent(event, urls), {replaceState: options.replaceState})
+    // An event with no page of its own opens over whatever is on screen.
+    openEventNote(sourced, {replaceState: options.replaceState})
   }
 }

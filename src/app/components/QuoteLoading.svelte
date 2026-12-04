@@ -5,7 +5,7 @@
   import Modal from "@lib/components/Modal.svelte"
   import ModalBody from "@lib/components/ModalBody.svelte"
   import {popModal} from "@app/navigation/dialogs"
-  import {goToEvent} from "@app/navigation/locations"
+  import {goToEvent, sourceEvent} from "@app/navigation/locations"
   import {loadQuote} from "@app/tools/quotes"
   import {pushToast} from "@app/navigation/toast"
 
@@ -28,7 +28,7 @@
       popModal()
 
       if (quoted) {
-        goToEvent(quoted, {replaceState: true})
+        goToEvent(url ? {event: quoted, url} : sourceEvent(quoted), {replaceState: true})
       } else {
         pushToast({theme: "error", message: "Failed to load that event."})
       }

@@ -82,8 +82,13 @@ export const closeNote = () =>
   })
 
 // A url resolving to a note has nothing on screen to open it over, so the app goes behind it.
-export const goToNote = (ref: IEventRef) => {
-  const url = withNote(new URL(getHomePath(), page.url), new EventRef(ref).toNip19())
+export const goToNote = (ref: IEventRef, url?: string) => {
+  const nevent = new EventRef(ref).toNip19()
+  const next = withNote(
+    new URL(getHomePath(), page.url),
+    nevent,
+    url ? encodeRelay(url) : undefined,
+  )
 
-  return navigate(url.pathname + url.search, {replaceState: true})
+  return navigate(next.pathname + next.search, {replaceState: true})
 }

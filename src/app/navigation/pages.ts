@@ -105,11 +105,19 @@ export const profile = defineRoute("/people/[npub]", {
   title: ({pubkey}) => (pubkey ? profiles.get().display(pubkey).get() : "Profile"),
 })
 
+type NoteParams = {ref: Maybe<IEventRef>; url?: string}
+
+// Any event without a page of its own, which opens over home in the space it was read from.
 export const note = defineRoute("/notes/[nevent]", {
-  encode: ({ref}: {ref: Maybe<IEventRef>}) => ({
+  encode: ({ref}: NoteParams) => ({
     nevent: (ref && new EventRef(ref).toNip19()) ?? "",
   }),
-  decode: ({nevent}) => ({ref: EventRef.fromNip19(nevent)}),
+  decode: ({nevent}, search): NoteParams => {
+    const space = search.get("space")
+
+    return {ref: EventRef.fromNip19(nevent), url: space ? decodeRelay(space) : undefined}
+  },
+  search: ({url}) => ({space: url ? encodeRelay(url) : undefined}),
   title: () => "Note",
 })
 

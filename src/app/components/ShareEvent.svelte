@@ -41,7 +41,7 @@
     selection = h === selection ? "" : h
   }
 
-  const permalink = makeEventPermalink(event, url)
+  const permalink = makeEventPermalink({event, url})
 
   const copyPermalink = () => clip(permalink)
 

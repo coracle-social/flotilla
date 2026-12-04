@@ -120,7 +120,7 @@
 
   const onResultClick = (item: Sourced) => () => {
     popModal()
-    goToEvent(item.event, {keepFocus: true})
+    goToEvent(item, {keepFocus: true})
   }
 
   const resultsByAge = $derived(groupBy(item => getAgeSection(item.event.created_at), results))

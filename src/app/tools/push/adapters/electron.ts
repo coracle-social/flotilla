@@ -5,7 +5,7 @@ import type {PushAdapter} from "@app/tools/push/adapter"
 import {createWebNotifications} from "@app/tools/push/adapters/web"
 import type {Notify} from "@app/tools/push/adapters/web"
 import {pushToast} from "@app/navigation/toast"
-import {goToEvent} from "@app/navigation/locations"
+import {goToEvent, sourceEvent} from "@app/navigation/locations"
 
 const DesktopWindow = registerPlugin<{show: () => Promise<void>}>("DesktopWindow")
 
@@ -42,7 +42,7 @@ export const createElectronNotifications = (): PushAdapter => {
         if (app.get() === owner) {
           await DesktopWindow.show()
           if (app.get() === owner) {
-            goToEvent(event)
+            goToEvent(sourceEvent(event))
           }
         }
       } catch (error) {

@@ -13,9 +13,10 @@
 
   type Props = {
     event: TrustedEvent
+    url?: string
   }
 
-  const {event}: Props = $props()
+  const {event, url}: Props = $props()
 
   const refs = $derived(getThreadRefs(event))
 
@@ -23,15 +24,19 @@
 
   const hasThread = $derived(refs.root?.getAddressOrId() !== parent?.getAddressOrId())
 
-  const relays = Array.from($app.repository.tracker.getRelays(event.id))
+  // A thread in a space stays in it, and elsewhere the relays the note was seen on stand in as hints.
+  const relays = url ? [url] : Array.from($app.repository.tracker.getRelays(event.id))
 
-  // Seen relays stand in as hints; the note's own routing resolves behind the overlay.
   const open = (target: EventRef) => () => {
-    openNote(EventRef.merge(target, {relays}))
+    openNote(EventRef.merge(target, {relays}), {url})
   }
 
   const openThread = () => {
-    pushModal(NoteDetail, {ref: EventRef.fromEvent(event, relays), thread: true}, {size: "large"})
+    pushModal(
+      NoteDetail,
+      {ref: EventRef.fromEvent(event, relays), url, thread: true},
+      {size: "large"},
+    )
   }
 </script>
 

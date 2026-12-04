@@ -31,7 +31,7 @@
     if (e.target instanceof Element && e.target.classList.contains("profile-name")) {
       pushModal(ProfileDetail, {pubkey: event.pubkey, url})
     } else {
-      goToEvent(event)
+      goToEvent({event, url})
     }
   }
 </script>
