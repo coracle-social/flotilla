@@ -39,7 +39,7 @@
 
   const reset = () => {
     settings = {...alertSettings.get()}
-    defaults.set(savedDefaults.get())
+    defaults.set({...savedDefaults.get()})
   }
 
   const getMessagesChecked = () => $defaults.messages === "all"
