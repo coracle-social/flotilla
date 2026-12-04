@@ -1,6 +1,7 @@
 import {derived} from "svelte/store"
 import type {Readable} from "svelte/store"
 import {pluck} from "@welshman/lib"
+import type {Maybe} from "@welshman/lib"
 import {sortEventsDesc, tagSpec, tagValue} from "@welshman/util"
 import type {Filter, TrustedEvent} from "@welshman/util"
 import {Events} from "@welshman/app"
@@ -15,9 +16,11 @@ export type Sourced = {event: TrustedEvent; url?: string}
 export const fromSpace = (url: string, events: TrustedEvent[]): Sourced[] =>
   events.map(event => ({event, url}))
 
-// A network relay can't hold a room, so a room event read from one is left out.
+// A network relay can't hold a room, so a room event is never the network's.
+export const isNetworkEvent = (event: TrustedEvent) => !tagValue(tagSpec("h"), event.tags)
+
 export const fromNetwork = (events: TrustedEvent[]): Sourced[] =>
-  events.filter(event => !tagValue(tagSpec("h"), event.tags)).map(event => ({event}))
+  events.filter(isNetworkEvent).map(event => ({event}))
 
 // What a view reads for these filters, newest first: what its space sent, or the network's events less room events.
 export const deriveEventsFrom = (filters: Filter[], url?: string): Readable<TrustedEvent[]> =>
@@ -30,3 +33,16 @@ export const deriveEventsFrom = (filters: Filter[], url?: string): Readable<Trus
         fromApp($app => $app.use(Events).desc(filters).$),
         $events => pluck("event", fromNetwork($events)),
       )
+
+// The event a view is about, loaded from these relays: as its space has it, or the network's unless it's a room event.
+export const deriveEventFrom = (
+  idOrAddress: string,
+  relays: string[],
+  url?: string,
+): Readable<Maybe<TrustedEvent>> => {
+  const event = fromApp($app => $app.use(Events).one(idOrAddress, relays).$)
+
+  return url
+    ? event
+    : derived(event, $event => ($event && isNetworkEvent($event) ? $event : undefined))
+}

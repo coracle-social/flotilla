@@ -5,8 +5,9 @@
   import PageContent from "@lib/components/PageContent.svelte"
   import LoadingFallback from "@lib/components/LoadingFallback.svelte"
   import ArticleForm from "@app/components/ArticleForm.svelte"
-  import {events, network} from "@app/core/plugins"
+  import {network} from "@app/core/plugins"
   import {reader} from "@app/core/domain"
+  import {deriveEventFrom} from "@app/core/sources"
 
   type Props = {
     address: string
@@ -16,7 +17,7 @@
 
   const {address, relays, url}: Props = $props()
 
-  const event = $events.one(address, relays).$
+  const event = deriveEventFrom(address, relays, url)
 
   const retry = () => void $network.load({filters: getIdFilters([address]), relays})
 </script>

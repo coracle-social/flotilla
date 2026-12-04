@@ -17,8 +17,9 @@
   import EventMenu from "@app/components/EventMenu.svelte"
   import ReadingProgress from "@app/components/ReadingProgress.svelte"
   import Link from "@app/components/Link.svelte"
-  import {events, network} from "@app/core/plugins"
+  import {network} from "@app/core/plugins"
   import {reader} from "@app/core/domain"
+  import {deriveEventFrom} from "@app/core/sources"
   import {user} from "@app/core/user"
   import {displayReadingTime} from "@app/areas/spaces/articles"
   import * as pages from "@app/navigation/pages"
@@ -31,7 +32,7 @@
 
   const {address, relays, url}: Props = $props()
 
-  const event = $events.one(address, relays).$
+  const event = deriveEventFrom(address, relays, url)
   const article = derived(event, $event => ($event ? reader(Article)($event) : undefined))
   const editPath = $derived(
     url ? pages.articleEdit.path({url, address}) : pages.networkArticleEdit.path({address, relays}),
