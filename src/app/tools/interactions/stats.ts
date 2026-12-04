@@ -3,11 +3,10 @@ import type {Readable} from "svelte/store"
 import type {Maybe} from "@welshman/lib"
 import {COMMENT, GENERIC_REPOST, NOTE, REACTION, REPOST, ZAP_RECEIPT} from "@welshman/util"
 import type {TrustedEvent} from "@welshman/util"
-import {Events} from "@welshman/app"
 import {ZapReceipt} from "@welshman/domain"
-import {fromApp} from "@app/core/app"
 import {ENABLE_ZAPS} from "@app/core/env"
 import {reader} from "@app/core/domain"
+import {deriveEventsFrom} from "@app/core/sources"
 import {
   getReactionFilters,
   getRepliesFilters,
@@ -43,28 +42,25 @@ export const deriveNoteStats = (event: TrustedEvent, url?: string): Readable<Not
 
   const filters = [...getReactionFilters([event]), ...getRepliesFilters([event])]
 
-  return derived(
-    fromApp($app => $app.use(Events).desc(filters).$),
-    events => {
-      const stats: NoteStats = {comments: [], reactions: [], reposts: [], zaps: []}
+  return derived(deriveEventsFrom(filters, url), events => {
+    const stats: NoteStats = {comments: [], reactions: [], reposts: [], zaps: []}
 
-      for (const related of events) {
-        if (related.kind === NOTE || related.kind === COMMENT) {
-          stats.comments.push(related)
-        } else if (related.kind === REACTION) {
-          stats.reactions.push(related)
-        } else if (related.kind === REPOST || related.kind === GENERIC_REPOST) {
-          stats.reposts.push(related)
-        } else if (related.kind === ZAP_RECEIPT && ENABLE_ZAPS) {
-          const zap = readZap(related)
+    for (const related of events) {
+      if (related.kind === NOTE || related.kind === COMMENT) {
+        stats.comments.push(related)
+      } else if (related.kind === REACTION) {
+        stats.reactions.push(related)
+      } else if (related.kind === REPOST || related.kind === GENERIC_REPOST) {
+        stats.reposts.push(related)
+      } else if (related.kind === ZAP_RECEIPT && ENABLE_ZAPS) {
+        const zap = readZap(related)
 
-          if (zap) {
-            stats.zaps.push(zap)
-          }
+        if (zap) {
+          stats.zaps.push(zap)
         }
       }
+    }
 
-      return stats
-    },
-  )
+    return stats
+  })
 }

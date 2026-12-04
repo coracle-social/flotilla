@@ -6,7 +6,7 @@
   import type {TrustedEvent} from "@welshman/util"
   import Reply from "@assets/icons/reply-2.svg?dataurl"
   import Icon from "@lib/components/Icon.svelte"
-  import {events} from "@app/core/plugins"
+  import {deriveEventsFrom} from "@app/core/sources"
   import {getRepliesFilters, loadReplies} from "@app/tools/interactions/interactions"
 
   type Props = {
@@ -20,7 +20,7 @@
 
   const buttonClass = `button button-neutral button-${size} rounded-full`
 
-  const related = $events.desc(getRepliesFilters([event])).$
+  const related = deriveEventsFrom(getRepliesFilters([event]), url)
   const replies = derived(related, $related => filter(spec({kind: COMMENT}), $related))
   const lastActive = $derived(max([...$replies, event].map(e => e.created_at)))
 

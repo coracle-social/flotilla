@@ -1,15 +1,6 @@
 import {derived, get, readable, writable} from "svelte/store"
 import {Note} from "@welshman/domain"
-import {
-  first,
-  pluck,
-  pushToMapKey,
-  removeUndefined,
-  sortBy,
-  spec,
-  uniq,
-  uniqBy,
-} from "@welshman/lib"
+import {first, pushToMapKey, removeUndefined, sortBy, spec, uniq, uniqBy} from "@welshman/lib"
 import type {Maybe} from "@welshman/lib"
 import {
   EventRef,
@@ -27,7 +18,7 @@ import type {Filter, IEventRef, TrustedEvent} from "@welshman/util"
 import {app} from "@app/core/app"
 import {reader} from "@app/core/domain"
 import {events, network, router} from "@app/core/plugins"
-import {fromNetwork} from "@app/core/sources"
+import {deriveEventsFrom} from "@app/core/sources"
 import type {Sourced} from "@app/core/sources"
 import {getTargetKeys, getThreadRefs} from "@app/tools/targets"
 
@@ -326,12 +317,6 @@ export const buildCommentTree = (root: TrustedEvent, comments: TrustedEvent[]): 
   return sortBy(node => node.comment.created_at, nodes)
 }
 
-// A note in a space has the replies that space sent, and one on the network its relays' replies less room events.
-const deriveReplyEvents = ({event, url}: Sourced, filters: Filter[]) =>
-  url
-    ? derived(events.get().forUrl(url, filters).$, sortEventsAsc)
-    : derived(events.get().asc(filters).$, $events => pluck("event", fromNetwork($events)))
-
 /** A store of the comment tree under a note, kept current as replies arrive from its space or its relays. */
 export const deriveReplies = (note: Sourced) =>
   readable<CommentNode[]>([], set => {
@@ -344,8 +329,8 @@ export const deriveReplies = (note: Sourced) =>
       .then(relays => network.get().request({relays, filters, signal: controller.signal}))
       .catch(error => console.error(error))
 
-    const unsubscribe = deriveReplyEvents(note, filters).subscribe($events =>
-      set(buildCommentTree(event, getDescendants(event, $events))),
+    const unsubscribe = deriveEventsFrom(filters, url).subscribe($events =>
+      set(buildCommentTree(event, getDescendants(event, sortEventsAsc($events)))),
     )
 
     return () => {

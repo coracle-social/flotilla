@@ -12,7 +12,7 @@
   import UnreadDot from "@app/components/UnreadDot.svelte"
   import ContentMinimal from "@app/components/ContentMinimal.svelte"
   import {reader} from "@app/core/domain"
-  import {events} from "@app/core/plugins"
+  import {deriveEventsFrom} from "@app/core/sources"
   import {getRepliesFilters, loadReplies} from "@app/tools/interactions/interactions"
   import * as pages from "@app/navigation/pages"
 
@@ -25,7 +25,7 @@
 
   const {url, event, showRoom = true}: Props = $props()
 
-  const related = $events.desc(getRepliesFilters([event])).$
+  const related = deriveEventsFrom(getRepliesFilters([event]), url)
   const replies = derived(related, $related => filter(spec({kind: COMMENT}), $related))
   const replyCount = $derived($replies.length)
   const lastActive = $derived(max([...$replies, event].map(e => e.created_at)))

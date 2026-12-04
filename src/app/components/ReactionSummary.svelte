@@ -36,7 +36,7 @@
   import {app} from "@app/core/app"
   import {user} from "@app/core/user"
   import {ENABLE_ZAPS} from "@app/core/env"
-  import {events} from "@app/core/plugins"
+  import {deriveEventsFrom} from "@app/core/sources"
   import {getReactionFilters, loadReactions} from "@app/tools/interactions/interactions"
   import {deriveSpacePermissions} from "@app/areas/spaces/management"
   import {pushModal} from "@app/navigation/dialogs"
@@ -68,10 +68,12 @@
     innerEvent = undefined,
   }: Props = $props()
 
-  const ownRelated = $events.desc(getReactionFilters([event])).$
+  const ownRelated = deriveEventsFrom(getReactionFilters([event]), url)
 
   // A zap or reaction to the event this one wraps counts here too, but its reports don't.
-  const related = innerEvent ? $events.desc(getReactionFilters([event, innerEvent])).$ : ownRelated
+  const related = innerEvent
+    ? deriveEventsFrom(getReactionFilters([event, innerEvent]), url)
+    : ownRelated
 
   const reports = derived(ownRelated, $ownRelated => filter(spec({kind: REPORT}), $ownRelated))
   const reactions = derived(related, $related => filter(spec({kind: REACTION}), $related))

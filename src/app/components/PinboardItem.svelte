@@ -12,7 +12,7 @@
   import Link from "@app/components/Link.svelte"
   import ProfileCircles from "@app/components/ProfileCircles.svelte"
   import UnreadDot from "@app/components/UnreadDot.svelte"
-  import {events} from "@app/core/plugins"
+  import {deriveEventsFrom} from "@app/core/sources"
   import {getRepliesFilters, loadReplies} from "@app/tools/interactions/interactions"
   import {shelfCoverImages} from "@app/areas/spaces/pinboards"
   import * as pages from "@app/navigation/pages"
@@ -26,7 +26,7 @@
   const {url, board, pins}: Props = $props()
 
   const path = pages.board.path({url, address: board.address()})
-  const related = $events.desc(getRepliesFilters([board.event])).$
+  const related = deriveEventsFrom(getRepliesFilters([board.event]), url)
   const comments = derived(related, $related => filter(spec({kind: COMMENT}), $related))
 
   const title = $derived(board.title() || "Untitled shelf")

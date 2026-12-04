@@ -3,13 +3,14 @@
   import cx from "classnames"
   import {removeUndefined} from "@welshman/lib"
   import type {TrustedEvent} from "@welshman/util"
-  import {getCommentFiltersForRoot} from "@welshman/util"
+  import {getCommentFiltersForRoot, sortEventsAsc} from "@welshman/util"
   import Reply from "@assets/icons/reply-2.svg?dataurl"
   import Icon from "@lib/components/Icon.svelte"
   import Button from "@lib/components/Button.svelte"
   import CommentTree from "@app/components/CommentTree.svelte"
   import CommentCompose from "@app/components/CommentCompose.svelte"
-  import {events, network} from "@app/core/plugins"
+  import {network} from "@app/core/plugins"
+  import {deriveEventsFrom} from "@app/core/sources"
   import {buildCommentTree} from "@app/tools/notes"
 
   type Props = {
@@ -23,9 +24,9 @@
   const {event, url, relays = removeUndefined([url]), columnClass, noun = "post"}: Props = $props()
 
   const filters = getCommentFiltersForRoot([event])
-  const comments = $events.asc(filters).$
+  const comments = deriveEventsFrom(filters, url)
 
-  const nodes = $derived(buildCommentTree(event, $comments))
+  const nodes = $derived(buildCommentTree(event, sortEventsAsc($comments)))
 
   const setReplyTo = (comment?: TrustedEvent) => {
     replyTo = comment

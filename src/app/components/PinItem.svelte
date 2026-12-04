@@ -15,7 +15,7 @@
   import PinSave from "@app/components/PinSave.svelte"
   import ProfileCircle from "@app/components/ProfileCircle.svelte"
   import ProfileLink from "@app/components/ProfileLink.svelte"
-  import {events} from "@app/core/plugins"
+  import {deriveEventsFrom} from "@app/core/sources"
   import {getRepliesFilters, loadReplies} from "@app/tools/interactions/interactions"
   import {pushModal} from "@app/navigation/dialogs"
 
@@ -28,7 +28,7 @@
   const {url, pin, card = true}: Props = $props()
 
   const topics = $derived(uniq(pin.topics().map(normalizeTopic)))
-  const related = $events.desc(getRepliesFilters([pin.event])).$
+  const related = deriveEventsFrom(getRepliesFilters([pin.event]), url)
   const comments = derived(related, $related => filter(spec({kind: COMMENT}), $related))
 
   const discuss = () => pushModal(PinDetail, {url, pin}, {size: "large"})
