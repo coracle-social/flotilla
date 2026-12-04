@@ -2,9 +2,8 @@
   import type {Snippet} from "svelte"
   import {onMount} from "svelte"
   import {debounce} from "throttle-debounce"
-  import {formatTimestampRelative, groupBy, now, uniqBy, DAY, WEEK} from "@welshman/lib"
-  import type {Filter, TrustedEvent} from "@welshman/util"
-  import {sortEventsDesc} from "@welshman/util"
+  import {formatTimestampRelative, groupBy, now, sortBy, uniqBy, DAY, WEEK} from "@welshman/lib"
+  import type {Filter} from "@welshman/util"
   import Magnifier from "@assets/icons/magnifier.svg?dataurl"
   import Icon from "@lib/components/Icon.svelte"
   import Spinner from "@lib/components/Spinner.svelte"
@@ -15,6 +14,8 @@
   import NoteContentMinimal from "@app/components/NoteContentMinimal.svelte"
   import {app} from "@app/core/app"
   import {network, profiles} from "@app/core/plugins"
+  import {fromSpace} from "@app/core/sources"
+  import type {Sourced} from "@app/core/sources"
   import {popModal} from "@app/navigation/dialogs"
   import {pushToast} from "@app/navigation/toast"
   import {goToEvent} from "@app/navigation/locations"
@@ -25,7 +26,7 @@
     filter: Filter
     url?: string
     members?: string[]
-    badges?: Snippet<[TrustedEvent]>
+    badges?: Snippet<[Sourced]>
     empty?: Snippet
   }
 
@@ -35,10 +36,17 @@
 
   let term = $state("")
   let people = $state<string[]>([])
-  let results = $state<TrustedEvent[]>([])
+  let results = $state<Sourced[]>([])
   let loading = $state(false)
   let controller: AbortController | undefined
 
+  const sortResults = (items: Sourced[]) =>
+    sortBy(
+      item => -item.event.created_at,
+      uniqBy(item => item.event.id, items),
+    )
+
+  // Every relay searched is a space, so each result belongs to the one that sent it.
   const doSearch = debounce(300, async (searchTerm: string, controller: AbortController) => {
     if (!searchTerm?.trim()) {
       loading = false
@@ -50,18 +58,25 @@
 
     try {
       const stored = await Promise.all(
-        relays.map(relay => $app.repository.query(filters, {relay, signal: controller.signal})),
+        relays.map(async relay => {
+          const events = await $app.repository.query(filters, {relay, signal: controller.signal})
+
+          return fromSpace(relay, events)
+        }),
       )
 
-      results = sortEventsDesc(uniqBy((e: TrustedEvent) => e.id, stored.flat()))
+      results = sortResults(stored.flat())
 
-      const events = await $network.load({
+      const found: Sourced[] = []
+
+      await $network.load({
         relays,
         filters,
         signal: controller.signal,
+        onEvent: (event, url) => found.push({event, url}),
       })
 
-      results = sortEventsDesc(uniqBy((e: TrustedEvent) => e.id, [...events, ...results]))
+      results = sortResults([...found, ...results])
     } catch (error) {
       // Superseded searches abort; the search that replaced this one owns loading from here
       if (error instanceof DOMException && error.name === "AbortError") {
@@ -103,12 +118,12 @@
     return "older"
   }
 
-  const onResultClick = (event: TrustedEvent) => () => {
+  const onResultClick = (item: Sourced) => () => {
     popModal()
-    goToEvent(event, {keepFocus: true})
+    goToEvent(item.event, {keepFocus: true})
   }
 
-  const eventsByAge = $derived(groupBy(e => getAgeSection(e.created_at), results))
+  const resultsByAge = $derived(groupBy(item => getAgeSection(item.event.created_at), results))
 
   // Searching every profile takes a while, so the last term's people stay until this term's arrive
   $effect(() => {
@@ -164,7 +179,7 @@
     {:else if results.length === 0 && people.length === 0}
       <Spinner {loading} class="justify-center py-12">No results found.</Spinner>
     {:else}
-      {#each eventsByAge as [key, events] (key)}
+      {#each resultsByAge as [key, items] (key)}
         <p class="text-xs uppercase tracking-wide opacity-60">
           {#if key === "day"}
             Last 24 Hours
@@ -174,18 +189,18 @@
             Older
           {/if}
         </p>
-        {#each events as event (event.id)}
+        {#each items as item (item.event.id)}
           <Button
             class="card card-sm card-interactive flex flex-col gap-2"
-            onclick={onResultClick(event)}>
-            <NoteCard minimal {event} {url}>
-              <NoteContentMinimal {event} />
+            onclick={onResultClick(item)}>
+            <NoteCard minimal event={item.event} url={item.url}>
+              <NoteContentMinimal event={item.event} />
             </NoteCard>
             <div class="flex gap-2">
               <span class="badge badge-neutral">
-                {formatTimestampRelative(event.created_at)}
+                {formatTimestampRelative(item.event.created_at)}
               </span>
-              {@render badges?.(event)}
+              {@render badges?.(item)}
             </div>
           </Button>
         {/each}

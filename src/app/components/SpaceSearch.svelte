@@ -34,8 +34,8 @@
     placeholder="Search this space..."
     relays={[url]}
     members={$members?.pubkeys() ?? []}>
-    {#snippet badges(event)}
-      {@const h = tagValue(tagSpec("h"), event.tags)}
+    {#snippet badges(item)}
+      {@const h = tagValue(tagSpec("h"), item.event.tags)}
       {#if h}
         <span class="badge badge-neutral">
           <RoomName {url} {h} />

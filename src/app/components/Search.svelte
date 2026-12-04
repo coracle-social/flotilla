@@ -1,6 +1,5 @@
 <script lang="ts">
   import {MESSAGE} from "@welshman/util"
-  import type {TrustedEvent} from "@welshman/util"
   import {publish} from "@welshman/app"
   import Server from "@assets/icons/server.svg?dataurl"
   import Icon from "@lib/components/Icon.svelte"
@@ -13,7 +12,6 @@
   import RelayName from "@app/components/RelayName.svelte"
   import SearchBody from "@app/components/SearchBody.svelte"
   import {CONTENT_KINDS} from "@app/tools/content"
-  import {app} from "@app/core/app"
   import {user, userSearchRelayUrls} from "@app/core/user"
   import {relays, searchRelayLists} from "@app/core/plugins"
   import {HIDE_NOSTR} from "@app/core/env"
@@ -21,9 +19,6 @@
   import {userSpaceUrls} from "@app/core/user"
 
   const filter = {kinds: [MESSAGE, ...CONTENT_KINDS]}
-
-  const getSpaceUrl = (event: TrustedEvent) =>
-    $userSpaceUrls.find(url => $app.repository.tracker.getRelays(event.id).has(url))
 
   const showRelays = () =>
     pushModal(RelayList, {
@@ -59,11 +54,10 @@
         {/if}
       </div>
     {/snippet}
-    {#snippet badges(event)}
-      {@const url = getSpaceUrl(event)}
-      {#if url}
+    {#snippet badges(item)}
+      {#if item.url}
         <span class="badge badge-neutral">
-          <RelayName {url} />
+          <RelayName url={item.url} />
         </span>
       {/if}
     {/snippet}
