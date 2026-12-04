@@ -9,6 +9,7 @@ import {
   int,
   now,
   partition,
+  pluck,
   sortBy,
 } from "@welshman/lib"
 import type {Maybe} from "@welshman/lib"
@@ -29,6 +30,7 @@ import {makeCommentFilter} from "@lib/util"
 import {app} from "@app/core/app"
 import {ENABLE_ZAPS} from "@app/core/env"
 import {followLists, roomLists} from "@app/core/plugins"
+import {fromNetwork} from "@app/core/sources"
 import {groupAuthors, makeAuthorFeed} from "@app/tools/feeds/author"
 import type {AuthorFeed, AuthorGroup} from "@app/tools/feeds/author"
 import {getNoteKey, groupNotes, isNoteEntry} from "@app/tools/feeds/cards"
@@ -91,7 +93,7 @@ const getStatus = ({
   return "empty"
 }
 
-const byPublished = (entry: NoteEntry) => getPublishedTimestamp(entry.note)
+const byPublished = (entry: NoteEntry) => getPublishedTimestamp(entry.note.event)
 
 const makeNoteFeed = ({
   noteSource,
@@ -114,7 +116,10 @@ const makeNoteFeed = ({
   const resolver = makeNoteResolver({priority: 1})
 
   const groups = groupNotes({
-    drawn: derived([pinned, noteSource.events], ([$pinned, $events]) => [...$pinned, ...$events]),
+    drawn: derived([pinned, noteSource.events], ([$pinned, $events]) => [
+      ...fromNetwork($pinned),
+      ...$events,
+    ]),
     interactions: interactionSource?.events ?? readable([]),
     resolved: resolver.notes,
   })
@@ -169,7 +174,12 @@ const makeNoteFeed = ({
 
   const unsubscribe = unresolved.subscribe($unresolved => {
     if ($unresolved.length > 0) {
-      resolver.resolve($unresolved.map(group => ({ref: group.ref, replies: group.replies})))
+      resolver.resolve(
+        $unresolved.map(group => ({
+          ref: group.ref,
+          replies: pluck("event", group.replies),
+        })),
+      )
     }
   })
 
@@ -237,7 +247,7 @@ const leaveOutMuted = (cards: Readable<NoteEntry[]>) => {
 
   return derived([cards, isEventMuted], ([$cards, $isEventMuted]) =>
     $cards.filter(entry => {
-      if (!admitted.has(entry.key) && !$isEventMuted(entry.note)) {
+      if (!admitted.has(entry.key) && !$isEventMuted(entry.note.event)) {
         admitted.add(entry.key)
       }
 
@@ -298,7 +308,7 @@ export const makeNetworkFeed = (): NoteFeed => {
   return {...feed, stop}
 }
 
-// A person's spaces hold posts their outbox may not, and a space that is also in the outbox is asked once.
+// A person's spaces hold posts their outbox may not, and a space that is also in the outbox is asked once, as a space.
 const routeProfile = async (pubkey: string, onGroups: (groups: AuthorGroup[]) => void) => {
   const roomList = await roomLists
     .get()
@@ -306,12 +316,12 @@ const routeProfile = async (pubkey: string, onGroups: (groups: AuthorGroup[]) =>
     .catch(error => console.error(error))
   const spaceUrls = roomList ? roomList.urls() : []
 
-  onGroups([{authors: [pubkey], urls: spaceUrls, spares: []}])
+  onGroups([{authors: [pubkey], urls: spaceUrls, spares: [], role: "space"}])
 
   await groupAuthors([pubkey], groups =>
     onGroups(
       groups.map(group => ({
-        authors: group.authors,
+        ...group,
         urls: difference(group.urls, spaceUrls),
         spares: difference(group.spares, spaceUrls),
       })),

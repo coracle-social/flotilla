@@ -12,11 +12,13 @@ import type {Pager} from "@lib/pager"
 import {app} from "@app/core/app"
 import {PLATFORM_RELAYS} from "@app/core/env"
 import {relayLists, router} from "@app/core/plugins"
+import {fromNetwork, fromSpace} from "@app/core/sources"
+import type {RelayRole, Sourced} from "@app/core/sources"
 import {getCompleteEvents, makeTimeline} from "@app/tools/feeds/timeline"
 import type {Timeline} from "@app/tools/feeds/timeline"
 
 // A group's spares are the relays it asks in place of ones that drop out of the feed
-export type AuthorGroup = {authors: string[]; urls: string[]; spares: string[]}
+export type AuthorGroup = {authors: string[]; urls: string[]; spares: string[]; role: RelayRole}
 
 export type AuthorFeedOptions = {
   // Hands each batch of groups to the feed as it's routed, and settles once every author has a place
@@ -26,7 +28,9 @@ export type AuthorFeedOptions = {
   interval: number
 }
 
-export type AuthorFeed = {events: Readable<TrustedEvent[]>; older: Pager; stop: () => void}
+export type AuthorFeed = {events: Readable<Sourced[]>; older: Pager; stop: () => void}
+
+type RelayTimeline = {timeline: Timeline; url: string; role: RelayRole}
 
 // The relays the router would ask for an author's notes, leaving out any it won't use.
 const getOutboxUrls = async (pubkey: string) => {
@@ -62,7 +66,7 @@ const routeAuthors = async (authors: string[]): Promise<AuthorGroup[]> => {
     2,
   )
 
-  return chosen.map(url => {
+  return chosen.map((url): AuthorGroup => {
     const writers = outboxes.filter(({urls}) => urls.includes(url))
 
     return {
@@ -72,6 +76,7 @@ const routeAuthors = async (authors: string[]): Promise<AuthorGroup[]> => {
         writers.map(({urls}) => without(chosen, urls)),
         1,
       ),
+      role: "network",
     }
   })
 }
@@ -121,13 +126,24 @@ const collect = <T>(stores: Readable<Readable<T>[]>): Readable<T[]> =>
     set([])
   })
 
+const readTimeline = ({url, role}: RelayTimeline, events: TrustedEvent[]) =>
+  role === "space" ? fromSpace(url, events) : fromNetwork(events)
+
+// An event read both from a space and from the network is the network's.
+const mergeSourced = (sourced: Sourced[]) => {
+  const [network, spaces] = partition(item => !item.url, sourced)
+
+  return uniqBy(item => item.event.id, [...network, ...spaces])
+}
+
 // Each timeline releases what it has complete, and the feed starts at `at` and only reaches back, so nothing newer is released.
-const mergeTimelines = (timelines: Readable<Timeline[]>, at: number) => {
+const mergeTimelines = (timelines: Readable<RelayTimeline[]>, at: number) => {
   const completeByTimeline = collect(
     derived(timelines, $timelines =>
-      $timelines.map(timeline =>
-        derived([timeline.events, timeline.floor], ([$events, $floor]) =>
-          getCompleteEvents($events, $floor),
+      $timelines.map(relayTimeline =>
+        derived(
+          [relayTimeline.timeline.events, relayTimeline.timeline.floor],
+          ([$events, $floor]) => readTimeline(relayTimeline, getCompleteEvents($events, $floor)),
         ),
       ),
     ),
@@ -137,12 +153,12 @@ const mergeTimelines = (timelines: Readable<Timeline[]>, at: number) => {
   const events = throttled(
     150,
     derived(completeByTimeline, $completeByTimeline =>
-      uniqBy(event => event.id, $completeByTimeline.flat()).filter(event => event.created_at <= at),
+      mergeSourced($completeByTimeline.flat()).filter(item => item.event.created_at <= at),
     ),
   )
 
   const older = combinePagers(
-    derived(timelines, $timelines => $timelines.map(timeline => timeline.older)),
+    derived(timelines, $timelines => $timelines.map(({timeline}) => timeline.older)),
   )
 
   return {events, older}
@@ -155,7 +171,7 @@ export const makeAuthorFeed = ({
   interval,
 }: AuthorFeedOptions): AuthorFeed => {
   const controller = new AbortController()
-  const timelines = writable<Timeline[]>([])
+  const timelines = writable<RelayTimeline[]>([])
   const grouped = writable(false)
   const merged = mergeTimelines(timelines, at)
 
@@ -169,17 +185,19 @@ export const makeAuthorFeed = ({
   const older: Pager = {status, page: merged.older.page, settle: merged.older.settle}
 
   // A timeline loads its first window on its own, and the rest of the feed pages back only when scrolled.
-  const addTimelines = (added: Timeline[]) => {
+  const addTimelines = (added: RelayTimeline[]) => {
     timelines.update($timelines => [...$timelines, ...added])
-    added.forEach(timeline => timeline.older.page().catch(error => console.error(error)))
+    added.forEach(({timeline}) => timeline.older.page().catch(error => console.error(error)))
   }
 
   const startTimelines = (group: AuthorGroup) => {
     const filters = getFilters(group.authors)
     const byUrl = app.get().use(Events).byIdByUrl(filters)
 
-    const startTimeline = (url: string): Timeline =>
-      makeTimeline({
+    const startTimeline = (url: string): RelayTimeline => ({
+      url,
+      role: group.role,
+      timeline: makeTimeline({
         source: projectAsync(byUrl, ($byUrl): EventsById => $byUrl.get(url) ?? new Map()),
         url,
         filters,
@@ -195,7 +213,8 @@ export const makeAuthorFeed = ({
             addTimelines([startTimeline(spare)])
           }
         },
-      })
+      }),
+    })
 
     return group.urls.map(startTimeline)
   }
@@ -216,7 +235,7 @@ export const makeAuthorFeed = ({
 
   const stop = () => {
     controller.abort()
-    get(timelines).forEach(timeline => timeline.stop())
+    get(timelines).forEach(({timeline}) => timeline.stop())
   }
 
   return {events: merged.events, older, stop}

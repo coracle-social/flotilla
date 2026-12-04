@@ -9,6 +9,7 @@
   import ProfileDetail from "@app/components/ProfileDetail.svelte"
   import ProfileName from "@app/components/ProfileName.svelte"
   import ReplyList from "@app/components/ReplyList.svelte"
+  import {fromNetwork} from "@app/core/sources"
   import {user} from "@app/core/user"
   import {displayActivityTimestamp} from "@app/areas/home/activity/stream"
   import {REPOST_KINDS} from "@app/areas/home/activity/model"
@@ -143,5 +144,5 @@
     </span>
   </div>
   <NoteItem event={note} customActions={quoteNote} showReply showThreadLinks />
-  <ReplyList {replies} {quoteNote} />
+  <ReplyList replies={fromNetwork(replies)} {quoteNote} />
 </div>

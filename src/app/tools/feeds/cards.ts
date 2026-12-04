@@ -1,9 +1,11 @@
 import {derived} from "svelte/store"
 import type {Readable} from "svelte/store"
-import {addToMapKey, last, removeUndefined, sortBy, spec, uniq} from "@welshman/lib"
+import {addToMapKey, first, last, removeUndefined, sortBy, spec, uniq} from "@welshman/lib"
 import type {Maybe} from "@welshman/lib"
 import {EventRef} from "@welshman/util"
 import type {IEventRef, TrustedEvent} from "@welshman/util"
+import {fromNetwork} from "@app/core/sources"
+import type {Sourced} from "@app/core/sources"
 import {getTargetRef, isReplyKind} from "@app/tools/targets"
 import type {NoteFacet} from "@app/tools/feeds/facets"
 
@@ -12,12 +14,12 @@ export type NoteGroup = {
   key: string
   ref: EventRef
   facets: NoteFacet[]
-  note?: TrustedEvent
-  replies: TrustedEvent[]
+  note?: Sourced
+  replies: Sourced[]
 }
 
 // A card as the feed draws it: a group whose note is here.
-export type NoteEntry = NoteGroup & {note: TrustedEvent}
+export type NoteEntry = NoteGroup & {note: Sourced}
 
 export const isNoteEntry = (group: NoteGroup): group is NoteEntry => Boolean(group.note)
 
@@ -31,26 +33,39 @@ export const getNoteParentRef = (event: TrustedEvent): Maybe<EventRef> => {
 }
 
 // An event under the key of the note it's about: a note under its own, a reply under its parent's, an interaction under its target's.
-type Filing = {event: TrustedEvent; key: string; ref: EventRef; facet: NoteFacet}
+type Filing = Sourced & {key: string; ref: EventRef; facet: NoteFacet}
 
-const fileDrawn = (event: TrustedEvent): Filing => {
+const fileDrawn = ({event, url}: Sourced): Filing => {
   const parent = getNoteParentRef(event)
   const ref = parent ?? EventRef.fromEvent(event)
 
-  return {event, key: getNoteKey(ref), ref, facet: parent ? "replies" : "notes"}
+  return {event, url, key: getNoteKey(ref), ref, facet: parent ? "replies" : "notes"}
 }
 
-const fileInteraction = (event: TrustedEvent): Maybe<Filing> => {
+const fileInteraction = ({event, url}: Sourced): Maybe<Filing> => {
   const ref = getTargetRef(event)
 
   if (ref) {
-    return {event, key: getNoteKey(ref), ref, facet: "interactions"}
+    return {event, url, key: getNoteKey(ref), ref, facet: "interactions"}
+  }
+}
+
+// A drawn note keeps its own role, and one found only through others is the network's unless all of them came from spaces.
+const getSourcedNote = (note: TrustedEvent, filed: Filing[]): Maybe<Sourced> => {
+  const drawn = filed.find(filing => filing.event.id === note.id)
+
+  if (drawn) {
+    return drawn
+  } else if (filed.every(filing => filing.url)) {
+    return {event: note, url: filed[0].url}
+  } else {
+    return first(fromNetwork([note]))
   }
 }
 
 export type NoteSources = {
-  drawn: Readable<TrustedEvent[]>
-  interactions: Readable<TrustedEvent[]>
+  drawn: Readable<Sourced[]>
+  interactions: Readable<Sourced[]>
   resolved: Readable<Map<string, Maybe<TrustedEvent>>>
 }
 
@@ -86,6 +101,7 @@ export const groupNotes = ({drawn, interactions, resolved}: NoteSources): Readab
 
   const buildGroup = (noteKey: string, keys: string[]): NoteGroup => {
     const filed = keys.flatMap(getFilings)
+    const note = getNewest(keys.map(getNote))
 
     return {
       key: noteKey,
@@ -94,36 +110,36 @@ export const groupNotes = ({drawn, interactions, resolved}: NoteSources): Readab
         new EventRef(filed[0].ref),
       ),
       facets: uniq(filed.map(filing => filing.facet)),
-      note: getNewest(keys.map(getNote)),
-      replies: filed.filter(spec({facet: "replies"})).map(filing => filing.event),
+      note: note && getSourcedNote(note, filed),
+      replies: filed.filter(spec({facet: "replies"})),
     }
   }
 
   // Files events new to the feed and drops ones that left it, returning the keys they're under.
-  const refile = ($drawn: TrustedEvent[], $interactions: TrustedEvent[]) => {
+  const refile = ($drawn: Sourced[], $interactions: Sourced[]) => {
     const present = new Set<string>()
     const touched = new Set<string>()
 
-    const file = (event: TrustedEvent, toFiling: (event: TrustedEvent) => Maybe<Filing>) => {
-      present.add(event.id)
+    const file = (item: Sourced, toFiling: (item: Sourced) => Maybe<Filing>) => {
+      present.add(item.event.id)
 
-      if (!filings.has(event.id)) {
-        const filing = toFiling(event)
+      if (!filings.has(item.event.id)) {
+        const filing = toFiling(item)
 
         if (filing?.key) {
-          filings.set(event.id, filing)
+          filings.set(item.event.id, filing)
           addToMapKey(filingsByKey, filing.key, filing)
           touched.add(filing.key)
         }
       }
     }
 
-    for (const event of $drawn) {
-      file(event, fileDrawn)
+    for (const item of $drawn) {
+      file(item, fileDrawn)
     }
 
-    for (const event of $interactions) {
-      file(event, fileInteraction)
+    for (const item of $interactions) {
+      file(item, fileInteraction)
     }
 
     for (const [id, filing] of filings) {

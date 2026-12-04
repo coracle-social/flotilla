@@ -16,15 +16,16 @@
 
   type Props = {
     ref: IEventRef
+    url?: string
     reply?: boolean
     thread?: boolean
   }
 
-  const {ref, reply = false, thread = false}: Props = $props()
+  const {ref, url, reply = false, thread = false}: Props = $props()
 
   const loaded = deriveNote(ref)
   const event = $derived($loaded)
-  const replies = $derived(event ? deriveReplies(event) : readable<CommentNode[]>([]))
+  const replies = $derived(event ? deriveReplies({event, url}) : readable<CommentNode[]>([]))
 
   const setReplyTo = (comment?: TrustedEvent) => {
     replyTo = comment
@@ -85,12 +86,19 @@
       {/if}
       {#each ancestors as ancestor (ancestor.id)}
         <div class="border-line border-b pb-4">
-          <NoteItem event={ancestor} customActions={quoteNote} card={false} interactive showReply />
+          <NoteItem
+            event={ancestor}
+            {url}
+            customActions={quoteNote}
+            card={false}
+            interactive
+            showReply />
         </div>
       {/each}
       <div class="border-line flex flex-col gap-4 border-b pb-4">
         <NoteItem
           event={note}
+          {url}
           customActions={quoteNote}
           card={false}
           showEntire
@@ -102,6 +110,7 @@
         {#if replyTo?.id === note.id}
           <CommentCompose
             event={note}
+            {url}
             noun="Reply"
             onCancel={clearReplyTo}
             onSubmit={clearReplyTo} />
@@ -109,7 +118,13 @@
       </div>
       <div class="flex flex-col">
         {#each $replies as node (node.comment.id)}
-          <CommentTree {node} root={note} {replyTo} {setReplyTo} customActions={quoteComment} />
+          <CommentTree
+            {node}
+            root={note}
+            {url}
+            {replyTo}
+            {setReplyTo}
+            customActions={quoteComment} />
         {/each}
         {#if $replies.length === 0}
           <p class="py-2 text-sm opacity-75">No replies yet.</p>

@@ -11,6 +11,8 @@ declare global {
       modals?: string[]
       // The note an entry opened in place, since shallow routing leaves page.url as it was.
       note?: string
+      // The space the note was read from, encoded as a route encodes it.
+      noteSpace?: string
       // The entry was pushed to open the note, so closing the note goes back over it.
       ownsNote?: boolean
       reply?: boolean

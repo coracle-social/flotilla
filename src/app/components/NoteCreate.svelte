@@ -75,7 +75,7 @@
         message: scheduleAt
           ? `Your post is scheduled for ${new Date(scheduleAt * 1000).toLocaleString([], {dateStyle: "medium", timeStyle: "short"})}.`
           : "Your post has been published!",
-        action: {message: "View it", onclick: () => openEventNote(publication.event)},
+        action: {message: "View it", onclick: () => openEventNote({event: publication.event})},
       })
     },
   )

@@ -165,7 +165,7 @@
         history.back()
         pushToast({
           message: "Your article has been published!",
-          action: {message: "View it", onclick: () => openEventNote(publication.event)},
+          action: {message: "View it", onclick: () => openEventNote({event: publication.event})},
         })
       }
     },

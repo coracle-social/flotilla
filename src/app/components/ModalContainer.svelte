@@ -26,7 +26,7 @@
     return note
       ? [
           {
-            id: `note:${note.ref.getIdOrAddress()}`,
+            id: `note:${note.ref.getIdOrAddress()}:${note.url ?? ""}`,
             component: NoteDetail,
             props: note,
             options: {size: "large"},

@@ -1,27 +1,26 @@
 <script lang="ts">
   import type {Snippet} from "svelte"
-  import {take} from "@welshman/lib"
-  import {sortEventsDesc} from "@welshman/util"
+  import {sortBy, take} from "@welshman/lib"
   import type {TrustedEvent} from "@welshman/util"
   import Button from "@lib/components/Button.svelte"
   import NoteItem from "@app/components/NoteItem.svelte"
+  import type {Sourced} from "@app/core/sources"
   import {openEventNote} from "@app/navigation/overlays"
 
   type Props = {
-    replies: TrustedEvent[]
+    replies: Sourced[]
     quoteNote: Snippet<[TrustedEvent]>
-    spaceUrls?: string[]
   }
 
-  const {replies, quoteNote, spaceUrls}: Props = $props()
+  const {replies, quoteNote}: Props = $props()
 
   let showEvery = $state(false)
 
-  const sorted = $derived(sortEventsDesc(replies))
+  const sorted = $derived(sortBy(reply => -reply.event.created_at, replies))
 
   const shown = $derived(showEvery ? sorted : take(3, sorted))
 
-  const openReply = (reply: TrustedEvent) => () => openEventNote(reply)
+  const openReply = (reply: Sourced) => () => openEventNote(reply)
 
   const showAll = () => {
     showEvery = true
@@ -30,14 +29,14 @@
 
 {#if shown.length > 0}
   <div class="ml-4 flex flex-col gap-3 border-l border-line-less pt-3 pl-4">
-    {#each shown as reply (reply.id)}
+    {#each shown as reply (reply.event.id)}
       <NoteItem
-        event={reply}
+        event={reply.event}
+        url={reply.url}
         customActions={quoteNote}
         card={false}
         interactive
         showReply
-        {spaceUrls}
         onOpen={openReply(reply)} />
     {/each}
     {#if shown.length < sorted.length}
