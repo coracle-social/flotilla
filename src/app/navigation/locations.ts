@@ -11,6 +11,7 @@ import {
   Address,
   EventRef,
   NOTE,
+  POLL,
   getIdOrAddress,
   hexTags,
   tagSpec,
@@ -136,8 +137,8 @@ export const scrollToEvent = (id: string) => {
 
 export const goToEvent = (event: TrustedEvent, options: NavigateOptions = {}) => {
   const urls = Array.from(app.get().repository.tracker.getRelays(event.id))
-  // A note has a page of its own and still opens as an overlay, over whatever is on screen.
-  const path = event.kind === NOTE ? undefined : getEventPath(event, urls)
+  // A note and a poll open as a card over the page, read as notes wherever they turn up.
+  const path = [NOTE, POLL].includes(event.kind) ? undefined : getEventPath(event, urls)
 
   if (path) {
     if (!scrollToEvent(event.id)) {

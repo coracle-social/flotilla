@@ -43,7 +43,10 @@
   })
 </script>
 
-<div class="flex flex-col gap-2 card card-sm">
+<!-- A tap on an option is a vote, not a tap on the card the poll is drawn in -->
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<!-- svelte-ignore a11y_click_events_have_key_events -->
+<div class="flex flex-col gap-2 card card-sm" onclick={stopPropagation(noop)}>
   <div class="flex items-center justify-between gap-2">
     <label class="flex min-w-0 grow items-center gap-2">
       {#if !closed}
