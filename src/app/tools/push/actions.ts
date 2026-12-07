@@ -2,7 +2,6 @@ import {getPermissionMessage, isGranted} from "@lib/push/permission"
 import type {NotificationLevel} from "@app/core/settings"
 import {
   getNotificationOverride,
-  getResolvedNotificationPreference,
   isSilent,
   setMessageNotifications,
   setNotificationOverride,
@@ -24,15 +23,10 @@ export const optInSpaceNotifications = async (url: string, level: NotificationLe
     }
   }
 
-  const settings = userNotificationSettings.get()
-
-  // Joining at the level the space would get anyway writes nothing.
-  if (level !== getResolvedNotificationPreference(settings, url).level) {
-    await setNotificationOverride(url, undefined, {
-      ...getNotificationOverride(settings, url),
-      level,
-    })
-  }
+  await setNotificationOverride(url, undefined, {
+    ...getNotificationOverride(userNotificationSettings.get(), url),
+    level,
+  })
 }
 
 export const saveAlertSettings = async (values: AlertSettings) => {

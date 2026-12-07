@@ -33,7 +33,7 @@
     try {
       const publication = await setMessageNotifications(isAlerting ? "off" : "all")
 
-      publication.settled().then(({state}) => {
+      publication?.settled().then(({state}) => {
         if (state.stage === "failed") {
           showError()
         }

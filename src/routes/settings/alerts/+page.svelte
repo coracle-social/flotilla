@@ -75,7 +75,7 @@
       // The defaults are synced, so saving them waits for a relay to take them.
       if (defaultsDirty) {
         const publication = await setNotificationDefaults($defaults)
-        const error = await publication.getFatalError()
+        const error = await publication?.getFatalError()
 
         if (error) {
           return pushToast({theme: "error", message: `Your defaults weren't saved: ${error}`})

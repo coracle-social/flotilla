@@ -1,6 +1,8 @@
 import {derived, writable} from "svelte/store"
-import {dissoc, noop} from "@welshman/lib"
+import {equals, noop, omit} from "@welshman/lib"
+import type {Maybe} from "@welshman/lib"
 import {withGetter} from "@welshman/store"
+import type {Publication} from "@welshman/app"
 import {publishSettings, userSettingsValues} from "@app/core/settings"
 import type {
   LegacySpaceAlerts,
@@ -184,8 +186,14 @@ let publishing: Promise<unknown> = Promise.resolve()
 // A change shows at once, starting from any still on its way, and publishes after the one before it is saved.
 const updateNotificationSettings = (
   update: (settings: NotificationSettings) => NotificationSettings,
-) => {
-  const notifications = pruneNotificationSettings(update(userNotificationSettings.get()))
+): Promise<Maybe<Publication>> => {
+  const current = userNotificationSettings.get()
+  const notifications = pruneNotificationSettings(update(current))
+
+  // Settings a change leaves as they were aren't encrypted and published again
+  if (equals(notifications, current)) {
+    return Promise.resolve(undefined)
+  }
 
   pendingNotificationSettings.set(notifications)
 
@@ -221,11 +229,8 @@ export const setNotificationOverride = (
 ) => updateNotificationSettings(settings => withNotificationOverride(settings, url, h, preference))
 
 // Drops what a space and its rooms set for themselves, so joining it again starts from the defaults.
-export const clearNotificationOverride = async (url: string) => {
-  if (userNotificationSettings.get().spaces.overrides[url]) {
-    await updateNotificationSettings(settings => ({
-      ...settings,
-      spaces: {...settings.spaces, overrides: dissoc(url)(settings.spaces.overrides)},
-    }))
-  }
-}
+export const clearNotificationOverride = (url: string) =>
+  updateNotificationSettings(settings => ({
+    ...settings,
+    spaces: {...settings.spaces, overrides: omit([url], settings.spaces.overrides)},
+  }))

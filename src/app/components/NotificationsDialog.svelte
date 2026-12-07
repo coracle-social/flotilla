@@ -37,7 +37,7 @@
     async () => {
       if (isDirty) {
         const publication = await setNotificationOverride(url, h, $state.snapshot(draft))
-        const error = await publication.getFatalError()
+        const error = await publication?.getFatalError()
 
         if (error) {
           return pushToast({theme: "error", message: `Your changes weren't saved: ${error}`})
