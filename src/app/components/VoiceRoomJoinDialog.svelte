@@ -56,7 +56,9 @@
           // Devices stay anonymous until access to their kind is granted.
           void loadDevices()
         }
-      } catch {
+      } catch (error) {
+        console.error(error)
+
         if (!closed) {
           onError()
         }

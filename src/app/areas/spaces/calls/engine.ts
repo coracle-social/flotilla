@@ -214,7 +214,8 @@ export const leaveVoiceRoom = async () => {
   if (session.cameraOn) {
     try {
       await session.livekit.localParticipant.setCameraEnabled(false)
-    } catch {
+    } catch (error) {
+      console.error(error)
       pushToast({theme: "error", message: "Error turning off camera."})
     }
   }
@@ -222,7 +223,8 @@ export const leaveVoiceRoom = async () => {
   if (session.screenShareOn) {
     try {
       await ScreenShare.stop(screenShareContext(session))
-    } catch {
+    } catch (error) {
+      console.error(error)
       pushToast({theme: "error", message: "Error turning off screen sharing."})
     }
   }
@@ -266,7 +268,8 @@ export const toggleMute = async () => {
   const muted = get(callMicMuted)
   try {
     await session.livekit.localParticipant.setMicrophoneEnabled(!muted)
-  } catch {
+  } catch (error) {
+    console.error(error)
     callMicMuted.set(!muted)
     pushToast({
       theme: "error",
@@ -279,7 +282,8 @@ const setCamera = async (session: CallSession, cameraOn: boolean) => {
   try {
     await session.livekit.localParticipant.setCameraEnabled(cameraOn)
     currentCallSession.update(s => (s?.livekit === session.livekit ? {...s, cameraOn} : s))
-  } catch {
+  } catch (error) {
+    console.error(error)
     pushToast({
       theme: "error",
       message: cameraOn ? "Could not access camera" : "Could not turn off camera",
@@ -342,7 +346,8 @@ export const switchCallActiveDevice = async (
   const id = targetDeviceId === "" ? LIVEKIT_DEFAULT_DEVICE_ID : targetDeviceId
   try {
     await session.livekit.switchActiveDevice(kind, id)
-  } catch {
+  } catch (error) {
+    console.error(error)
     let label: string
     switch (kind) {
       case DeviceKind.AudioInput:
@@ -366,7 +371,8 @@ export const startCallAudio = async () => {
   if (session) {
     try {
       await session.livekit.startAudio()
-    } catch {
+    } catch (error) {
+      console.error(error)
       pushToast({theme: "error", message: "Could not play the call's audio"})
     }
   }
@@ -529,6 +535,7 @@ const setUpMicrophone = async (
         // LiveKit can't cancel it, so a prompt answered later still turns the mic on.
         enabling.then(() => syncLocalMedia(livekit)).catch(() => {})
       } else {
+        console.error(e)
         pushToast({theme: "error", message: "Could not access microphone"})
       }
     }
@@ -560,6 +567,7 @@ const setUpCamera = async (
         // LiveKit can't cancel it, so a prompt answered later still turns the camera on.
         enabling.then(() => syncLocalMedia(livekit)).catch(() => {})
       } else {
+        console.error(e)
         pushToast({theme: "error", message: "Could not access camera"})
       }
     }
@@ -630,7 +638,9 @@ const attemptReconnect = async () => {
 
   try {
     await joinVoiceRoom(target.url, target.h, reconnectMedia)
-  } catch {
+  } catch (error) {
+    console.error(error)
+
     if (reconnectAttempt >= RECONNECT_DELAYS.length) {
       pushToast({theme: "error", message: "Voice connection lost."})
       clearReconnectSchedule()
