@@ -1,5 +1,5 @@
 import {derived, writable} from "svelte/store"
-import {equals, noop, omit} from "@welshman/lib"
+import {equals, noop, omit, spec} from "@welshman/lib"
 import type {Maybe} from "@welshman/lib"
 import {withGetter} from "@welshman/store"
 import type {Publication} from "@welshman/app"
@@ -153,6 +153,13 @@ export const getResolvedNotificationPreference = (
 
   return {...defaults, ...space, ...(h ? rooms?.[h] : undefined)}
 }
+
+// Whether anything reminds about events: the defaults, or a space or room that sets it for itself.
+export const hasReminders = ({spaces}: NotificationSettings) =>
+  spaces.reminders ||
+  Object.values(spaces.overrides).some(
+    ({reminders, rooms = {}}) => reminders || Object.values(rooms).some(spec({reminders: true})),
+  )
 
 // Settings with new defaults, and whatever they make redundant pruned.
 export const withNotificationDefaults = (

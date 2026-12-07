@@ -23,6 +23,7 @@
   import {alertSettings} from "@app/tools/alerts/settings"
   import {
     getNotificationDefaults,
+    hasReminders,
     setNotificationDefaults,
     userNotificationSettings,
     withNotificationDefaults,
@@ -65,7 +66,7 @@
   const {loading, submit: save} = trackSubmit(
     () => "Failed to save your alert settings.",
     async () => {
-      if ($defaults.reminders && settings.reminder_minutes.some(minutes => minutes < 1)) {
+      if (hasReminders(draftSettings) && settings.reminder_minutes.some(minutes => minutes < 1)) {
         return pushToast({
           theme: "error",
           message: "A reminder must come at least a minute before the event starts.",
@@ -166,7 +167,7 @@
           <ToggleInput bind:checked={$defaults.reminders} />
         {/snippet}
       </FieldInline>
-      {#if $defaults.reminders}
+      {#if hasReminders(draftSettings)}
         <div class="flex flex-col gap-2">
           <!-- eslint-disable-next-line svelte/require-each-key -->
           {#each settings.reminder_minutes as minutes, index}
