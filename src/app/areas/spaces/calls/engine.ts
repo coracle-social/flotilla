@@ -161,22 +161,9 @@ export const joinVoiceRoom = async (url: string, h: string, media: JoinMedia): P
       syncParticipantMedia(p)
     }
 
-    // A stuck permission prompt resolves to muted rather than hanging the join.
-    const muted = await setUpMicrophone(
-      media.muted,
-      media.micDeviceId,
-      liveKitRoom.localParticipant,
-      signal,
-      settle.signal,
-    )
-
-    const cameraOn = await setUpCamera(
-      media.cameraOn,
-      media.cameraDeviceId,
-      liveKitRoom.localParticipant,
-      signal,
-      settle.signal,
-    )
+    // A stuck permission prompt joins muted with the camera off rather than hanging the join.
+    await setUpMicrophone(media.muted, media.micDeviceId, liveKitRoom, signal, settle.signal)
+    await setUpCamera(media.cameraOn, media.cameraDeviceId, liveKitRoom, signal, settle.signal)
 
     // A cancel during the mic or camera step leaks the connected room unless it is torn down here.
     if (signal.aborted) {
@@ -184,12 +171,12 @@ export const joinVoiceRoom = async (url: string, h: string, media: JoinMedia): P
       throw new AbortError()
     }
 
-    callMicMuted.set(muted)
+    callMicMuted.set(!liveKitRoom.localParticipant.isMicrophoneEnabled)
     currentCallSession.set({
       url,
       h,
       livekit: liveKitRoom,
-      cameraOn,
+      cameraOn: liveKitRoom.localParticipant.isCameraEnabled,
       screenShareOn: false,
     })
     callState.set(CallState.Connected)
@@ -498,84 +485,91 @@ const resyncAfterReconnect = (livekit: LiveKitRoom) => {
   }
   participantMediaState.set(next)
 
-  const session = get(currentCallSession)
-  if (!session) {
-    return
-  }
-
-  const {localParticipant} = livekit
-  callMicMuted.set(!localParticipant.isMicrophoneEnabled)
-  currentCallSession.set({
-    ...session,
-    cameraOn: localParticipant.isCameraEnabled,
-    screenShareOn: localParticipant.isScreenShareEnabled,
-  })
+  syncLocalMedia(livekit)
   triggerVideoTrackRevision()
 }
 
+// Shows the user's own mic and camera as LiveKit has them, when they changed without a toggle.
+const syncLocalMedia = (livekit: LiveKitRoom) => {
+  const session = get(currentCallSession)
+
+  if (session?.livekit === livekit) {
+    const {localParticipant} = livekit
+
+    callMicMuted.set(!localParticipant.isMicrophoneEnabled)
+    currentCallSession.set({
+      ...session,
+      cameraOn: localParticipant.isCameraEnabled,
+      screenShareOn: localParticipant.isScreenShareEnabled,
+    })
+  }
+}
+
+// A timeout or a refused microphone joins muted, and only a genuine abort reaches the caller.
 const setUpMicrophone = async (
   startMuted: boolean,
   preferredMicId: string | undefined,
-  participant: LocalParticipant,
+  livekit: LiveKitRoom,
   signal?: AbortSignal,
   settleSignal?: AbortSignal,
-): Promise<boolean> => {
-  if (startMuted) {
-    return true
-  }
+) => {
+  if (!startMuted) {
+    let capture: AudioCaptureOptions | undefined = undefined
+    if (preferredMicId) {
+      capture = {deviceId: preferredMicId}
+    }
 
-  let muted = true
-  let capture: AudioCaptureOptions | undefined = undefined
-  if (preferredMicId) {
-    capture = {deviceId: preferredMicId}
-  }
-  try {
-    await Promise.race([
-      participant.setMicrophoneEnabled(true, capture),
-      whenTimeout(15_000, {message: "Microphone access timed out.", signal: settleSignal}),
-      whenAborted(signal),
-    ])
-    muted = false
-  } catch (e) {
-    // A timeout or a rejected microphone joins muted, and only a genuine abort reaches the caller.
-    if (e instanceof AbortError) {
-      throw e
+    const enabling = livekit.localParticipant.setMicrophoneEnabled(true, capture)
+
+    try {
+      await Promise.race([
+        enabling,
+        whenTimeout(15_000, {message: "Microphone access timed out.", signal: settleSignal}),
+        whenAborted(signal),
+      ])
+    } catch (e) {
+      if (e instanceof AbortError) {
+        throw e
+      }
+      if (e instanceof TimeoutError) {
+        // LiveKit can't cancel it, so a prompt answered later still turns the mic on.
+        enabling.then(() => syncLocalMedia(livekit)).catch(() => {})
+      } else {
+        pushToast({theme: "error", message: "Could not access microphone"})
+      }
     }
-    if (!(e instanceof TimeoutError)) {
-      pushToast({theme: "error", message: "Could not access microphone"})
-    }
   }
-  return muted
 }
 
 // A stuck or refused camera joins with the camera off, and only a genuine abort reaches the caller.
 const setUpCamera = async (
   cameraOn: boolean,
   deviceId: string | undefined,
-  participant: LocalParticipant,
+  livekit: LiveKitRoom,
   signal?: AbortSignal,
   settleSignal?: AbortSignal,
-): Promise<boolean> => {
+) => {
   if (cameraOn) {
+    const enabling = livekit.localParticipant.setCameraEnabled(true, {deviceId})
+
     try {
       await Promise.race([
-        participant.setCameraEnabled(true, {deviceId}),
+        enabling,
         whenTimeout(15_000, {message: "Camera access timed out.", signal: settleSignal}),
         whenAborted(signal),
       ])
-
-      return true
     } catch (e) {
       if (e instanceof AbortError) {
         throw e
       }
-      if (!(e instanceof TimeoutError)) {
+      if (e instanceof TimeoutError) {
+        // LiveKit can't cancel it, so a prompt answered later still turns the camera on.
+        enabling.then(() => syncLocalMedia(livekit)).catch(() => {})
+      } else {
         pushToast({theme: "error", message: "Could not access camera"})
       }
     }
   }
-
-  return false
 }
 
 const reacquireMicrophoneIfNeeded = async () => {
