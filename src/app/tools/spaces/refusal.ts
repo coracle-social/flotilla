@@ -14,7 +14,7 @@ export type JoinRefusal =
   | {kind: "cancelled"}
   | {kind: "other"; message: string}
 
-// Beyond NIP-01's prefixes, these are the phrases zooid and caravel use.
+// Beyond NIP-01's prefixes, these are the phrases zooid, caravel and pyramid use.
 export const parseRefusal = (error: string): JoinRefusal => {
   const message = stripPrefix(error)
 
@@ -38,7 +38,8 @@ export const parseRefusal = (error: string): JoinRefusal => {
     return {kind: "rejected"}
   }
 
-  if (error.includes("claim")) {
+  // Pyramid asks for a member to vouch when there's no claim, which flotilla doesn't offer yet.
+  if (error.includes("claim") || error.includes("pubkey target")) {
     return {kind: "claim"}
   }
 
