@@ -76,14 +76,18 @@ export const spaceActivity = derived(
     const activity: Activity[] = []
 
     for (const url of $activeSpaceUrls) {
-      const events = sortEventsDesc((eventsByIdByUrl.get(url) || new Map()).values())
+      // Anything in a space or room that's Off is left out, so it can't light up a dot anywhere
+      const events = sortEventsDesc((eventsByIdByUrl.get(url) || new Map()).values()).filter(
+        event =>
+          getResolvedNotificationPreference($settings, url, tagValue(tagSpec("h"), event.tags))
+            .level !== "off",
+      )
       // A conversation is its own messages; content and its comments carry the room h but belong to the item.
       const messages = events.filter(spec({kind: MESSAGE}))
 
       if (hasRooms(relays.get().get(url))) {
         for (const [h, [event]] of groupBy(e => tagValue(tagSpec("h"), e.tags), messages)) {
-          // A room that's Off is left out entirely, so it can't light up its own badge or the space's
-          if (h && getResolvedNotificationPreference($settings, url, h).level !== "off") {
+          if (h) {
             activity.push({path: pages.room.path({url, h}), url, h, event})
           }
         }
