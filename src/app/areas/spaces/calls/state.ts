@@ -11,6 +11,8 @@ export type CallSession = {
   livekit: LiveKitRoom
   cameraOn: boolean
   screenShareOn: boolean
+  // Going to the background turned the camera off, rather than the user, so coming back turns it on again.
+  cameraOffInBackground: boolean
 }
 
 /** Mic mute state is separate so toggling it does not re-render video tiles. */
@@ -34,6 +36,7 @@ export const lastJoinMedia = synced<ParticipantMediaState>({
 export type JoinMedia = ParticipantMediaState & {
   micDeviceId?: string
   cameraDeviceId?: string
+  cameraOffInBackground?: boolean
 }
 
 export enum CallState {

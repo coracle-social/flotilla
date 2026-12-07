@@ -178,6 +178,7 @@ export const joinVoiceRoom = async (url: string, h: string, media: JoinMedia): P
       livekit: liveKitRoom,
       cameraOn: liveKitRoom.localParticipant.isCameraEnabled,
       screenShareOn: false,
+      cameraOffInBackground: media.cameraOffInBackground ?? false,
     })
     callState.set(CallState.Connected)
     clearReconnectSchedule()
@@ -276,7 +277,7 @@ export const toggleMute = async () => {
 const setCamera = async (session: CallSession, cameraOn: boolean) => {
   try {
     await session.livekit.localParticipant.setCameraEnabled(cameraOn)
-    currentCallSession.update(s => s && {...s, cameraOn})
+    currentCallSession.update(s => (s?.livekit === session.livekit ? {...s, cameraOn} : s))
   } catch {
     pushToast({
       theme: "error",
@@ -410,8 +411,6 @@ let reconnectMedia: JoinMedia = {muted: true, cameraOn: false}
 let joinAbortController: AbortController | undefined
 let hadCallSession = false
 let appStateListener: Promise<PluginListenerHandle> | undefined
-// Set when going to the background turned the camera off, rather than the user, so coming back turns it on again.
-let cameraOffInBackground = false
 
 const isMobilePlatform = ["android", "ios"].includes(Capacitor.getPlatform())
 
@@ -433,7 +432,6 @@ currentCallSession.subscribe(session => {
     return
   }
   hadCallSession = false
-  cameraOffInBackground = false
   void appStateListener?.then(l => l.remove())
   appStateListener = undefined
   resetVideoSpotlight()
@@ -605,15 +603,17 @@ const turnOffCameraInBackground = async () => {
 
   if (session?.cameraOn) {
     await setCamera(session, false)
-    cameraOffInBackground = !get(currentCallSession)?.cameraOn
+    currentCallSession.update(s =>
+      s?.livekit === session.livekit && !s.cameraOn ? {...s, cameraOffInBackground: true} : s,
+    )
   }
 }
 
 const restoreCameraFromBackground = async () => {
   const session = get(currentCallSession)
 
-  if (session && cameraOffInBackground) {
-    cameraOffInBackground = false
+  if (session?.cameraOffInBackground) {
+    currentCallSession.set({...session, cameraOffInBackground: false})
     await setCamera(session, true)
   }
 }
@@ -638,9 +638,18 @@ const attemptReconnect = async () => {
     if (reconnectAttempt >= RECONNECT_DELAYS.length) {
       pushToast({theme: "error", message: "Voice connection lost."})
       clearReconnectSchedule()
-      return
+    } else {
+      scheduleReconnect()
     }
-    scheduleReconnect()
+
+    return
+  }
+
+  // Coming back to the app during the rejoin found no session to turn the camera on in.
+  const {isActive} = await App.getState()
+
+  if (isActive) {
+    await restoreCameraFromBackground()
   }
 }
 
@@ -689,6 +698,7 @@ const makeOnRoomDisconnected = (livekit: LiveKitRoom) => (reason?: DisconnectRea
     micDeviceId: livekit.getActiveDevice(DeviceKind.AudioInput),
     cameraOn: get(currentCallSession)?.cameraOn ?? false,
     cameraDeviceId: livekit.getActiveDevice(DeviceKind.VideoInput),
+    cameraOffInBackground: get(currentCallSession)?.cameraOffInBackground,
   }
 
   callMicMuted.set(true)
