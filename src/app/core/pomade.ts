@@ -1,11 +1,15 @@
 import {Client, type AccountOption, type SessionItem, type ClientOptions} from "@pomade/core"
-import {ifLet, reject, spec} from "@welshman/lib"
+import {ifLet, reject, removeUndefined, spec, uniq} from "@welshman/lib"
 import type {Maybe} from "@welshman/lib"
 import {pomade, toSession} from "@welshman/app"
 import type {Session} from "@welshman/app"
 import {login, registerLogoutHandler, session} from "@app/core/session"
 
 export type PomadeSession = Session<"pomade", {clientOptions: ClientOptions; email: string}>
+
+// How many of a challenge's signers the entered codes name, since each code starts with its signer's prefix.
+export const countCodeSigners = (otps: string[], peersByPrefix: Map<string, string>) =>
+  uniq(removeUndefined(otps.map(otp => peersByPrefix.get(otp.slice(0, 2))))).length
 
 export const isPomadeSession = ($session: Maybe<Session>): $session is PomadeSession =>
   $session?.method === pomade.method

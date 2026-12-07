@@ -16,7 +16,7 @@
   import StringMultiInput from "@lib/components/StringMultiInput.svelte"
   import LogInSelect from "@app/components/LogInSelect.svelte"
   import {clearModals, pushModal} from "@app/navigation/dialogs"
-  import {selectPomadeLogin} from "@app/core/pomade"
+  import {countCodeSigners, selectPomadeLogin} from "@app/core/pomade"
   import {getPomadeLoginFailureMessage, POMADE_NETWORK_ERROR_MESSAGE} from "@app/core/pomade"
   import {pushToast} from "@app/navigation/toast"
   import {trackSubmit} from "@app/components/flows/submit"
@@ -88,7 +88,10 @@
       <Icon icon={AltArrowLeft} />
       Go back
     </Button>
-    <Button type="submit" class="button button-primary" disabled={$loading || otps.length < 3}>
+    <Button
+      type="submit"
+      class="button button-primary"
+      disabled={$loading || countCodeSigners(otps, peersByPrefix) < 3}>
       <Spinner loading={$loading}>Log In</Spinner>
       <Icon icon={AltArrowRight} />
     </Button>

@@ -17,7 +17,7 @@
   import {session} from "@app/core/session"
   import {pushToast} from "@app/navigation/toast"
   import {pushModal} from "@app/navigation/dialogs"
-  import {getPomadeClient} from "@app/core/pomade"
+  import {countCodeSigners, getPomadeClient} from "@app/core/pomade"
   import {trackSubmit} from "@app/components/flows/submit"
 
   type Props = {
@@ -32,7 +32,7 @@
     const request = await Client.recoverWithChallenge(email, peersByPrefix, otps)
 
     if (!request.ok) {
-      console.log(request.messages)
+      console.error(request.messages)
 
       return pushToast({
         theme: "error",
@@ -53,7 +53,7 @@
     )
 
     if (!result.ok) {
-      console.log(result.messages)
+      console.error(result.messages)
 
       return pushToast({
         theme: "error",
@@ -94,7 +94,10 @@
       <Icon icon={AltArrowLeft} />
       Go back
     </Button>
-    <Button type="submit" class="button button-primary" disabled={$loading || otps.length < 2}>
+    <Button
+      type="submit"
+      class="button button-primary"
+      disabled={$loading || countCodeSigners(otps, peersByPrefix) < 2}>
       <Spinner loading={$loading}>Continue</Spinner>
       <Icon icon={AltArrowRight} />
     </Button>
