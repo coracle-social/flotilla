@@ -148,7 +148,8 @@ const activityEvents = derived(
       if (key) {
         return isActivity(event, $notes.get(key), {
           pubkey: $app.user?.pubkey ?? "",
-          isMuted: $isEventMuted,
+          // Home activity reads as the network
+          isMuted: event => $isEventMuted({event}),
         })
       }
 

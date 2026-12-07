@@ -247,7 +247,7 @@ const leaveOutMuted = (cards: Readable<NoteEntry[]>) => {
 
   return derived([cards, isEventMuted], ([$cards, $isEventMuted]) =>
     $cards.filter(entry => {
-      if (!admitted.has(entry.key) && !$isEventMuted(entry.note.event)) {
+      if (!admitted.has(entry.key) && !$isEventMuted(entry.note)) {
         admitted.add(entry.key)
       }
 

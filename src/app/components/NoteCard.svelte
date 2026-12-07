@@ -51,7 +51,7 @@
   // Keyed by note, since a card can be handed another one after Show anyway.
   let muteDismissed = $state<string>()
 
-  const muteReason = $derived(muteDismissed === event.id ? undefined : $getMuteReason(event))
+  const muteReason = $derived(muteDismissed === event.id ? undefined : $getMuteReason({event, url}))
 </script>
 
 <div
@@ -65,6 +65,8 @@
         <p>
           {#if muteReason === "word"}
             This post contains a word you muted.
+          {:else if muteReason === "name"}
+            This person's name contains a word you muted.
           {:else}
             You have muted this person.
           {/if}

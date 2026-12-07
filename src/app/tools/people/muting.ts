@@ -1,17 +1,14 @@
 import {derived} from "svelte/store"
 import type {Maybe} from "@welshman/lib"
-import {COMMENT, NOTE, getAddress, tagSpec, tagValue, tagValues, topicTags} from "@welshman/util"
-import type {TrustedEvent} from "@welshman/util"
+import {COMMENT, NOTE, getAddress, tagValues, topicTags} from "@welshman/util"
 import {withGetter} from "@welshman/store"
 import {user, userMuteList} from "@app/core/user"
 import {profiles} from "@app/core/plugins"
+import {isNetworkEvent} from "@app/core/sources"
+import type {Sourced} from "@app/core/sources"
 import {getTargetKeys} from "@app/tools/targets"
 
-export type MuteReason = "person" | "event" | "topic" | "word"
-
-// Muted words reach only public notes and comments, never anything posted to a room in a space.
-const isPublicPost = (e: TrustedEvent) =>
-  [NOTE, COMMENT].includes(e.kind) && !tagValue(tagSpec("h"), e.tags)
+export type MuteReason = "person" | "event" | "topic" | "word" | "name"
 
 export const getMuteReason = withGetter(
   derived([user, userMuteList], ([$user, $muteList]) => {
@@ -30,34 +27,35 @@ export const getMuteReason = withGetter(
         ? new RegExp(`(?:^|[^\\p{L}\\p{N}_])(?:${mutedWords.join("|")})(?![\\p{L}\\p{N}_])`, "u")
         : undefined
 
-    return (e: TrustedEvent): Maybe<MuteReason> => {
-      if (!$muteList || $user.pubkey === e.pubkey) {
+    return ({event, url}: Sourced): Maybe<MuteReason> => {
+      if (!$muteList || $user.pubkey === event.pubkey) {
         return undefined
       }
-      if (mutedPubkeys.has(e.pubkey)) {
+      if (mutedPubkeys.has(event.pubkey)) {
         return "person"
       }
-      if (mutedEvents.has(e.id) || mutedAddresses.has(getAddress(e))) {
+      if (mutedEvents.has(event.id) || mutedAddresses.has(getAddress(event))) {
         return "event"
       }
-      if (getTargetKeys(e).some(v => mutedEvents.has(v) || mutedAddresses.has(v))) {
+      if (getTargetKeys(event).some(v => mutedEvents.has(v) || mutedAddresses.has(v))) {
         return "event"
       }
-      if (tagValues(topicTags("t"), e.tags).some(t => mutedTopics.has(t))) {
+      if (tagValues(topicTags("t"), event.tags).some(t => mutedTopics.has(t))) {
         return "topic"
       }
 
-      if (regex && isPublicPost(e)) {
-        const profile = profiles.get().get(e.pubkey)
+      // Muted words reach only what the network shows: notes and comments by their text, anything by its author's name.
+      if (regex && !url && isNetworkEvent(event)) {
+        const profile = profiles.get().get(event.pubkey)
 
-        if (e.content.toLowerCase().match(regex)) {
+        if ([NOTE, COMMENT].includes(event.kind) && event.content.toLowerCase().match(regex)) {
           return "word"
         }
         if (profile?.display().toLowerCase().match(regex)) {
-          return "word"
+          return "name"
         }
         if (profile?.nip05()?.toLowerCase().match(regex)) {
-          return "word"
+          return "name"
         }
       }
 
@@ -67,7 +65,7 @@ export const getMuteReason = withGetter(
 )
 
 export const isEventMuted = withGetter(
-  derived(getMuteReason, $getMuteReason => (e: TrustedEvent) => Boolean($getMuteReason(e))),
+  derived(getMuteReason, $getMuteReason => (sourced: Sourced) => Boolean($getMuteReason(sourced))),
 )
 
 export const derivePubkeyMuted = (pubkey: string) =>
