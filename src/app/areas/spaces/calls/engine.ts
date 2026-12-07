@@ -300,10 +300,14 @@ export const toggleCamera = async () => {
   await setCamera(session, !session.cameraOn)
 }
 
+// The share is this session's, so a session that replaced it meanwhile is left alone
+const setScreenShareOn = (session: CallSession, screenShareOn: boolean) =>
+  currentCallSession.update(s => (s?.livekit === session.livekit ? {...s, screenShareOn} : s))
+
 const stopScreenShare = async (session: CallSession) => {
   try {
     await ScreenShare.stop(screenShareContext(session))
-    currentCallSession.update(s => s && {...s, screenShareOn: false})
+    setScreenShareOn(session, false)
   } catch (error) {
     console.error(error)
     pushToast({theme: "error", message: "Could not stop screen sharing"})
@@ -323,7 +327,12 @@ export const toggleScreenShare = async (pickSource: PickSource) => {
 
   try {
     if (await ScreenShare.start(screenShareContext(session), pickSource)) {
-      currentCallSession.update(s => s && {...s, screenShareOn: true})
+      if (get(currentCallSession)?.livekit === session.livekit) {
+        setScreenShareOn(session, true)
+      } else {
+        // The call was replaced while the picker was open, so nothing should go on capturing for it
+        ScreenShare.stop(screenShareContext(session)).catch(console.error)
+      }
     }
   } catch (error) {
     if (error instanceof ScreenShareDenied) {
