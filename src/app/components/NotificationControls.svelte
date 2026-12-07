@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Field from "@lib/components/Field.svelte"
   import FieldInline from "@lib/components/FieldInline.svelte"
   import ToggleInput from "@lib/components/ToggleInput.svelte"
   import Link from "@app/components/Link.svelte"
@@ -33,10 +34,14 @@
   }
 </script>
 
-<div class="flex flex-col gap-2">
-  <strong>Messages</strong>
-  <NotificationLevelInput bind:value={getLevel, setLevel} />
-  <p class="text-sm text-content-muted">
+<Field>
+  {#snippet label()}
+    Messages
+  {/snippet}
+  {#snippet input()}
+    <NotificationLevelInput bind:value={getLevel, setLevel} />
+  {/snippet}
+  {#snippet info()}
     {#if preference.level === "all"}
       Every message notifies you.
     {:else if preference.level === "mentions"}
@@ -46,8 +51,8 @@
     {:else}
       Nothing notifies you, and unread messages show no dot.
     {/if}
-  </p>
-</div>
+  {/snippet}
+</Field>
 <FieldInline>
   {#snippet label()}
     <p>Event reminders</p>

@@ -3,7 +3,7 @@
   import AltArrowLeft from "@assets/icons/alt-arrow-left.svg?dataurl"
   import Volume from "@assets/icons/volume.svg?dataurl"
   import Button from "@lib/components/Button.svelte"
-  import FieldInline from "@lib/components/FieldInline.svelte"
+  import Field from "@lib/components/Field.svelte"
   import Icon from "@lib/components/Icon.svelte"
   import Modal from "@lib/components/Modal.svelte"
   import ModalBody from "@lib/components/ModalBody.svelte"
@@ -167,43 +167,47 @@
         </span>
       </ModalSubtitle>
     </ModalHeader>
-    <FieldInline>
+    <Field>
       {#snippet label()}
-        <p>Microphone</p>
+        Microphone
       {/snippet}
-      {#snippet input()}
+      {#snippet secondary()}
         <span class="text-sm text-content-muted">{micOn ? "On" : "Off"}</span>
         <ToggleInput bind:checked={micOn} aria-label="Join with microphone on" />
       {/snippet}
-    </FieldInline>
-    <select class="select input w-full" bind:value={micDeviceId} aria-label="Microphone">
-      <option value="">Default microphone</option>
-      {#each audioInputs as d (d.deviceId)}
-        <option value={d.deviceId}>
-          {d.label || `Microphone ${d.deviceId.slice(0, 8)}…`}
-        </option>
-      {/each}
-    </select>
+      {#snippet input()}
+        <select class="select input w-full" bind:value={micDeviceId} aria-label="Microphone">
+          <option value="">Default microphone</option>
+          {#each audioInputs as d (d.deviceId)}
+            <option value={d.deviceId}>
+              {d.label || `Microphone ${d.deviceId.slice(0, 8)}…`}
+            </option>
+          {/each}
+        </select>
+      {/snippet}
+    </Field>
     <MicLevelMeter
       track={micTrack}
       error={micError ? "Could not access this microphone." : undefined} />
-    <FieldInline>
+    <Field>
       {#snippet label()}
-        <p>Camera</p>
+        Camera
       {/snippet}
-      {#snippet input()}
+      {#snippet secondary()}
         <span class="text-sm text-content-muted">{cameraOn ? "On" : "Off"}</span>
         <ToggleInput bind:checked={cameraOn} aria-label="Join with camera on" />
       {/snippet}
-    </FieldInline>
-    <select class="select input w-full" bind:value={cameraDeviceId} aria-label="Camera">
-      <option value="">Default camera</option>
-      {#each videoInputs as d (d.deviceId)}
-        <option value={d.deviceId}>
-          {d.label || `Camera ${d.deviceId.slice(0, 8)}…`}
-        </option>
-      {/each}
-    </select>
+      {#snippet input()}
+        <select class="select input w-full" bind:value={cameraDeviceId} aria-label="Camera">
+          <option value="">Default camera</option>
+          {#each videoInputs as d (d.deviceId)}
+            <option value={d.deviceId}>
+              {d.label || `Camera ${d.deviceId.slice(0, 8)}…`}
+            </option>
+          {/each}
+        </select>
+      {/snippet}
+    </Field>
     <div
       class="relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-xl bg-surface-more text-sm text-content-muted">
       {#if cameraError}

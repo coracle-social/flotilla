@@ -9,6 +9,7 @@
   import TrashBin2 from "@assets/icons/trash-bin-2.svg?dataurl"
   import {preventDefault} from "@lib/html"
   import {createForm} from "@lib/form"
+  import Field from "@lib/components/Field.svelte"
   import FieldInline from "@lib/components/FieldInline.svelte"
   import ToggleInput from "@lib/components/ToggleInput.svelte"
   import Icon from "@lib/components/Icon.svelte"
@@ -155,10 +156,14 @@
           Unless specified otherwise, all of your spaces and rooms will use these settings.
         </p>
       </div>
-      <div class="flex flex-col gap-2">
-        <p>Messages in spaces</p>
-        <NotificationLevelInput bind:value={$defaults.level} />
-      </div>
+      <Field>
+        {#snippet label()}
+          Messages in spaces
+        {/snippet}
+        {#snippet input()}
+          <NotificationLevelInput bind:value={$defaults.level} />
+        {/snippet}
+      </Field>
       <FieldInline>
         {#snippet label()}
           <p>Remind me about events I'm going to</p>
