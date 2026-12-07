@@ -9,6 +9,7 @@ import {
   type LocalParticipant,
   type LocalTrackPublication,
   type Participant,
+  type TextStreamHandler,
   type TrackPublication,
 } from "livekit-client"
 import {App} from "@capacitor/app"
@@ -134,12 +135,12 @@ export const joinVoiceRoom = async (url: string, h: string, media: JoinMedia): P
     liveKitRoom.on(RoomEvent.LocalTrackUnpublished, unwatchLocalMic)
     liveKitRoom.on(RoomEvent.ActiveSpeakersChanged, onActiveSpeakersChanged)
     liveKitRoom.on(RoomEvent.AudioPlaybackStatusChanged, onAudioPlaybackStatusChanged)
-    liveKitRoom.on(RoomEvent.DataReceived, onDataReceived)
     liveKitRoom.on(RoomEvent.TrackMuted, onParticipantMediaChanged)
     liveKitRoom.on(RoomEvent.TrackUnmuted, onParticipantMediaChanged)
     liveKitRoom.on(RoomEvent.TrackPublished, onParticipantMediaChanged)
     liveKitRoom.on(RoomEvent.TrackUnpublished, onParticipantMediaChanged)
     liveKitRoom.on(RoomEvent.LocalTrackPublished, onParticipantMediaChanged)
+    liveKitRoom.registerTextStreamHandler(REACTION_TOPIC, onReactionStream)
 
     try {
       await Promise.race([
@@ -376,7 +377,7 @@ const speech = makeSpeechDetector({
   onChange: identities => speakingParticipants.set(identities.map(participantFromLiveKitIdentity)),
 })
 
-// Reactions travel as data messages on this topic, so only the people in the call see them.
+// Reactions travel as text streams on this topic, which reach only the call and carry the sender the server stamped.
 const REACTION_TOPIC = "reaction"
 
 export const sendCallReaction = async (emoji: string) => {
@@ -385,16 +386,11 @@ export const sendCallReaction = async (emoji: string) => {
   if (session) {
     const {localParticipant} = session.livekit
 
-    // LiveKit doesn't echo a data message back to its sender.
+    // LiveKit doesn't echo a stream back to its sender.
     addCallReaction(localParticipant.identity, emoji)
 
     try {
-      const message = JSON.stringify({emoji, identity: localParticipant.identity})
-
-      await localParticipant.publishData(new TextEncoder().encode(message), {
-        reliable: true,
-        topic: REACTION_TOPIC,
-      })
+      await localParticipant.sendText(emoji, {topic: REACTION_TOPIC})
     } catch (error) {
       console.error(error)
       pushToast({theme: "error", message: "Could not send your reaction"})
@@ -793,17 +789,18 @@ const onAudioPlaybackStatusChanged = (playing: boolean) => {
   callAudioBlocked.set(!playing)
 }
 
-const onDataReceived = (
-  payload: Uint8Array,
-  participant?: Participant,
-  _kind?: unknown,
-  topic?: string,
-) => {
-  if (topic === REACTION_TOPIC) {
-    const {emoji, identity} = JSON.parse(new TextDecoder().decode(payload))
+// The identity is the one the server stamped, so it holds even for a sender this client hasn't heard about yet.
+const onReactionStream: TextStreamHandler = async (reader, {identity}) => {
+  try {
+    const emoji = await reader.readAll()
 
-    // A participant who joined a moment ago isn't known yet, so the sender's own identity stands in.
-    addCallReaction(participant?.identity ?? identity, emoji)
+    // A reaction is one emoji, however many code points it takes
+    if (Array.from(new Intl.Segmenter().segment(emoji)).length === 1) {
+      addCallReaction(identity, emoji)
+    }
+  } catch (error) {
+    // A stream breaks off when its sender leaves partway through
+    console.warn("Dropped a call reaction", error)
   }
 }
 

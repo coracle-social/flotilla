@@ -181,7 +181,7 @@
 <div
   class={cx(
     "room relative flex min-h-0 min-w-0 flex-1 flex-col",
-    voiceConnectedHere && "bg-surface xl:flex-row xl:overflow-hidden",
+    voiceConnectedHere && "bg-surface xl:flex-row xl:overflow-x-clip",
   )}>
   {#if h && voiceConnectedHere}
     <RoomCallPane {url} {h} />
