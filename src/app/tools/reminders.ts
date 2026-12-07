@@ -89,7 +89,9 @@ const rebuildReminders = async () => {
 
     if (alertSettings.get().reminder_minutes.length > 0) {
       for (const source of sources) {
-        for (const upcoming of (await source.load(pubkey)).filter(isReminded)) {
+        const loaded = await source.load(pubkey)
+
+        for (const upcoming of loaded.filter(isReminded)) {
           await scheduleReminders(upcoming)
         }
       }

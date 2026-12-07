@@ -48,7 +48,9 @@
     async (newFile?: File) => {
       if (newFile) {
         file = await compressFileForUpload(newFile, compressOptions)
-        url = (await uploadFileOrFallback(file)).url
+        const uploaded = await uploadFileOrFallback(file)
+
+        url = uploaded.url
       } else {
         url = initialUrl
       }

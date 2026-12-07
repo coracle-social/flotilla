@@ -67,7 +67,8 @@
   const {loading, submit: run} = trackSubmit(
     () => "Some of those links could not be changed.",
     async (action: () => Promise<(string | undefined)[]>, message: string) => {
-      const error = (await action()).find(Boolean)
+      const errors = await action()
+      const error = errors.find(Boolean)
 
       if (error) {
         pushToast({theme: "error", message: error})

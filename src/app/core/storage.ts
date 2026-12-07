@@ -54,7 +54,11 @@ const makeJsonStore = (storage: StringStorage) => {
 }
 
 export const kv = makeJsonStore({
-  get: async key => (await Preferences.get({key})).value ?? undefined,
+  get: async key => {
+    const {value} = await Preferences.get({key})
+
+    return value ?? undefined
+  },
   set: (key, value) => Preferences.set({key, value}),
   remove: key => Preferences.remove({key}),
   clear: () => Preferences.clear(),
@@ -71,7 +75,11 @@ const secretStorage: StringStorage =
         }>("DesktopSecureStorage")
 
         return {
-          get: async key => (await plugin.get({key})).value,
+          get: async key => {
+            const {value} = await plugin.get({key})
+
+            return value
+          },
           set: (key, value) =>
             value === undefined ? plugin.remove({key}) : plugin.set({key, value}),
           remove: key => plugin.remove({key}),
