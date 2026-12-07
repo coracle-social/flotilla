@@ -1,5 +1,5 @@
 import {derived, writable} from "svelte/store"
-import {noop} from "@welshman/lib"
+import {dissoc, noop} from "@welshman/lib"
 import {withGetter} from "@welshman/store"
 import {publishSettings, userSettingsValues} from "@app/core/settings"
 import type {
@@ -219,3 +219,13 @@ export const setNotificationOverride = (
   h: string | undefined,
   preference: NotificationPreference,
 ) => updateNotificationSettings(settings => withNotificationOverride(settings, url, h, preference))
+
+// Drops what a space and its rooms set for themselves, so joining it again starts from the defaults.
+export const clearNotificationOverride = async (url: string) => {
+  if (userNotificationSettings.get().spaces.overrides[url]) {
+    await updateNotificationSettings(settings => ({
+      ...settings,
+      spaces: {...settings.spaces, overrides: dissoc(url)(settings.spaces.overrides)},
+    }))
+  }
+}

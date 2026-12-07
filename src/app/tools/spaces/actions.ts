@@ -15,6 +15,7 @@ import {addTrustedRelay, removeTrustedRelay} from "@app/core/settings"
 import type {NotificationLevel} from "@app/core/settings"
 import {syncApplicationData} from "@app/core/sync"
 import {userSpaceUrls} from "@app/core/user"
+import {clearNotificationOverride} from "@app/tools/alerts/preferences"
 import {optInSpaceNotifications} from "@app/tools/push/actions"
 import {publishRoomList} from "@app/tools/publish"
 import * as pages from "@app/navigation/pages"
@@ -105,6 +106,7 @@ export const leaveSpace = async (url: string) => {
   await removeTrustedRelay(url)
   pendingCheckouts.update(dissoc(url))
   forgetSpace(url)
+  await clearNotificationOverride(url)
 }
 
 // Opens a space's payment page with the pubkey being paid for and where to come back to, or says why it can't.
