@@ -33,9 +33,9 @@
     error => `Failed to send payment: ${errorMessage(error)}`,
     async () => {
       if (gt(invoice!.satoshi, 0)) {
-        await payInvoice(invoice!.paymentRequest)
+        await payInvoice({invoice: invoice!.paymentRequest})
       } else {
-        await payInvoice(invoice!.paymentRequest, toMsats(sats))
+        await payInvoice({invoice: invoice!.paymentRequest, msats: toMsats(sats)})
       }
 
       pushToast({message: `Payment sent!`})

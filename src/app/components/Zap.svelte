@@ -68,14 +68,16 @@
     return {
       relays: await writer.relays(),
       invoice: res.invoice,
+      zapRequest: res.event,
       filters: [currentZapper.getResponseFilter(pubkey, event?.id)],
     }
   }
 
   const payWithWallet = async () => {
-    const {relays, invoice, filters} = await requestInvoice()
+    const {relays, invoice, zapRequest, filters} = await requestInvoice()
 
-    await payInvoice(invoice)
+    // The zap request lets an NWC wallet show the payment as a zap
+    await payInvoice({invoice, metadata: {nostr: zapRequest}})
     await $network.load({relays, filters, timeout: 3000})
 
     pushToast({message: "Zap successfully sent!"})

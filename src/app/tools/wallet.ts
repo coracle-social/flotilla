@@ -71,7 +71,13 @@ export const registerWallet = () => {
   registerLogoutHandler(logoutNwc)
 }
 
-export const payInvoice = async (invoice: string, msats?: number) => {
+export type PayInvoiceParams = {
+  invoice: string
+  msats?: number
+  metadata?: nwc.Nip47TransactionMetadata
+}
+
+export const payInvoice = async ({invoice, msats, metadata}: PayInvoiceParams) => {
   const $wallet = wallet.get()
 
   if (!$wallet) {
@@ -79,9 +85,13 @@ export const payInvoice = async (invoice: string, msats?: number) => {
   }
 
   if (isNWCWallet($wallet)) {
-    const params: {invoice: string; amount?: number} = {invoice}
+    const params: nwc.Nip47PayInvoiceRequest = {invoice}
     if (msats) {
       params.amount = msats
+    }
+    // Some wallets fail a payment whose metadata is over 4096 characters rather than drop it
+    if (metadata && new TextEncoder().encode(JSON.stringify(metadata)).length <= 4096) {
+      params.metadata = metadata
     }
     return getNwcClient().payInvoice(params)
   } else if (isWebLNWallet($wallet)) {
