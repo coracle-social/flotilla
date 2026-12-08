@@ -67,7 +67,7 @@
   const {loading, submit: save} = trackSubmit(
     () => "Failed to save your alert settings.",
     async () => {
-      if (hasReminders(draftSettings) && settings.reminder_minutes.some(minutes => minutes < 1)) {
+      if (isReminding && settings.reminder_minutes.some(minutes => minutes < 1)) {
         return pushToast({
           theme: "error",
           message: "A reminder must come at least a minute before the event starts.",
@@ -104,6 +104,7 @@
 
   const defaultsDirty = $derived(!equals($defaults, $savedDefaults))
   const draftSettings = $derived(withNotificationDefaults($userNotificationSettings, $defaults))
+  const isReminding = $derived(hasReminders(draftSettings))
   const dirty = $derived(!equals($state.snapshot(settings), alertSettings.get()) || defaultsDirty)
   const anyChannelOn = $derived(
     ($badgesSupported && settings.badge) || (showSound && settings.sound) || settings.push,
@@ -172,7 +173,7 @@
           <ToggleInput bind:checked={$defaults.reminders} />
         {/snippet}
       </FieldInline>
-      {#if hasReminders(draftSettings)}
+      {#if isReminding}
         <div class="flex flex-col gap-2">
           <!-- eslint-disable-next-line svelte/require-each-key -->
           {#each settings.reminder_minutes as minutes, index}

@@ -22,6 +22,7 @@ import {DM_KINDS} from "@lib/util"
 import {app} from "@app/core/app"
 import {reader} from "@app/core/domain"
 import {PLATFORM_URL} from "@app/core/env"
+import {getRelayHints} from "@app/core/sources"
 import type {Sourced} from "@app/core/sources"
 import {userSpaceUrls} from "@app/core/user"
 import {navigate} from "@app/navigation/navigate"
@@ -95,15 +96,14 @@ export const getEventPage = ({event, url}: Sourced): Maybe<string> => {
 // Where an event opens: its own page, or else the note route, which shows anything over home.
 export const getEventPath = (sourced: Sourced) => {
   const {event, url} = sourced
-  const relays = url ? [url] : getSeenRelays(event).slice(0, 3)
+  const relays = getRelayHints(sourced).slice(0, 3)
 
   return getEventPage(sourced) ?? pages.note.path({ref: EventRef.fromEvent(event, relays), url})
 }
 
 export const makeEventPermalink = (sourced: Sourced) => {
-  const {event, url} = sourced
   const path = getEventPath(sourced)
-  const pointer = nip19.neventEncode({id: event.id, relays: url ? [url] : getSeenRelays(event)})
+  const pointer = nip19.neventEncode({id: sourced.event.id, relays: getRelayHints(sourced)})
 
   return `${PLATFORM_URL}${path}${path.includes("?") ? "&" : "?"}event=${pointer}`
 }
@@ -130,7 +130,7 @@ export const scrollToEvent = (id: string) => {
 }
 
 export const goToEvent = (sourced: Sourced, options: NavigateOptions = {}) => {
-  const {event, url} = sourced
+  const {event} = sourced
   // A poll opens as a card over the page, read as a note wherever it turns up.
   const path = event.kind === POLL ? undefined : getEventPage(sourced)
 
@@ -138,9 +138,10 @@ export const goToEvent = (sourced: Sourced, options: NavigateOptions = {}) => {
     if (!scrollToEvent(event.id)) {
       // A message's transcript anchors on its timestamp, so the pointer lets the jump wait
       // for this exact event instead of landing on whatever sits at or after the anchor.
-      const relays = url ? [url] : getSeenRelays(event)
       const pointer =
-        event.kind === MESSAGE ? nip19.neventEncode({id: event.id, relays}) : undefined
+        event.kind === MESSAGE
+          ? nip19.neventEncode({id: event.id, relays: getRelayHints(sourced)})
+          : undefined
       const target = pointer ? `${path}${path.includes("?") ? "&" : "?"}event=${pointer}` : path
       const replaceState = target.replace(/\?.*$/, "") === page.url.pathname
 

@@ -2,7 +2,7 @@ import {EventRef} from "@welshman/util"
 import type {IEventRef} from "@welshman/util"
 import {goto, pushState, replaceState} from "$app/navigation"
 import {page} from "$app/state"
-import {app} from "@app/core/app"
+import {getRelayHints} from "@app/core/sources"
 import type {Sourced} from "@app/core/sources"
 import {popHistory, traverse} from "@app/navigation/dialogs"
 import {getHomePath} from "@app/navigation/history"
@@ -62,14 +62,11 @@ export const openNote = (ref: IEventRef, options: OpenNoteOptions = {}) =>
   })
 
 // An event already on screen opens as a note in the space it was read from, or pointed at the relays it was seen on.
-export const openEventNote = (
-  {event, url}: Sourced,
-  options: Omit<OpenNoteOptions, "url"> = {},
-) => {
-  const relays = url ? [url] : Array.from(app.get().repository.tracker.getRelays(event.id))
-
-  return openNote(EventRef.fromEvent(event, relays), {...options, url})
-}
+export const openEventNote = (sourced: Sourced, options: Omit<OpenNoteOptions, "url"> = {}) =>
+  openNote(EventRef.fromEvent(sourced.event, getRelayHints(sourced)), {
+    ...options,
+    url: sourced.url,
+  })
 
 // A note opened by a link or a reload has no entry of its own, so closing it reloads the page without it.
 export const closeNote = () =>

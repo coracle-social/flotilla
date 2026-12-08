@@ -88,7 +88,7 @@ export class EventDatabase {
       await this.sqlite.evict([{ids}])
     }
 
-    // Pages freed by earlier sweeps count too, so this runs whether or not anything went now, a quiet spell before each step
+    // Pages freed by earlier sweeps count too, so this runs whether or not anything went now
     await this.sqlite.vacuum()
   }
 

@@ -5,7 +5,6 @@ import {
   LOCALE,
   ms,
   now,
-  pluck,
   removeUndefined,
   secondsToDate,
   sortBy,
@@ -16,7 +15,7 @@ import type {EventRef, TrustedEvent} from "@welshman/util"
 import type {IApp} from "@welshman/app"
 import {observeEventsById, synced, throttled, withGetter} from "@welshman/store"
 import {app} from "@app/core/app"
-import {deriveEventsFrom, fromNetwork} from "@app/core/sources"
+import {deriveEventsFrom, isNetworkEvent} from "@app/core/sources"
 import {kv} from "@app/core/storage"
 import {latestActivityByPath, unreadPaths} from "@app/tools/activity"
 import {checked, isChecked, setChecked} from "@app/tools/checked"
@@ -130,7 +129,7 @@ const notes = derived(
       return observeEventsById({
         repository: $app.repository,
         filters: getIdFilters(keys),
-        onEvents: $byId => set(indexNotes(pluck("event", fromNetwork([...$byId.values()])))),
+        onEvents: $byId => set(indexNotes([...$byId.values()].filter(isNetworkEvent))),
       })
     }
 

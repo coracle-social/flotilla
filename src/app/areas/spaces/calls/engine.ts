@@ -179,7 +179,7 @@ export const joinVoiceRoom = async (url: string, h: string, media: JoinMedia): P
       livekit: liveKitRoom,
       cameraOn: liveKitRoom.localParticipant.isCameraEnabled,
       screenShareOn: false,
-      cameraOffInBackground: media.cameraOffInBackground ?? false,
+      cameraOffInBackground: false,
     })
     callState.set(CallState.Connected)
     clearReconnectSchedule()
@@ -200,6 +200,14 @@ export const joinVoiceRoom = async (url: string, h: string, media: JoinMedia): P
     }
   }
 }
+
+// LocalTrackUnpublished replaces the store value with a new object, so a session is known by its LiveKit room.
+const isCurrentSession = (session: CallSession) =>
+  get(currentCallSession)?.livekit === session.livekit
+
+// A change meant for a session that a rejoin has since replaced is dropped.
+const updateSession = (session: CallSession, update: (current: CallSession) => CallSession) =>
+  currentCallSession.update(s => (s?.livekit === session.livekit ? update(s) : s))
 
 export const leaveVoiceRoom = async () => {
   clearReconnectSchedule()
@@ -232,8 +240,7 @@ export const leaveVoiceRoom = async () => {
   // Always tear down this room's connection and listeners.
   teardownRoom(session.livekit)
 
-  // LocalTrackUnpublished replaces the store value with a new object, so compare the LiveKit room.
-  if (get(currentCallSession)?.livekit === session.livekit) {
+  if (isCurrentSession(session)) {
     callState.set(CallState.Disconnected)
     callMicMuted.set(true)
     currentCallSession.set(undefined)
@@ -281,7 +288,7 @@ export const toggleMute = async () => {
 const setCamera = async (session: CallSession, cameraOn: boolean) => {
   try {
     await session.livekit.localParticipant.setCameraEnabled(cameraOn)
-    currentCallSession.update(s => (s?.livekit === session.livekit ? {...s, cameraOn} : s))
+    updateSession(session, s => ({...s, cameraOn}))
   } catch (error) {
     console.error(error)
     pushToast({
@@ -300,14 +307,10 @@ export const toggleCamera = async () => {
   await setCamera(session, !session.cameraOn)
 }
 
-// The share is this session's, so a session that replaced it meanwhile is left alone
-const setScreenShareOn = (session: CallSession, screenShareOn: boolean) =>
-  currentCallSession.update(s => (s?.livekit === session.livekit ? {...s, screenShareOn} : s))
-
 const stopScreenShare = async (session: CallSession) => {
   try {
     await ScreenShare.stop(screenShareContext(session))
-    setScreenShareOn(session, false)
+    updateSession(session, s => ({...s, screenShareOn: false}))
   } catch (error) {
     console.error(error)
     pushToast({theme: "error", message: "Could not stop screen sharing"})
@@ -327,8 +330,8 @@ export const toggleScreenShare = async (pickSource: PickSource) => {
 
   try {
     if (await ScreenShare.start(screenShareContext(session), pickSource)) {
-      if (get(currentCallSession)?.livekit === session.livekit) {
-        setScreenShareOn(session, true)
+      if (isCurrentSession(session)) {
+        updateSession(session, s => ({...s, screenShareOn: true}))
       } else {
         // The call was replaced while the picker was open, so nothing should go on capturing for it
         ScreenShare.stop(screenShareContext(session)).catch(console.error)
@@ -417,8 +420,11 @@ export const sendCallReaction = async (emoji: string) => {
 let activeRoom: LiveKitRoom | undefined
 let reconnectTimeout: ReturnType<typeof setTimeout> | undefined
 let reconnectAttempt = 0
-// A full rejoin restores the mic and camera from this, unlike LiveKit's reconnect, which reuses its tracks.
-let reconnectMedia: JoinMedia = {muted: true, cameraOn: false}
+// What a full rejoin restores, unlike LiveKit's reconnect, which reuses its tracks: the mic and camera, and whether the camera waits for the app to come back.
+let reconnect: {media: JoinMedia; cameraOffInBackground: boolean} = {
+  media: {muted: true, cameraOn: false},
+  cameraOffInBackground: false,
+}
 let joinAbortController: AbortController | undefined
 let hadCallSession = false
 let appStateListener: Promise<PluginListenerHandle> | undefined
@@ -616,9 +622,7 @@ const turnOffCameraInBackground = async () => {
 
   if (session?.cameraOn) {
     await setCamera(session, false)
-    currentCallSession.update(s =>
-      s?.livekit === session.livekit && !s.cameraOn ? {...s, cameraOffInBackground: true} : s,
-    )
+    updateSession(session, s => (s.cameraOn ? s : {...s, cameraOffInBackground: true}))
   }
 }
 
@@ -646,7 +650,7 @@ const attemptReconnect = async () => {
   }
 
   try {
-    await joinVoiceRoom(target.url, target.h, reconnectMedia)
+    await joinVoiceRoom(target.url, target.h, reconnect.media)
   } catch (error) {
     console.error(error)
 
@@ -659,6 +663,10 @@ const attemptReconnect = async () => {
 
     return
   }
+
+  currentCallSession.update(
+    s => s && {...s, cameraOffInBackground: reconnect.cameraOffInBackground},
+  )
 
   // Coming back to the app during the rejoin found no session to turn the camera on in.
   const {isActive} = await App.getState()
@@ -708,12 +716,14 @@ const makeOnRoomDisconnected = (livekit: LiveKitRoom) => (reason?: DisconnectRea
   livekit.removeAllListeners()
 
   // Captured before the reset, so a full rejoin comes back as it was rather than muted with the camera off.
-  reconnectMedia = {
-    muted: get(callMicMuted),
-    micDeviceId: livekit.getActiveDevice(DeviceKind.AudioInput),
-    cameraOn: get(currentCallSession)?.cameraOn ?? false,
-    cameraDeviceId: livekit.getActiveDevice(DeviceKind.VideoInput),
-    cameraOffInBackground: get(currentCallSession)?.cameraOffInBackground,
+  reconnect = {
+    media: {
+      muted: get(callMicMuted),
+      micDeviceId: livekit.getActiveDevice(DeviceKind.AudioInput),
+      cameraOn: get(currentCallSession)?.cameraOn ?? false,
+      cameraDeviceId: livekit.getActiveDevice(DeviceKind.VideoInput),
+    },
+    cameraOffInBackground: get(currentCallSession)?.cameraOffInBackground ?? false,
   }
 
   callMicMuted.set(true)

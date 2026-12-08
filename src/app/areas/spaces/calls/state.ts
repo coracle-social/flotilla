@@ -36,7 +36,6 @@ export const lastJoinMedia = synced<ParticipantMediaState>({
 export type JoinMedia = ParticipantMediaState & {
   micDeviceId?: string
   cameraDeviceId?: string
-  cameraOffInBackground?: boolean
 }
 
 export enum CallState {

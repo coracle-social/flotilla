@@ -1,10 +1,10 @@
 import {derived} from "svelte/store"
 import type {Readable} from "svelte/store"
-import {addToMapKey, first, last, removeUndefined, sortBy, spec, uniq} from "@welshman/lib"
+import {addToMapKey, last, removeUndefined, sortBy, spec, uniq} from "@welshman/lib"
 import type {Maybe} from "@welshman/lib"
 import {EventRef} from "@welshman/util"
 import type {IEventRef, TrustedEvent} from "@welshman/util"
-import {fromNetwork} from "@app/core/sources"
+import {isNetworkEvent} from "@app/core/sources"
 import type {Sourced} from "@app/core/sources"
 import {getTargetRef, isReplyKind} from "@app/tools/targets"
 import type {NoteFacet} from "@app/tools/feeds/facets"
@@ -59,7 +59,7 @@ const getSourcedNote = (note: TrustedEvent, filed: Filing[]): Maybe<Sourced> => 
   } else if (filed.every(filing => filing.url)) {
     return {event: note, url: filed[0].url}
   } else {
-    return first(fromNetwork([note]))
+    return isNetworkEvent(note) ? {event: note} : undefined
   }
 }
 

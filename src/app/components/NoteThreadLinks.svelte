@@ -6,7 +6,7 @@
   import Button from "@lib/components/Button.svelte"
   import Icon from "@lib/components/Icon.svelte"
   import NoteDetail from "@app/components/NoteDetail.svelte"
-  import {app} from "@app/core/app"
+  import {getRelayHints} from "@app/core/sources"
   import {getThreadRefs} from "@app/tools/targets"
   import {pushModal} from "@app/navigation/dialogs"
   import {openNote} from "@app/navigation/overlays"
@@ -25,7 +25,7 @@
   const hasThread = $derived(refs.root?.getAddressOrId() !== parent?.getAddressOrId())
 
   // A thread in a space stays in it, and elsewhere the relays the note was seen on stand in as hints.
-  const relays = url ? [url] : Array.from($app.repository.tracker.getRelays(event.id))
+  const relays = getRelayHints({event, url})
 
   const open = (target: EventRef) => () => {
     openNote(EventRef.merge(target, {relays}), {url})

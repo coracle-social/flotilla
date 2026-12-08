@@ -14,9 +14,7 @@
   import {getRepliesFilters, loadReplies} from "@app/tools/interactions/interactions"
   import {isReplyTo} from "@app/tools/targets"
   import {openEventNote} from "@app/navigation/overlays"
-  import {getActivityTarget} from "@app/navigation/locations"
-  import {navigate} from "@app/navigation/navigate"
-  import {makeContentPath} from "@app/navigation/pages"
+  import {goToEvent} from "@app/navigation/locations"
 
   type Props = {
     event: TrustedEvent
@@ -51,19 +49,8 @@
 
   const openReplies = () => openEventNote({event, url}, {reply: true})
 
-  // An event from a space opens on its page there, or over the page in its space when its kind has none.
-  const openInSpace = (url: string) => () => {
-    const {kind, idOrAddress} = getActivityTarget(event)
-    const path = makeContentPath(url, kind, idOrAddress)
-
-    if (path) {
-      navigate(path)
-    } else {
-      openEventNote({event, url})
-    }
-  }
-
-  const open = $derived(url ? openInSpace(url) : onOpen)
+  // An event read from a space opens there, on its own page or over the page in its space.
+  const open = $derived(url ? () => goToEvent({event, url}) : onOpen)
 
   onMount(() => loadReplies(event, url))
 </script>
