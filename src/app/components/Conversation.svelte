@@ -113,8 +113,13 @@
         : undefined
 
       if (isLink(p) && imeta) {
+        // NIP-17 names the MIME type file-type where an imeta names it m
+        const fileTags = imeta
+          .filter(nthNe(0, "url"))
+          .map(([key, ...values]) => (key === "m" ? ["file-type", ...values] : [key, ...values]))
+
         addTemplate(DIRECT_MESSAGE, buffer.splice(0).join(""), tags)
-        addTemplate(DIRECT_MESSAGE_FILE, p.value.url.toString(), imeta.filter(nthNe(0, "url")))
+        addTemplate(DIRECT_MESSAGE_FILE, p.value.url.toString(), fileTags)
       } else {
         buffer.push(p.raw)
       }

@@ -5,16 +5,6 @@ export const IMAGE_CONTENT_TYPES = ["image/jpeg", "image/png", "image/gif", "ima
 
 export const VIDEO_CONTENT_TYPES = ["video/quicktime", "video/webm", "video/mp4"]
 
-export const AUDIO_CONTENT_TYPES = [
-  "audio/mpeg",
-  "audio/mp4",
-  "audio/wav",
-  "audio/x-wav",
-  "audio/ogg",
-  "audio/webm",
-  "audio/flac",
-]
-
 export const getUrlTags = (url: string, event: TrustedEvent) => {
   // An imeta entry is "key value" and the value may contain spaces, so split at the first one only.
   const imetas = matchTags(tagSpec("imeta"), event.tags).map(([, ...values]: string[]) =>
@@ -33,7 +23,10 @@ export const getUrlTags = (url: string, event: TrustedEvent) => {
 export const getUrlContentType = (url: string, event: TrustedEvent) => {
   const tags = getUrlTags(url, event)
 
-  return tagValue(tagSpec("m"), tags) || tagValue(tagSpec("file-type"), tags) || ""
+  return (tagValue(tagSpec("m"), tags) || tagValue(tagSpec("file-type"), tags) || "")
+    .split(";")[0]
+    .trim()
+    .toLowerCase()
 }
 
 export const getUrlFileName = (url: string, event: TrustedEvent) => {
@@ -64,8 +57,9 @@ export const isVideoUrl = (url: string, event: TrustedEvent) =>
   VIDEO_CONTENT_TYPES.includes(getUrlContentType(url, event))
 
 export const isAudioUrl = (url: string, event: TrustedEvent) =>
-  ["flac", "m4a", "mp3", "oga", "ogg", "opus", "wav"].includes(getUrlExtension(url)) ||
-  AUDIO_CONTENT_TYPES.includes(getUrlContentType(url, event))
+  ["aac", "flac", "m4a", "mp3", "oga", "ogg", "opus", "wav", "weba"].includes(
+    getUrlExtension(url),
+  ) || getUrlContentType(url, event).startsWith("audio/")
 
 const getUrlDecryption = (url: string, event: TrustedEvent) => {
   const tags = getUrlTags(url, event)

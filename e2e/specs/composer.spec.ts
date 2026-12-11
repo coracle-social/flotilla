@@ -539,3 +539,36 @@ test("US-125 dictate a message", async ({seed, as}) => {
 
   await expect(composer(alice)).toHaveValue(/the tide turns at six/)
 })
+
+test("US-126 send a voice note", async ({seed, as}) => {
+  await seed(({relay, user}) => {
+    const space = relay("space")
+
+    for (const person of [user.alice, user.bob]) {
+      space.join(person)
+      space.profile(person, {name: person.name})
+      space.relayList(person)
+      space.messagingRelayList(person)
+    }
+  })
+
+  const alice = await as(users.alice, chatPath(users.bob.pubkey))
+  const bob = await as(users.bob, chatPath(users.alice.pubkey))
+  const blossom = await mockBlossom(alice.context(), {server: DEFAULT_BLOSSOM_ORIGIN})
+
+  await blossom.install(bob.context())
+  await composerEnabled(alice)
+
+  const recorder = await record(alice)
+
+  await recorder.getByRole("button", {name: "Send voice note"}).click()
+
+  await expect(recorder).toHaveCount(0)
+  await expect(composer(alice)).toHaveValue(/dictation\.\w+/)
+  await expect(sendButton(alice)).toBeEnabled()
+
+  await composer(alice).press("Enter")
+
+  // A conversation's audio is uploaded encrypted, and the recipient's player decrypts it unasked.
+  await expect(bob.locator('.conversation-bubble audio[src^="blob:"]')).toBeVisible()
+})

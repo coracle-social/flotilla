@@ -81,7 +81,12 @@
 {#if isRoomOrRelay}
   <ContentLinkUrl {url} class="link-content" />
 {:else if isAudio}
-  <ContentLinkBlockAudio {url} {event} />
+  <!-- A tap on the player must not reach the message underneath, which opens its menu -->
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <!-- svelte-ignore a11y_click_events_have_key_events -->
+  <div class="my-2" onclick={stopPropagation(noop)}>
+    <ContentLinkBlockAudio {url} {event} />
+  </div>
 {:else if isVideo}
   <!-- The card underneath opens the note, which a click on the player must not reach -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->

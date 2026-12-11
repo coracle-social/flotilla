@@ -1,57 +1,45 @@
 <script lang="ts">
-  import {onDestroy} from "svelte"
-  import {tagSpec, tagValue} from "@welshman/util"
-  import {displayUrl} from "@welshman/lib"
+  import {onDestroy, onMount} from "svelte"
   import type {TrustedEvent} from "@welshman/util"
-  import Button from "@lib/components/Button.svelte"
-  import Spinner from "@lib/components/Spinner.svelte"
-  import {decryptUrl, getUrlTags} from "@lib/media"
+  import {decryptUrl} from "@lib/media"
+  import ContentLinkFile from "@app/components/ContentLinkFile.svelte"
 
   type Props = {url: string; event: TrustedEvent}
 
   const {url, event}: Props = $props()
-  const meta = getUrlTags(url, event)
-  const algorithm = tagValue(tagSpec("encryption-algorithm"), meta)
+
   const controller = new AbortController()
 
-  let source = $state<string>(algorithm ? "" : url)
-  let failed = $state(false)
-  let loading = $state(false)
+  const onError = () => {
+    hasError = true
+  }
 
-  const load = async () => {
-    loading = true
+  let hasError = $state(false)
+  let src = $state("")
 
+  onMount(async () => {
     try {
-      source = await decryptUrl(url, event, controller.signal)
+      src = await decryptUrl(url, event, controller.signal)
     } catch (error) {
       if (!controller.signal.aborted) {
         console.error(error)
-        failed = true
+        hasError = true
       }
-    } finally {
-      loading = false
     }
-  }
-
-  const onError = () => {
-    failed = true
-  }
+  })
 
   onDestroy(() => {
     controller.abort()
-    if (source?.startsWith("blob:")) {
-      URL.revokeObjectURL(source)
+
+    if (src.startsWith("blob:")) {
+      URL.revokeObjectURL(src)
     }
   })
 </script>
 
-{#if failed}
-  <a href={url} class="link-content whitespace-normal wrap-anywhere">{displayUrl(url)}</a>
-{:else if source}
-  <audio controls src={source} preload="metadata" class="my-2 w-full max-w-xl" onerror={onError}
+{#if hasError}
+  <ContentLinkFile {url} {event} />
+{:else if src}
+  <audio controls {src} preload="metadata" class="w-full min-w-60 max-w-xl" onerror={onError}
   ></audio>
-{:else}
-  <Button class="button button-link my-2" disabled={loading} onclick={load}>
-    <Spinner {loading}>Load audio</Spinner>
-  </Button>
 {/if}
