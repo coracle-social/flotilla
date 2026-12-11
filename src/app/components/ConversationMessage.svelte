@@ -3,6 +3,7 @@
   import {formatTimestampAsTime} from "@welshman/lib"
   import type {Maybe} from "@welshman/lib"
   import type {TrustedEvent, EventContent} from "@welshman/util"
+  import {tagSpec, tagValue} from "@welshman/util"
   import {isMobile} from "@lib/html"
   import MenuDots from "@assets/icons/menu-dots.svg?dataurl"
   import Icon from "@lib/components/Icon.svelte"
@@ -12,6 +13,7 @@
   import type {TippyController} from "@lib/components/Tippy.svelte"
   import ProfileCircle from "@app/components/ProfileCircle.svelte"
   import Content from "@app/components/Content.svelte"
+  import ContentQuote from "@app/components/ContentQuote.svelte"
   import ReactionSummary from "@app/components/ReactionSummary.svelte"
   import PublicationFailure from "@app/components/PublicationFailure.svelte"
   import ProfileDetail from "@app/components/ProfileDetail.svelte"
@@ -42,6 +44,7 @@
     $publisher.merge($publicationsByEventId.get(event.id) ?? noPublications),
   )
   const colorValue = colorFor(event.pubkey)
+  const parentId = tagValue(tagSpec("e"), event.tags)
 
   const reply = () => replyTo(event)
   const edit = canEdit?.(event) ? () => onEdit?.(event) : undefined
@@ -106,6 +109,9 @@
         </div>
       {/if}
       <div class="text-sm">
+        {#if parentId}
+          <ContentQuote ref={{id: parentId}} {event} />
+        {/if}
         <Content showEntire {event} />
       </div>
     </TapTarget>

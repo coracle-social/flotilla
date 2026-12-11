@@ -592,8 +592,8 @@ Acceptance:
   without sending.
 - "Edit Message" on alice's own recent message loads it into the composer with
   an editing indicator, and submitting replaces that message's content for both
-  of them rather than adding a new one; pressing up in an empty composer starts
-  editing her most recent message.
+  of them rather than adding a new one, still quoting what it replied to;
+  pressing up in an empty composer starts editing her most recent message.
 - Choosing an emoji from the reaction picker shows the reaction under the
   message for both, and clicking her own reaction again removes it.
 

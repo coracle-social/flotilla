@@ -1,5 +1,6 @@
 import type {Locator, Page} from "@playwright/test"
-import {DAY, HOUR, MINUTE} from "@welshman/lib"
+import {DAY, HOUR, MINUTE, spec} from "@welshman/lib"
+import {DIRECT_MESSAGE, tagSpec, tagValue} from "@welshman/util"
 import {FollowList, MessagingRelayList} from "@welshman/domain"
 import {
   bubble,
@@ -15,6 +16,7 @@ import {
   pageBar,
   pathPattern,
   profilePath,
+  readCachedEvents,
   send,
   test,
   users,
@@ -294,7 +296,6 @@ test("US-034 track and clear unread conversations", async ({seed, as}) => {
 
 test("US-035 reply to, edit, and react to a direct message", async ({seed, as}) => {
   let his!: SeededRumor
-  let hers!: SeededRumor
 
   await seed(({relay, user, at}) => {
     const space = relay("space")
@@ -305,7 +306,6 @@ test("US-035 reply to, edit, and react to a direct message", async ({seed, as}) 
     space.messagingRelayList(user.bob)
 
     his = space.dm(user.bob, [user.alice], "did you see the thing?", at(20, MINUTE))
-    hers = space.dm(user.alice, [user.bob], "first attempt", at(10, MINUTE))
   })
 
   // A touch context, which puts a message's actions behind named buttons rather than a hover popover.
@@ -313,7 +313,6 @@ test("US-035 reply to, edit, and react to a direct message", async ({seed, as}) 
   const bob = await as(users.bob, chatPath(users.alice.pubkey))
 
   await expect(message(alice, his.id)).toBeVisible()
-  await expect(message(alice, hers.id)).toBeVisible()
 
   await openMessageMenu(alice, his.id)
   await alice.getByRole("button", {name: "Reply"}).click()
@@ -326,20 +325,30 @@ test("US-035 reply to, edit, and react to a direct message", async ({seed, as}) 
   await expect(bubble(alice, "yes I did")).toContainText("did you see the thing?")
   await expect(bubble(bob, "yes I did")).toContainText("did you see the thing?")
 
-  // The menu leads with React and Reply and keeps the rest behind a disclosure.
-  await openMessageMenu(alice, hers.id)
+  const parents = async (content: string) => {
+    const events = await readCachedEvents(alice, users.alice.pubkey)
+
+    return events
+      .filter(spec({kind: DIRECT_MESSAGE, content}))
+      .map(event => tagValue(tagSpec("e"), event.tags))
+  }
+
+  // The parent is the e tag alone, so the content is just the reply.
+  await expect.poll(() => parents("yes I did")).toEqual([his.id])
+
+  // Edit sits behind the menu's disclosure, and tapping the text misses the quote above it.
+  await bubble(alice, "yes I did").getByText("yes I did").click()
   await alice.getByRole("button", {name: "More Options"}).click()
   await alice.getByRole("button", {name: "Edit Message"}).click()
 
-  await expect(composer(alice)).toHaveValue(/first attempt/)
+  await expect(composer(alice)).toHaveValue(/yes I did/)
 
   await composer(alice).press("ControlOrMeta+a")
-  await sendDm(alice, "second attempt")
+  await sendDm(alice, "saw it twice")
 
-  await expect(bubble(bob, "second attempt")).toBeVisible()
-  await expect(bob.locator(".conversation-bubble").filter({hasText: "first attempt"})).toHaveCount(
-    0,
-  )
+  await expect(bubble(bob, "saw it twice")).toContainText("did you see the thing?")
+  await expect(bob.locator(".conversation-bubble").filter({hasText: "yes I did"})).toHaveCount(0)
+  await expect.poll(() => parents("saw it twice")).toEqual([his.id])
 
   // React, then take it back, on both sides of the conversation
   await openMessageMenu(alice, his.id)

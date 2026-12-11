@@ -18,6 +18,7 @@
   import {makeEvent, DIRECT_MESSAGE, DIRECT_MESSAGE_FILE} from "@welshman/util"
   import {parse, isLink} from "@welshman/content"
   import {MessagingRelayLists, Publisher} from "@welshman/app"
+  import {DirectMessage} from "@welshman/domain"
   import Danger from "@assets/icons/danger-triangle.svg?dataurl"
   import ArrowLeft from "@assets/icons/arrow-left.svg?dataurl"
   import Icon from "@lib/components/Icon.svelte"
@@ -38,6 +39,7 @@
   import {app} from "@app/core/app"
   import {user} from "@app/core/user"
   import {deletes, wraps} from "@app/core/plugins"
+  import {reader} from "@app/core/domain"
   import {loadSendDelay} from "@app/core/settings"
   import {messages} from "@app/areas/messages"
   import {makeConversationId} from "@app/navigation/pages"
@@ -72,8 +74,10 @@
 
   const onSubmit = async ({parent, share, edit, ...values}: ComposeValues) => {
     const ptags = others.map(pk => ["p", pk])
-    const shared = await prependParent(share, values)
-    const quoted = await prependParent(parent, shared)
+    const quoted = await prependParent(share, values)
+
+    // The composer builds tags from the content alone, so an edit carries over the parent it replied to.
+    const parentId = parent?.id ?? (edit ? reader(DirectMessage)(edit).parentId() : undefined)
 
     // A p tag naming anyone but the recipients would fork the conversation
     const params = {...quoted, tags: quoted.tags.filter(nthNe(0, "p"))}
@@ -117,6 +121,13 @@
     }
 
     addTemplate(DIRECT_MESSAGE, buffer.splice(0).join(""), tags)
+
+    const [firstTemplate] = templates
+
+    // Only the first of a split message's events names the parent, so its quote shows once.
+    if (firstTemplate && parentId) {
+      firstTemplate.tags.push(["e", parentId, "", "reply"])
+    }
 
     const delay = await loadSendDelay()
 
