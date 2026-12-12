@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type {Snippet} from "svelte"
   import {remove} from "@welshman/lib"
   import CheckCircle from "@assets/icons/check-circle.svg?dataurl"
   import Icon from "@lib/components/Icon.svelte"
@@ -12,9 +13,10 @@
 
   type Props = {
     url: string
+    children?: Snippet
   }
 
-  const {url}: Props = $props()
+  const {url, children}: Props = $props()
   const favorited = spacePubkeysForUrl(url)
   const favoritedPubkeys = $derived(remove($user.pubkey, $favorited))
 </script>
@@ -39,6 +41,7 @@
       <div class="min-w-0">
         <RelayName {url} class="truncate whitespace-nowrap text-lg sm:text-xl" />
         <p class="text-xs sm:text-sm opacity-75">{url}</p>
+        {@render children?.()}
       </div>
     </div>
     <div class="text-sm sm:text-md">

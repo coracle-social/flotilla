@@ -16,6 +16,7 @@
     addSpace,
     deriveSpaceStep,
     displayRefusal,
+    isInviteRefusal,
     joinRefusals,
     joinSpace,
   } from "@app/tools/spaces"
@@ -58,7 +59,7 @@
 
   const add = $derived($step.step === "add")
   const refusal = $derived($joinRefusals[url])
-  const needsInvite = $derived(refusal?.kind === "claim" || refusal?.kind === "rejected")
+  const needsInvite = $derived(isInviteRefusal(refusal))
 
   // Once the join has settled, whatever the space asks for next is the layout's to prompt.
   $effect(() => {

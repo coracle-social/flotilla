@@ -1,6 +1,7 @@
 <script lang="ts">
   import Button from "@lib/components/Button.svelte"
   import RelaySummary from "@app/components/RelaySummary.svelte"
+  import SpaceAdmission from "@app/components/SpaceAdmission.svelte"
   import SpaceInviteAccept from "@app/components/SpaceInviteAccept.svelte"
   import {userSpaceUrls} from "@app/core/user"
   import {pushModal} from "@app/navigation/dialogs"
@@ -24,5 +25,7 @@
 </script>
 
 <Button class="card card-interactive" onclick={open}>
-  <RelaySummary {url} />
+  <RelaySummary {url}>
+    <SpaceAdmission {url} />
+  </RelaySummary>
 </Button>

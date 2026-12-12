@@ -19,6 +19,7 @@ import {kv} from "@app/core/storage"
 import {pullAndListen} from "@app/core/sync"
 import {userSpaceUrls} from "@app/core/user"
 import {getRelayFee} from "@app/tools/spaces/fees"
+import {isInviteRefusal} from "@app/tools/spaces/refusal"
 import type {JoinRefusal} from "@app/tools/spaces/refusal"
 
 export type SpaceDocument =
@@ -27,6 +28,8 @@ export type SpaceDocument =
   | {
       state: "served"
       rooms: boolean
+      memberships: boolean
+      restrictedWrites: Maybe<boolean>
       checkout: Maybe<string>
       fee: Maybe<RelayFee>
       movedTo: Maybe<string>
@@ -57,7 +60,7 @@ export type SpaceStep =
   | {step: "add"; paid: boolean}
   | {step: "waiting"; since: number}
   | {step: "pay"; checkout: Maybe<string>; fee: Maybe<RelayFee>}
-  | {step: "join"; invite: boolean}
+  | {step: "join"}
   | {step: "open"}
 
 export type SpaceInput = "document" | "membership" | "spaceList"
@@ -165,11 +168,17 @@ export const derivePubkeyIsSpaceMember = (url: string, pubkey: string) =>
 export const deriveUserIsSpaceMember = (url: string) =>
   fromApp($app => ($app.user ? derivePubkeyIsSpaceMember(url, $app.user.pubkey) : readable(false)))
 
-const getSpaceDocument = (relay: Maybe<Relay>, settled: SpaceInput[]): SpaceDocument => {
+// welshman's Relay type leaves out restricted_writes, which the document and its cache still carry.
+const getSpaceDocument = (
+  relay: Maybe<Relay & {limitation?: {restricted_writes?: boolean}}>,
+  settled: SpaceInput[],
+): SpaceDocument => {
   if (relay) {
     return {
       state: "served",
       rooms: relay.hasNip(29),
+      memberships: relay.hasNip(43),
+      restrictedWrites: relay.limitation?.restricted_writes,
       checkout: relay.payments_url,
       fee: getRelayFee(relay),
       movedTo: relay.redirect_to
@@ -292,7 +301,39 @@ export const getSpaceStep = ({
     return {step: "pay", checkout: undefined, fee: undefined}
   }
 
-  return {step: "join", invite: refusal?.kind === "claim" || refusal?.kind === "rejected"}
+  return {step: "join"}
+}
+
+export type SpaceAdmission = "paid" | "invite" | "open" | "public" | "restricted"
+
+export const getSpaceAdmission = ({
+  charges,
+  refusal,
+  document,
+}: SpacePolicy): Maybe<SpaceAdmission> => {
+  if (charges) {
+    return "paid"
+  }
+
+  if (isInviteRefusal(refusal)) {
+    return "invite"
+  }
+
+  if (document.state === "served") {
+    // A NIP-29 relay without NIP-43 holds no space membership, so joining only adds the space.
+    if (document.rooms && !document.memberships && !document.restrictedWrites) {
+      return "open"
+    }
+
+    // nostrlib writes restricted_writes:false by default, so a false counts only from a relay that runs its own membership.
+    if (document.memberships && document.restrictedWrites === false) {
+      return "public"
+    }
+
+    if (document.restrictedWrites) {
+      return "restricted"
+    }
+  }
 }
 
 export const deriveSpaceStep = (url: string) =>

@@ -1,4 +1,4 @@
-import {DAY, HOUR, sortBy} from "@welshman/lib"
+import {DAY, HOUR, int, sortBy} from "@welshman/lib"
 import {ROOMS} from "@welshman/util"
 import type {Page} from "@playwright/test"
 import type {SeededSpace} from "../harness"
@@ -38,11 +38,24 @@ const expectReordered = async (page: Page, pubkey: string, space: SeededSpace) =
   await expect.poll(() => cachedFirstSpace(page, pubkey)).toBe(space.url)
 }
 
+// A card on /spaces is found by its url, and says under it how membership works there.
+const expectAdmission = async (page: Page, url: string, badge: string, hint: string | RegExp) => {
+  const card = page.getByRole("button").filter({hasText: url})
+
+  await expect(card).toContainText(badge)
+  await expect(card).toContainText(hint)
+}
+
 test("US-009 browse and search spaces, and reorder your own", async ({seed, as}) => {
-  const scenario = await seed(({relay, user}) => {
+  const scenario = await seed(({relay, open, user}) => {
     const space = relay("space")
     const other = relay("other")
     const unsigned = relay("unsigned")
+    const delegated = relay("delegated")
+
+    // Two more cards come from typing a url: closed won't take a seeded member, and outbox isn't a space
+    relay("closed")
+    open("outbox")
 
     space.room("general", {name: "General"})
     other.room("lounge", {name: "Lounge"})
@@ -55,20 +68,47 @@ test("US-009 browse and search spaces, and reorder your own", async ({seed, as})
     // A space she hasn't joined only becomes browsable through somebody else's room list
     space.join(user.bob, "general")
     unsigned.join(user.bob, "hall")
+    delegated.join(user.bob)
   })
 
   const space = scenario.space("space")
   const other = scenario.space("other")
   const unsigned = scenario.space("unsigned")
+  const delegated = scenario.space("delegated")
+  const closed = scenario.space("closed")
+  const outbox = scenario.open("outbox")
+
+  // Every test space states that only members can post, so each other label needs a document of its own.
+  const relayInfo = {
+    [delegated.url]: {limitation: {restricted_writes: false}},
+    [closed.url]: {
+      limitation: {payment_required: true},
+      fees: {subscription: [{amount: 500, unit: "USD", period: int(30, DAY)}]},
+    },
+    [outbox.url]: {supported_nips: [1, 11, 29, 42], limitation: {}},
+  }
 
   // The spaces page discovers unjoined spaces by pulling the room lists of its bootstrap pubkeys.
-  const page = await as(users.alice, "/spaces", {env: {VITE_DEFAULT_PUBKEYS: users.bob.pubkey}})
+  const page = await as(users.alice, "/spaces", {
+    env: {VITE_DEFAULT_PUBKEYS: users.bob.pubkey},
+    relayInfo,
+  })
 
   // The page is for spaces she hasn't joined. The ones she has are in the rail.
   await expect(page.getByText(unsigned.url)).toBeVisible()
   await expect(page.getByText(space.url)).toHaveCount(0)
 
+  await expectAdmission(page, unsigned.url, "Restricted", "Only members can post")
+  await expectAdmission(page, delegated.url, "Public", "Anyone can post")
+
   const term = page.getByPlaceholder("Search for spaces...")
+
+  // A relay url typed into the search gets a card of its own
+  await term.fill(closed.url)
+  await expectAdmission(page, closed.url, "Paid", /5\.00 \/ month/)
+
+  await term.fill(outbox.url)
+  await expectAdmission(page, outbox.url, "Open", "Anyone can join")
 
   await term.fill("nothing by that name")
 
@@ -171,6 +211,22 @@ test("US-011 request access when a space turns you away", async ({seed, as}) => 
   const alice = await as(users.alice, spacePath(closed.url))
 
   // Asking to join is refused for want of an invite code, so the prompt becomes a request
+  await alice.getByRole("button", {name: "Join Space"}).click()
+
+  await expect(alice.getByRole("button", {name: "Request Access"})).toBeVisible()
+
+  // The refusal is only in memory, so she browses in-app and finds the card saying it too
+  await alice.locator("form").getByRole("button", {name: "Go back"}).click()
+  await alice.getByRole("link", {name: "All Spaces"}).click()
+  await alice.getByPlaceholder("Search for spaces...").fill(closed.url)
+  await expectAdmission(alice, closed.url, "Invite only", "Needs an invite code")
+
+  // The prompt she dismissed stays dismissed, so she asks again from the space's menu
+  await alice.getByRole("button").filter({hasText: closed.url}).click()
+
+  await expect(alice).toHaveURL(/\/spaces\/closed\.test/)
+
+  await alice.getByRole("button", {name: /closed\.test/}).click()
   await alice.getByRole("button", {name: "Join Space"}).click()
   await alice.getByRole("button", {name: "Request Access"}).click()
 

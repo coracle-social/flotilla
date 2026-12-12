@@ -160,6 +160,9 @@ Acceptance:
 - `/spaces` lists the spaces alice hasn't joined, under "Browse Spaces". The
   ones she has are in the sidebar rail, all of them, and the rail scrolls.
 - Typing a term filters the list live, matching name, url, or description.
+- Each card says how membership works when the relay states it: Paid with its
+  price, Open / Anyone can join, Public / Anyone can post, or Restricted / Only
+  members can post. A relay that states nothing gets no label.
 - Clicking a space she hasn't joined opens a join prompt; a space in the rail
   opens.
 - Dragging a space above another in the rail, with a mouse or a finger, reorders
@@ -191,6 +194,8 @@ Acceptance:
 - A space that requires an invite code shows a "Request Access" state instead of
   joining her; a correct code grants access and an incorrect one shows an error
   without joining her.
+- After a refused join, the space's card on `/spaces` says Invite only / Needs
+  an invite code for the rest of the session.
 - When admin has banned bob and he revisits a space he belongs to, he sees an
   access-error modal quoting the relay's reason.
 - From that modal bob can leave the space, which removes it from his list, or

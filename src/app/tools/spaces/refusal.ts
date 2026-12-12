@@ -1,3 +1,4 @@
+import type {Maybe} from "@welshman/lib"
 import {RelayReasonPrefix, matchReason} from "@welshman/net"
 import {stripPrefix} from "@lib/util"
 
@@ -57,6 +58,9 @@ export const parseRefusal = (error: string): JoinRefusal => {
 
   return {kind: "other", message}
 }
+
+export const isInviteRefusal = (refusal: Maybe<JoinRefusal>) =>
+  refusal?.kind === "claim" || refusal?.kind === "rejected"
 
 export const displayRefusal = (refusal: JoinRefusal) => {
   switch (refusal.kind) {
