@@ -15,27 +15,32 @@ const getPermission = (): PushPermission =>
   typeof Notification === "undefined" ? "unavailable" : toPermission(Notification.permission)
 
 const notifyInBrowser: Notify = (event, title, body) => {
-  const notification = new Notification(title, {
-    body,
-    tag: event.id,
-    icon: "/icon.png",
-    badge: "/icon.png",
-  })
+  try {
+    const notification = new Notification(title, {
+      body,
+      tag: event.id,
+      icon: "/icon.png",
+      badge: "/icon.png",
+    })
 
-  notification.onclick = () => {
-    window.focus()
-    goToEvent(sourceEvent(event))
-    notification.close()
-  }
-
-  const onVisibilityChange = () => {
-    if (document.visibilityState === "visible") {
+    notification.onclick = () => {
+      window.focus()
+      goToEvent(sourceEvent(event))
       notification.close()
-      document.removeEventListener("visibilitychange", onVisibilityChange)
     }
-  }
 
-  document.addEventListener("visibilitychange", onVisibilityChange)
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        notification.close()
+        document.removeEventListener("visibilitychange", onVisibilityChange)
+      }
+    }
+
+    document.addEventListener("visibilitychange", onVisibilityChange)
+  } catch (e) {
+    // Chrome on Android only shows notifications through a service worker, so its constructor throws.
+    console.error(e)
+  }
 }
 
 export const createWebNotifications = (notify: Notify = notifyInBrowser): PushAdapter => {

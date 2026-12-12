@@ -1,6 +1,7 @@
 package social.flotilla.notifications
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.SharedPreferences
 import android.os.Build
@@ -61,6 +62,14 @@ class AndroidPushFallbackPlugin : Plugin() {
   private fun permissionCallback(call: PluginCall) {
     val receive = if (getPermissionState("notifications") == PermissionState.GRANTED) "granted" else "denied"
     call.resolve(JSObject().put("receive", receive))
+  }
+
+  @SuppressLint("DiscouragedApi")
+  @PluginMethod
+  fun checkFcm(call: PluginCall) {
+    // Firebase starts only from this resource, which the google-services plugin generates from google-services.json
+    val configured = context.resources.getIdentifier("google_app_id", "string", context.packageName) != 0
+    call.resolve(JSObject().put("configured", configured))
   }
 
   @PluginMethod

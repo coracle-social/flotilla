@@ -22,10 +22,17 @@ type AndroidPushFallbackState = {
 type AndroidPushFallbackPlugin = {
   checkNotificationPermission: () => Promise<{receive: string}>
   requestNotificationPermission: () => Promise<{receive: string}>
+  checkFcm: () => Promise<{configured: boolean}>
   syncState: (args: {state: AndroidPushFallbackState}) => Promise<void>
 }
 
 const AndroidPushFallback = registerPlugin<AndroidPushFallbackPlugin>("AndroidPushFallback")
+
+export const hasFcm = async () => {
+  const {configured} = await AndroidPushFallback.checkFcm()
+
+  return configured
+}
 
 export const createAndroidFallbackNotifications = (): PushAdapter => {
   let controller: AbortController | undefined

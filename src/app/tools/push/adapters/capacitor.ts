@@ -11,6 +11,7 @@ import {messagingRelayLists, publisher, roomLists} from "@app/core/plugins"
 import {device} from "@app/core/device"
 import {PUSH_BRIDGE} from "@app/core/env"
 import type {PushAdapter} from "@app/tools/push/adapter"
+import {hasFcm} from "@app/tools/push/adapters/android"
 import {pushRegistration} from "@app/tools/push/registration"
 import {syncRelaySubscriptions} from "@app/tools/push/relaySubscriptions"
 import {createPushSubscription, deletePushSubscription} from "@app/tools/push/server"
@@ -175,19 +176,26 @@ export const createCapacitorNotifications = (): PushAdapter => {
   }
 
   const request = async (): Promise<PushPermission> => {
-    let status = await PushNotifications.checkPermissions()
+    // Asking Firebase for a token kills an Android build that has no google-services.json, so that build polls instead.
+    const canRegister = Capacitor.getPlatform() !== "android" || (await hasFcm())
 
-    if (["prompt", "prompt-with-rationale"].includes(status.receive)) {
-      status = await PushNotifications.requestPermissions()
+    if (canRegister) {
+      let status = await PushNotifications.checkPermissions()
+
+      if (["prompt", "prompt-with-rationale"].includes(status.receive)) {
+        status = await PushNotifications.requestPermissions()
+      }
+
+      const permission = toPermission(status.receive)
+
+      if (isGranted(permission) && !(await requestToken())) {
+        return "unavailable"
+      }
+
+      return permission
     }
 
-    const permission = toPermission(status.receive)
-
-    if (isGranted(permission) && !(await requestToken())) {
-      return "unavailable"
-    }
-
-    return permission
+    return "unavailable"
   }
 
   const enable = async () => {
