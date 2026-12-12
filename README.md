@@ -314,10 +314,7 @@ docker run -d -p 3000:3000 flotilla
 
 ## Speech
 
-Read Out Loud and dictation go through a provider, and `src/app/features/inference` holds
-one adapter per provider plus the registry that picks between them. A provider
-declares the tasks it can serve, so adding one is a file there and a line in that
-registry.
+Read Out Loud and dictation go through a provider. `src/lib/audio/providers` holds one adapter per provider, and `src/app/tools/audio/providers.ts` sets the order the app tries them in. A provider declares the tasks it can serve, so adding one is a file there and a line in that list.
 
 OpenRouter serves both tasks and needs an API key, which flotilla keeps in your
 encrypted settings and asks for the first time you use either feature. Content
@@ -325,11 +322,7 @@ Settings holds that key too, so you can replace or clear it there. Speech is
 Kokoro-82M with the English `am_michael` voice; transcription is Whisper Large v3
 Turbo. Each use costs a fraction of a cent.
 
-This device serves transcription only, since generating speech on a phone is
-slower than playing it. Content Settings downloads Whistle and removes it again,
-and a downloaded model is what moves dictation off OpenRouter: recordings are
-transcribed where they were made and your voice goes nowhere. Sending a voice
-note still uploads the recording to your media server.
+This device serves transcription only, since generating speech on a phone is slower than playing it. Content Settings downloads Whistle and removes it again, and a downloaded model keeps the recordings it's confident in on the device, transcribed where they were made. Sending a voice note still uploads the recording to your media server.
 
 Whistle reads English, German, French, Spanish, Italian, Dutch and Polish, and
 answers any other language as fluent nonsense in one of those. A transcript it is
@@ -347,6 +340,8 @@ recording can still be sent as a voice note.
 
 The model is a pinned revision of `Cactus-Compute/whistle`, run by the
 `Cactus-Compute/needle3` wasm engine, both Apache-2.0.
+
+Read Out Loud sends the message's text, with the names of the people it mentions and the hosts of its links, to OpenRouter on every platform, since nothing makes speech on the device. Dictation sends a recording to OpenRouter when no model is downloaded, when the model isn't confident in it and a key is saved, and always in the F-Droid build, which has no on-device model. The first time each feature would send something off the device, the app warns about it, in rooms and DMs alike. The warning is remembered per device and shows again after logging out. Dictation with a model and no key sends nothing, so it never warns.
 
 ## License
 

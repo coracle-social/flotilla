@@ -31,6 +31,7 @@ export const makeOpenRouterProvider = ({getKey}: {getKey: () => string}): VoiceP
 
   return {
     name: "openrouter",
+    isRemote: true,
     ready: async () => Boolean(getKey()),
     tts: async (text: string, signal?: AbortSignal) => {
       const response = await post(

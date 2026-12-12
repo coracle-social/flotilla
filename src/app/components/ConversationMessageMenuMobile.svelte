@@ -1,5 +1,6 @@
 <script lang="ts">
   import type {TrustedEvent} from "@welshman/util"
+  import {DIRECT_MESSAGE} from "@welshman/util"
   import SmileCircle from "@assets/icons/smile-circle.svg?dataurl"
   import Pen from "@assets/icons/pen.svg?dataurl"
   import Reply from "@assets/icons/reply-2.svg?dataurl"
@@ -7,6 +8,7 @@
   import Code2 from "@assets/icons/code-2.svg?dataurl"
   import AltArrowDown from "@assets/icons/alt-arrow-down.svg?dataurl"
   import AltArrowUp from "@assets/icons/alt-arrow-up.svg?dataurl"
+  import VolumeLoud from "@assets/icons/volume-loud.svg?dataurl"
   import Icon from "@lib/components/Icon.svelte"
   import Modal from "@lib/components/Modal.svelte"
   import ModalBody from "@lib/components/ModalBody.svelte"
@@ -17,6 +19,7 @@
   import {pushModal} from "@app/navigation/dialogs"
   import {clip} from "@app/navigation/toast"
   import {publishReaction} from "@app/areas/messages"
+  import {readEventAloud} from "@app/components/flows/readAloud"
   import {HIDE_NOSTR} from "@app/core/env"
 
   type Props = {
@@ -50,6 +53,11 @@
   const copyText = () => {
     history.back()
     clip(event.content)
+  }
+
+  const read = () => {
+    history.back()
+    readEventAloud(event)
   }
 
   const showInfo = () => pushModal(EventInfo, {event}, {replaceState: true})
@@ -90,6 +98,12 @@
             <Icon size={4} icon={Copy} />
             Copy Text
           </Button>
+          {#if event.kind === DIRECT_MESSAGE}
+            <Button class="button button-neutral w-full" onclick={read}>
+              <Icon size={4} icon={VolumeLoud} />
+              Read Out Loud
+            </Button>
+          {/if}
           {#if !HIDE_NOSTR}
             <Button class="button button-neutral w-full" onclick={showInfo}>
               <Icon size={4} icon={Code2} />

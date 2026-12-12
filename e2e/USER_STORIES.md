@@ -482,6 +482,8 @@ Acceptance:
 - A quote, a mention or a url in the message is named rather than spelled out.
 - The player starts on its own, pauses, scrubs, and closes, and closing it takes
   it away.
+- Read Out Loud is also in a direct message's menu, for text messages but not file messages.
+- The first Read Out Loud on a device warns that the message's text goes to OpenRouter, before any key prompt. Going back reads nothing, and continuing doesn't warn again.
 
 ### US-115 — Connect a wallet while sending a zap
 
@@ -1087,6 +1089,7 @@ Acceptance:
   nothing.
 - The prompt sits over the dialog. Leaving it returns to the dialog, with the
   recording still waiting.
+- The first transcript on a device that would send the recording to OpenRouter warns about it first, over the recorder. Going back returns to the recorder with the recording still waiting, and continuing doesn't warn again.
 - The dialog stays open while a transcription is out, with the button that asked
   for it busy, rather than handing the wait to the composer.
 - A transcription that fails or comes back empty hands the recording back to
@@ -1099,8 +1102,7 @@ Acceptance:
 
 ### US-142 — Transcribe a recording on this device
 
-As alice, I want my recordings transcribed on my own device, so that dictation
-costs nothing and my voice goes nowhere.
+As alice, I want my recordings transcribed on my own device, so that dictation costs nothing and the recordings it's confident in stay on my device.
 
 Acceptance:
 
@@ -1111,6 +1113,7 @@ Acceptance:
 - A recording the model cannot read goes to OpenRouter rather than being
   transcribed as something else.
 - With no OpenRouter key saved, it says which languages the device reads.
+- With the model downloaded and no OpenRouter key saved, dictation shows no privacy warning.
 - Removing the model hands dictation back to OpenRouter.
 
 ### US-126 — Send a voice note

@@ -10,6 +10,7 @@ export class VoiceDeclined extends Error {}
 // A provider serves the tasks it declares a method for, and declares nothing it cannot do.
 export type VoiceProvider = {
   name: string
+  isRemote: boolean
   // Whether this provider can serve the task on this device as it stands.
   ready: (task: VoiceTask) => Promise<boolean>
   stt?: Stt

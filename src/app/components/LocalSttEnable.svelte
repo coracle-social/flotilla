@@ -58,11 +58,13 @@
     </ModalHeader>
     <p>
       Dictation can run on this device using Whistle (about {megabytes} MB), which reads {sttModel.languages}.
-      A recording in any other language goes to OpenRouter instead.
+      Recordings it's confident in are transcribed without leaving this device. Any it isn't
+      confident in, such as one in another language, go to OpenRouter when an OpenRouter key is
+      saved.
     </p>
     <p>
-      The model downloads once and is cached on this device, and your recordings never leave it.
-      Downloads can be large; use Wi-Fi if needed.
+      The model downloads once and is cached on this device. Downloads can be large; use Wi-Fi if
+      needed.
     </p>
     <p>You can remove it again in Content Settings.</p>
     {#if loading}

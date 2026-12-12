@@ -8,7 +8,7 @@
   import Spinner from "@lib/components/Spinner.svelte"
   import {errorMessage} from "@lib/util"
   import VoiceRecorder from "@app/components/VoiceRecorder.svelte"
-  import {setupVoice} from "@app/components/flows/voice"
+  import {confirmVoiceWarning, setupVoice} from "@app/components/flows/voice"
   import type {Dictation} from "@app/tools/audio/stt"
   import {clearDictation, getDictation, transcribeDictation} from "@app/tools/audio/stt"
   import {pushModal} from "@app/navigation/dialogs"
@@ -34,20 +34,24 @@
     })
   }
 
-  // Asks for a provider first when none is ready, with the prompt over the recorder rather than replacing it.
+  // Warns and asks for a provider first when needed, with each prompt over the recorder rather than replacing it.
   const startTranscript = async (dictation: Dictation): Promise<boolean> => {
     try {
-      const setup = await transcribeDictation(dictation)
+      if (await confirmVoiceWarning({task: "stt", nested: true})) {
+        const setup = await transcribeDictation(dictation)
 
-      if (setup) {
-        if (await setupVoice("stt", setup, {nested: true})) {
-          return startTranscript(dictation)
+        if (setup) {
+          if (await setupVoice("stt", setup, {nested: true})) {
+            return startTranscript(dictation)
+          }
+
+          return false
         }
 
-        return false
+        return true
       }
 
-      return true
+      return false
     } catch (error) {
       console.error(error)
       pushToast({theme: "error", message: `Failed to prepare dictation: ${errorMessage(error)}`})

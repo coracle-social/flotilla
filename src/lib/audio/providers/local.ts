@@ -16,6 +16,7 @@ const minimumConfidence = 0.76
 // Generating speech on a phone is slower than playing it, so only stt runs here.
 export const makeLocalProvider = ({declinedMessage}: {declinedMessage: string}): VoiceProvider => ({
   name: "local",
+  isRemote: false,
   ready: () => hasLocalStt(),
   stt: async (audio: File, signal?: AbortSignal) => {
     const samples = await decodeMono(audio, sttModel.sampleRate)

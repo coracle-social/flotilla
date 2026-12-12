@@ -456,10 +456,16 @@ test("US-125 dictate a message", async ({seed, as}) => {
   const alice = await as(users.alice, roomPath(url, "general"))
   const transcription = await mockOpenRouterStt(alice.context(), "the tide turns at six")
 
-  // Recording asks for nothing. Asking for a transcript with no provider set up asks for one.
+  // Recording asks for nothing. The first transcript warns, then asks for a provider since none is set up.
   const recorder = await record(alice)
 
   await recorder.getByRole("button", {name: "Transcribe"}).click()
+
+  const warning = dialog(alice, "Send recordings to OpenRouter?")
+
+  await expect(warning).toHaveCount(1)
+  await expect(recorder).toHaveCount(1)
+  await warning.getByRole("button", {name: "Continue"}).click()
 
   const enable = dialog(alice, "Enable voice input?")
 
@@ -473,6 +479,10 @@ test("US-125 dictate a message", async ({seed, as}) => {
   await expect(enable).toHaveCount(0)
   await expect(recorder.locator("audio")).toBeVisible()
   await recorder.getByRole("button", {name: "Transcribe"}).click()
+
+  // Continuing once is enough, so the second transcript goes straight to the provider prompt.
+  await expect(enable).toHaveCount(1)
+  await expect(warning).toHaveCount(0)
 
   await enable.locator('input[name="flotilla-openrouter-key"]').fill("sk-or-test")
   await enable.getByRole("button", {name: "Enable voice input"}).click()

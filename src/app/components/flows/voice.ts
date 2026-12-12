@@ -1,7 +1,9 @@
 import type {VoiceProvider, VoiceTask} from "@lib/audio/voice"
 import LocalSttEnable from "@app/components/LocalSttEnable.svelte"
 import OpenRouterEnable from "@app/components/OpenRouterEnable.svelte"
+import VoiceWarning from "@app/components/VoiceWarning.svelte"
 import {pushModal} from "@app/navigation/dialogs"
+import {getVoiceWarning} from "@app/tools/audio/warning"
 
 // Opens the provider's setup prompt, and resolves true once the provider is ready.
 export const setupVoice = (task: VoiceTask, provider: VoiceProvider, {nested = false} = {}) =>
@@ -35,3 +37,25 @@ export const setupVoice = (task: VoiceTask, provider: VoiceProvider, {nested = f
       )
     }
   })
+
+// Warns once per task, before the user's words first go off the device.
+export const confirmVoiceWarning = async ({
+  task,
+  nested = false,
+}: {
+  task: VoiceTask
+  nested?: boolean
+}): Promise<boolean> => {
+  const providers = await getVoiceWarning(task)
+
+  if (providers) {
+    return new Promise<boolean>(resolve => {
+      const onContinue = () => resolve(true)
+      const onCancel = () => resolve(false)
+
+      pushModal(VoiceWarning, {task, providers, onContinue, onCancel}, {nested})
+    })
+  }
+
+  return true
+}

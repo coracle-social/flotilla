@@ -8,7 +8,7 @@ import {pushToast} from "@app/navigation/toast"
 import {renderEventAsText} from "@app/tools/render"
 import {readAloud} from "@app/tools/audio/tts"
 import {endCall, isCallActive} from "@app/areas/spaces/calls"
-import {setupVoice} from "@app/components/flows/voice"
+import {confirmVoiceWarning, setupVoice} from "@app/components/flows/voice"
 
 const read = async (event: TrustedEvent) => {
   const title = profiles.get().display(event.pubkey).get()
@@ -27,17 +27,21 @@ const read = async (event: TrustedEvent) => {
 
 // Reading a message aloud during a call would talk over it, so the user chooses which to keep.
 export const readEventAloud = async (event: TrustedEvent) => {
-  if (get(isCallActive)) {
-    pushModal(Confirm, {
-      title: "Leave the call?",
-      message: "Reading a message out loud would talk over the call you are in.",
-      confirm: async () => {
-        await endCall()
-        popModal()
-        await read(event)
-      },
-    })
-  } else {
-    await read(event)
+  const confirmed = await confirmVoiceWarning({task: "tts"})
+
+  if (confirmed) {
+    if (get(isCallActive)) {
+      pushModal(Confirm, {
+        title: "Leave the call?",
+        message: "Reading a message out loud would talk over the call you are in.",
+        confirm: async () => {
+          await endCall()
+          popModal()
+          await read(event)
+        },
+      })
+    } else {
+      await read(event)
+    }
   }
 }

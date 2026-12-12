@@ -1,7 +1,6 @@
 <script lang="ts">
   import {onMount} from "svelte"
   import {hasLocalStt, removeLocalStt} from "@lib/stt"
-  import {sttModel} from "@lib/stt/models"
   import {errorMessage} from "@lib/util"
   import Field from "@lib/components/Field.svelte"
   import Button from "@lib/components/Button.svelte"
@@ -51,10 +50,11 @@
   {#snippet info()}
     <p>
       {#if ready}
-        Recordings in {sttModel.languages} are transcribed on this device instead of being sent to OpenRouter.
+        Recordings the model is confident in are transcribed on this device. Any it isn't confident
+        in go to OpenRouter when a key is saved.
       {:else}
-        Download a model to transcribe recordings on this device instead of sending them to
-        OpenRouter.
+        Download a model to transcribe recordings on this device. Any it isn't confident in go to
+        OpenRouter when a key is saved.
       {/if}
     </p>
   {/snippet}
