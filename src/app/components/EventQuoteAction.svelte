@@ -7,12 +7,13 @@
 
   type Props = {
     event: TrustedEvent
+    url?: string
     noun: string
   }
 
-  const {event, noun}: Props = $props()
+  const {event, url, noun}: Props = $props()
 
-  const quote = () => quoteEvent(event)
+  const quote = () => quoteEvent({event, url})
 </script>
 
 <li>

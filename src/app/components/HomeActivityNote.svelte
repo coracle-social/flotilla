@@ -1,7 +1,6 @@
 <script lang="ts">
   import {call, removeUndefined, uniq} from "@welshman/lib"
   import {REACTION, ZAP_RECEIPT, tagSpec, tagValue} from "@welshman/util"
-  import type {TrustedEvent} from "@welshman/util"
   import Button from "@lib/components/Button.svelte"
   import EventQuoteAction from "@app/components/EventQuoteAction.svelte"
   import NoteItem from "@app/components/NoteItem.svelte"
@@ -10,6 +9,7 @@
   import ProfileName from "@app/components/ProfileName.svelte"
   import ReplyList from "@app/components/ReplyList.svelte"
   import {fromNetwork} from "@app/core/sources"
+  import type {Sourced} from "@app/core/sources"
   import {user} from "@app/core/user"
   import {displayActivityTimestamp} from "@app/areas/home/activity/stream"
   import {REPOST_KINDS} from "@app/areas/home/activity/model"
@@ -118,8 +118,8 @@
   }
 </script>
 
-{#snippet quoteNote(event: TrustedEvent)}
-  <EventQuoteAction {event} noun="Note" />
+{#snippet quoteNote({event, url}: Sourced)}
+  <EventQuoteAction {event} {url} noun="Note" />
 {/snippet}
 
 <div class="flex flex-col gap-1">

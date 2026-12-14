@@ -129,10 +129,13 @@ export const scrollToEvent = (id: string) => {
   return element instanceof HTMLElement
 }
 
+// The page goToEvent navigates to, which a poll skips since it opens as a card over the page wherever it turns up.
+export const getEventDestination = (sourced: Sourced) =>
+  sourced.event.kind === POLL ? undefined : getEventPage(sourced)
+
 export const goToEvent = (sourced: Sourced, options: NavigateOptions = {}) => {
   const {event} = sourced
-  // A poll opens as a card over the page, read as a note wherever it turns up.
-  const path = event.kind === POLL ? undefined : getEventPage(sourced)
+  const path = getEventDestination(sourced)
 
   if (path) {
     if (!scrollToEvent(event.id)) {

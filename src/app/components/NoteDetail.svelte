@@ -11,6 +11,7 @@
   import CommentTree from "@app/components/CommentTree.svelte"
   import EventQuoteAction from "@app/components/EventQuoteAction.svelte"
   import NoteItem from "@app/components/NoteItem.svelte"
+  import type {Sourced} from "@app/core/sources"
   import {deriveNote, deriveReplies, loadNote, loadThread} from "@app/tools/notes"
   import type {CommentNode} from "@app/tools/notes"
 
@@ -68,8 +69,8 @@
   })
 </script>
 
-{#snippet quoteNote(event: TrustedEvent)}
-  <EventQuoteAction {event} noun="Note" />
+{#snippet quoteNote({event, url}: Sourced)}
+  <EventQuoteAction {event} {url} noun="Note" />
 {/snippet}
 
 {#snippet quoteComment(event: TrustedEvent)}

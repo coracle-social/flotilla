@@ -1,5 +1,6 @@
 import {Client, type AccountOption, type SessionItem, type ClientOptions} from "@pomade/core"
-import {ifLet, reject, removeUndefined, spec, uniq} from "@welshman/lib"
+import type {LoginStartResponse, Message} from "@pomade/core"
+import {ifLet, max, pluck, reject, removeUndefined, spec, uniq} from "@welshman/lib"
 import type {Maybe} from "@welshman/lib"
 import {pomade, toSession} from "@welshman/app"
 import type {Session} from "@welshman/app"
@@ -125,6 +126,18 @@ export const getPomadeLoginFailureMessage = (messages: PomadeMessage[]) =>
   messages.some(message => message.res !== undefined)
     ? POMADE_INVALID_LOGIN_MESSAGE
     : POMADE_NETWORK_ERROR_MESSAGE
+
+// Pomade offers no account that fewer signers accepted than its threshold, but their items still name it.
+export const getPomadeOTPLoginFailureMessage = (messages: Message<LoginStartResponse>[]) => {
+  const items = messages.flatMap(message => message.res?.items || [])
+  const threshold = max(pluck("threshold", items))
+
+  if (threshold) {
+    return `This account needs ${threshold} login codes, but fewer were accepted. Please go back and request new codes.`
+  }
+
+  return getPomadeLoginFailureMessage(messages)
+}
 
 export const registerPomade = () => {
   registerLogoutHandler(deactivateCurrentPomadeSession)

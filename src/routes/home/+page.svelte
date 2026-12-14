@@ -1,5 +1,5 @@
 <script lang="ts">
-  import {afterNavigate} from "$app/navigation"
+  import {onMount} from "svelte"
   import Home from "@assets/icons/home.svg?dataurl"
   import Compass from "@assets/icons/compass.svg?dataurl"
   import Icon from "@lib/components/Icon.svelte"
@@ -14,15 +14,13 @@
   import HomeSpaces from "@app/components/HomeSpaces.svelte"
   import PostCreateFab from "@app/components/PostCreateFab.svelte"
   import {PLATFORM_RELAYS, ENABLE_HOSTING} from "@app/core/env"
+  import {onReselect} from "@app/navigation/reselect"
+
+  const scrollToTop = () => element?.scrollTo({top: 0, behavior: "smooth"})
 
   let element: Element | undefined = $state()
 
-  // Clicking Home while already here navigates to the same page.
-  afterNavigate(({from, to}) => {
-    if (from?.url.pathname === to?.url.pathname) {
-      element?.scrollTo({top: 0, behavior: "smooth"})
-    }
-  })
+  onMount(() => onReselect(scrollToTop))
 </script>
 
 <Page>

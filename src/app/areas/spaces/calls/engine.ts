@@ -1,11 +1,12 @@
 /** Voice rooms via LiveKit. Voice does not work on localhost in Firefox, where ICE candidate gathering fails. */
 import {
+  ConnectionState,
   DisconnectReason,
   Room as LiveKitRoom,
   RoomEvent,
   Track,
   TrackEvent,
-  type AudioCaptureOptions,
+  type CreateLocalTracksOptions,
   type LocalParticipant,
   type LocalTrackPublication,
   type Participant,
@@ -163,13 +164,16 @@ export const joinVoiceRoom = async (url: string, h: string, media: JoinMedia): P
     }
 
     // A stuck permission prompt joins muted with the camera off rather than hanging the join.
-    await setUpMicrophone(media.muted, media.micDeviceId, liveKitRoom, signal, settle.signal)
-    await setUpCamera(media.cameraOn, media.cameraDeviceId, liveKitRoom, signal, settle.signal)
+    try {
+      await setUpMicrophone(media.muted, media.micDeviceId, liveKitRoom, signal, settle.signal)
+      await setUpCamera(media.cameraOn, media.cameraDeviceId, liveKitRoom, signal, settle.signal)
 
-    // A cancel during the mic or camera step leaks the connected room unless it is torn down here.
-    if (signal.aborted) {
+      if (signal.aborted) {
+        throw new AbortError()
+      }
+    } catch (e) {
       teardownRoom(liveKitRoom)
-      throw new AbortError()
+      throw e
     }
 
     callMicMuted.set(!liveKitRoom.localParticipant.isMicrophoneEnabled)
@@ -244,9 +248,6 @@ export const leaveVoiceRoom = async () => {
     callState.set(CallState.Disconnected)
     callMicMuted.set(true)
     currentCallSession.set(undefined)
-    speakingParticipants.set([])
-    participantMediaState.set(new Map())
-    callAudioBlocked.set(false)
   }
 }
 
@@ -460,6 +461,9 @@ const teardownRoom = (livekit: LiveKitRoom) => {
     activeRoom = undefined
     speech.clear()
     clearCallReactions()
+    speakingParticipants.set([])
+    participantMediaState.set(new Map())
+    callAudioBlocked.set(false)
   }
 
   livekit.removeAllListeners()
@@ -520,6 +524,39 @@ const syncLocalMedia = (livekit: LiveKitRoom) => {
   }
 }
 
+// LiveKit's setMicrophoneEnabled and setCameraEnabled hold a device granted after a cancel until their publish times out.
+const publishDevice = async (
+  livekit: LiveKitRoom,
+  options: CreateLocalTracksOptions,
+  signal?: AbortSignal,
+) => {
+  const {localParticipant} = livekit
+  const tracks = await localParticipant.createTracks(options)
+
+  try {
+    if (signal?.aborted) {
+      throw new AbortError()
+    }
+
+    for (const track of tracks) {
+      // A grant that outlived the call, or that the user overtook by turning the device on, is dropped
+      if (
+        livekit.state === ConnectionState.Disconnected ||
+        localParticipant.getTrackPublication(track.source)
+      ) {
+        track.stop()
+      } else {
+        await localParticipant.publishTrack(track)
+      }
+    }
+  } catch (e) {
+    for (const track of tracks) {
+      track.stop()
+    }
+    throw e
+  }
+}
+
 // A timeout or a refused microphone joins muted, and only a genuine abort reaches the caller.
 const setUpMicrophone = async (
   startMuted: boolean,
@@ -529,12 +566,7 @@ const setUpMicrophone = async (
   settleSignal?: AbortSignal,
 ) => {
   if (!startMuted) {
-    let capture: AudioCaptureOptions | undefined = undefined
-    if (preferredMicId) {
-      capture = {deviceId: preferredMicId}
-    }
-
-    const enabling = livekit.localParticipant.setMicrophoneEnabled(true, capture)
+    const enabling = publishDevice(livekit, {audio: {deviceId: preferredMicId}}, signal)
 
     try {
       await Promise.race([
@@ -547,7 +579,7 @@ const setUpMicrophone = async (
         throw e
       }
       if (e instanceof TimeoutError) {
-        // LiveKit can't cancel it, so a prompt answered later still turns the mic on.
+        // A prompt can't be withdrawn, so one answered later still turns the mic on.
         enabling.then(() => syncLocalMedia(livekit)).catch(() => {})
       } else {
         console.error(e)
@@ -566,7 +598,7 @@ const setUpCamera = async (
   settleSignal?: AbortSignal,
 ) => {
   if (cameraOn) {
-    const enabling = livekit.localParticipant.setCameraEnabled(true, {deviceId})
+    const enabling = publishDevice(livekit, {video: {deviceId}}, signal)
 
     try {
       await Promise.race([
@@ -579,7 +611,7 @@ const setUpCamera = async (
         throw e
       }
       if (e instanceof TimeoutError) {
-        // LiveKit can't cancel it, so a prompt answered later still turns the camera on.
+        // A prompt can't be withdrawn, so one answered later still turns the camera on.
         enabling.then(() => syncLocalMedia(livekit)).catch(() => {})
       } else {
         console.error(e)

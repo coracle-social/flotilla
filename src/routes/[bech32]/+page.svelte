@@ -9,7 +9,7 @@
   import Spinner from "@lib/components/Spinner.svelte"
   import {network} from "@app/core/plugins"
   import * as pages from "@app/navigation/pages"
-  import {getEventPage, goToEvent, sourceEvent} from "@app/navigation/locations"
+  import {getEventDestination, goToEvent, sourceEvent} from "@app/navigation/locations"
   import {goToNote} from "@app/navigation/overlays"
   import type {PageProps} from "./$types"
 
@@ -28,8 +28,8 @@
 
         const sourced = sourceEvent(event)
 
-        // An event with no page of its own opens over home, not over this spinner.
-        if (getEventPage(sourced)) {
+        // An event that opens as a note opens over home, not over this spinner.
+        if (getEventDestination(sourced)) {
           goToEvent(sourced, {replaceState: true})
         } else {
           goToNote(EventRef.fromEvent(event, relays), sourced.url)

@@ -225,6 +225,21 @@ class PluginCaches {
   ) => {
     const {sqlite} = this.database
     const rows = await sqlite.call("getPluginItems", name).catch(onCacheError)
+    const enqueue = batch(
+      FLUSH_INTERVAL,
+      idleWrite((items: PluginItems) =>
+        sqlite.call("putPluginItems", name, items).catch(onCacheError),
+      ),
+    )
+
+    // A removed item has to go, or it comes back on the next load
+    const persist = (key: string, item: Maybe<T>) =>
+      enqueue([key, item ? JSON.stringify(toRow(key, item)) : undefined])
+
+    // The app runs before the caches are read, and nothing listened to what it set meanwhile
+    for (const [key, item] of plugin.index.get()) {
+      persist(key, item)
+    }
 
     for (const [, json] of rows) {
       const entry = fromRow(JSON.parse(json))
@@ -234,17 +249,7 @@ class PluginCaches {
       }
     }
 
-    const enqueue = batch(
-      FLUSH_INTERVAL,
-      idleWrite((items: PluginItems) =>
-        sqlite.call("putPluginItems", name, items).catch(onCacheError),
-      ),
-    )
-
-    return plugin.onItem((key, item) => {
-      // A removed item has to go, or it comes back on the next load
-      enqueue([key, item ? JSON.stringify(toRow(key, item)) : undefined])
-    })
+    return plugin.onItem(persist)
   }
 
   // The app renders before this read, so a document it fetched meanwhile is newer than the cached one
@@ -268,23 +273,31 @@ class PluginCaches {
       (_url, stats) => stats,
     )
 
-  private initHandles = () =>
-    this.persistMapPlugin(
+  private initHandles = () => {
+    const handles = this.app.use(Handles)
+
+    return this.persistMapPlugin(
       "handles",
-      this.app.use(Handles),
-      (row: Handle) => [row.nip05, row],
+      handles,
+      (row: Handle) => (handles.get(row.nip05) ? undefined : [row.nip05, row]),
       (_nip05, handle) => handle,
     )
+  }
 
   // Validation is meaningless without pubkey and nostrPubkey, and rows cached before they were required lack them.
-  private initZappers = () =>
-    this.persistMapPlugin(
+  private initZappers = () => {
+    const zappers = this.app.use(Zappers)
+
+    return this.persistMapPlugin(
       "zappers",
-      this.app.use(Zappers),
+      zappers,
       (row: ZapperValues) =>
-        row.pubkey && row.nostrPubkey ? [row.lnurl, new Zapper(row)] : undefined,
+        row.pubkey && row.nostrPubkey && !zappers.get(row.lnurl)
+          ? [row.lnurl, new Zapper(row)]
+          : undefined,
       (_lnurl, zapper) => ({...zapper}),
     )
+  }
 
   private initPlaintext = () =>
     this.persistMapPlugin(

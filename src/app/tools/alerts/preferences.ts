@@ -75,28 +75,27 @@ const migrateNotificationSettings = (
   alerts: LegacySpaceAlerts[],
   types: LegacyAlertTypes,
 ): NotificationSettings => {
+  const allMessages = types.spaces ?? true
+  // Turning a space's notifications off left "Always notify me when mentioned" pushing
+  const quietLevel = (types.mentions ?? true) ? "mentions" : "badges"
+  const level = allMessages ? "all" : quietLevel
   const overrides: Record<string, SpaceNotificationOverride> = {}
 
   for (const {url, notify, exceptions = [], muted = []} of alerts) {
     const rooms: Record<string, NotificationPreference> = {}
 
-    for (const h of exceptions) {
-      rooms[h] = {level: notify ? "badges" : "all"}
+    // Exceptions only switched pushes for every message, so they did nothing where those were off
+    if (allMessages) {
+      for (const h of exceptions) {
+        rooms[h] = {level: notify ? "badges" : "all"}
+      }
     }
 
     for (const h of muted) {
       rooms[h] = {level: "off"}
     }
 
-    overrides[url] = notify ? {rooms} : {level: "badges", rooms}
-  }
-
-  let level: NotificationLevel = "badges"
-
-  if (types.spaces ?? true) {
-    level = "all"
-  } else if (types.mentions ?? true) {
-    level = "mentions"
+    overrides[url] = notify ? {rooms} : {level: quietLevel, rooms}
   }
 
   return pruneNotificationSettings({

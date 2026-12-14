@@ -5,7 +5,7 @@ import type {TrustedEvent} from "@welshman/util"
 import {app} from "@app/core/app"
 import {network} from "@app/core/plugins"
 import {navigate} from "@app/navigation/navigate"
-import {getEventPath, sourceEvent} from "@app/navigation/locations"
+import {getEventPath} from "@app/navigation/locations"
 import {goToMessages, goToSpace} from "@app/navigation/history"
 
 const ingestNotification = async (relay: string, id: string, json?: string) => {
@@ -45,11 +45,18 @@ type NotificationAction = {
 
 export const onPushNotificationAction = async ({relay, id, event: json}: NotificationAction) => {
   const event = await ingestNotification(relay, id, json)
-  const target = event?.kind === WRAP ? await loadNotificationRumor(event) : event
-  if (target) {
-    navigate(getEventPath(sourceEvent(target, [relay])))
-  } else if (event?.kind === WRAP) {
-    goToMessages()
+
+  if (event?.kind === WRAP) {
+    const rumor = await loadNotificationRumor(event)
+
+    if (rumor) {
+      navigate(getEventPath({event: rumor}))
+    } else {
+      goToMessages()
+    }
+  } else if (event) {
+    // Every push but a wrap is from a space, which the user's room list may not hold yet
+    navigate(getEventPath({event, url: relay}))
   } else {
     goToSpace(relay)
   }

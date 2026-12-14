@@ -11,6 +11,7 @@
   import EventReactions from "@app/components/EventReactions.svelte"
   import Cv from "@lib/components/Cv.svelte"
   import {deriveEventsFrom} from "@app/core/sources"
+  import type {Sourced} from "@app/core/sources"
   import {getRepliesFilters, loadReplies} from "@app/tools/interactions/interactions"
   import {isReplyTo} from "@app/tools/targets"
   import {openEventNote} from "@app/navigation/overlays"
@@ -20,7 +21,7 @@
     event: TrustedEvent
     children?: Snippet
     url?: string
-    customActions?: Snippet<[TrustedEvent]>
+    customActions?: Snippet<[Sourced]>
     card?: boolean
     interactive?: boolean
     onOpen?: () => void
@@ -56,7 +57,7 @@
 </script>
 
 {#snippet actions()}
-  {@render customActions?.(event)}
+  {@render customActions?.({event, url})}
 {/snippet}
 
 {#snippet body()}

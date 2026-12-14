@@ -11,7 +11,10 @@ import {
 import type {IEventRef, TrustedEvent} from "@welshman/util"
 import {isAddress, isEvent} from "@welshman/content"
 import type {Parsed, ParsedAddress, ParsedEvent} from "@welshman/content"
+import {app} from "@app/core/app"
 import {network, router} from "@app/core/plugins"
+import type {Sourced} from "@app/core/sources"
+import {sourceEvent} from "@app/navigation/locations"
 
 export const isQuote = (parsed: Parsed): parsed is ParsedEvent | ParsedAddress =>
   isEvent(parsed) || isAddress(parsed)
@@ -34,9 +37,15 @@ export const loadQuote = async (ref: IEventRef, event: TrustedEvent, url?: strin
   return first(sortEventsDesc(events))
 }
 
+// A quote opens in the space it's shown in only when that space sent the quoted event.
+export const sourceQuote = (quoted: TrustedEvent, url?: string): Sourced =>
+  url && app.get().repository.tracker.getRelays(quoted.id).has(url)
+    ? {event: quoted, url}
+    : sourceEvent(quoted)
+
 // The editor reads the entity back out of the content, which is where the q tag comes from.
-export const makeQuoteContent = async (event: TrustedEvent) => {
-  const relays = await router.get().resolver.relays([outbox(event.pubkey)])
+export const makeQuoteContent = async ({event, url}: Sourced) => {
+  const relays = url ? [url] : await router.get().resolver.relays([outbox(event.pubkey)])
   const pointer = {id: event.id, author: event.pubkey, relays}
 
   return toNostrURI(nip19.neventEncode(pointer)) + "\n"

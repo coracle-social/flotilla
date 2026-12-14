@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {identity} from "@welshman/lib"
   import {Client} from "@pomade/core"
   import {preventDefault} from "@lib/html"
   import AltArrowLeft from "@assets/icons/alt-arrow-left.svg?dataurl"
@@ -24,7 +25,7 @@
   } = requirePomadeSession($session).data
 
   const requestRecovery = async () => {
-    const {peersByPrefix} = await Client.requestChallenge(email, peers)
+    const {peersByPrefix} = await Client.requestChallenge(email, peers.filter(identity))
 
     pushModal(KeyRecoveryConfirm, {peersByPrefix})
   }

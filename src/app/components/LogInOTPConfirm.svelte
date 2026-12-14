@@ -16,8 +16,8 @@
   import StringMultiInput from "@lib/components/StringMultiInput.svelte"
   import LogInSelect from "@app/components/LogInSelect.svelte"
   import {clearModals, pushModal} from "@app/navigation/dialogs"
-  import {countCodeSigners, selectPomadeLogin} from "@app/core/pomade"
-  import {getPomadeLoginFailureMessage, POMADE_NETWORK_ERROR_MESSAGE} from "@app/core/pomade"
+  import {countCodeSigners, POMADE_NETWORK_ERROR_MESSAGE, selectPomadeLogin} from "@app/core/pomade"
+  import {getPomadeLoginFailureMessage, getPomadeOTPLoginFailureMessage} from "@app/core/pomade"
   import {pushToast} from "@app/navigation/toast"
   import {trackSubmit} from "@app/components/flows/submit"
 
@@ -44,7 +44,7 @@
 
         return pushToast({
           theme: "error",
-          message: getPomadeLoginFailureMessage(messages),
+          message: getPomadeOTPLoginFailureMessage(messages),
         })
       }
 
@@ -91,7 +91,7 @@
     <Button
       type="submit"
       class="button button-primary"
-      disabled={$loading || countCodeSigners(otps, peersByPrefix) < 3}>
+      disabled={$loading || countCodeSigners(otps, peersByPrefix) < 2}>
       <Spinner loading={$loading}>Log In</Spinner>
       <Icon icon={AltArrowRight} />
     </Button>

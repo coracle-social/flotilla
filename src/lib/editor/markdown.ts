@@ -33,7 +33,7 @@ const INLINE = new RegExp(
     String.raw`(?<image>!\[(?<alt>[^\]\n]*)\]\([^)\s]*\))`,
     String.raw`(?<link>\[(?<label>[^[\]\n]+)\]\((?:[^()\s]|\([^()\s]*\))*\))`,
     String.raw`(?<url>https?:\/\/[^\s<>()]*[^\s<>().,:;!?"'])`,
-    String.raw`(?<topic>(?<!\w)#[^\s!"#$%&'()*+,\-./:;<=>?@[\\\]^_\x60{|}~]+)`,
+    String.raw`(?<topic>#[^\s!"#$%&'()*+,\-./:;<=>?@[\\\]^_\x60{|}~]+)`,
     String.raw`(?<strong>(?<strongMarker>\*\*|__)\S(?:.*?\S)??\k<strongMarker>)`,
     String.raw`(?<strike>~~\S(?:.*?\S)??~~)`,
     String.raw`(?<em>(?<emMarker>[*_])[^\s*_](?:.*?[^\s*_])??\k<emMarker>)`,
@@ -54,11 +54,11 @@ const tokenizeInline = (text: string, offset: number): Token[] => {
     const start = offset + index
     const end = start + raw.length
 
-    // snake_case_words aren't emphasis, and a number isn't a topic, as the content parser has it.
+    // snake_case_words aren't emphasis, and a number isn't a topic, as the content parser has it. Nor is a # after a word character, checked here because lookbehind needs iOS 16.4.
     if (
       (groups.emMarker === "_" &&
         (isWordChar(text[index - 1]) || isWordChar(text[index + raw.length]))) ||
-      /^#\d+$/.test(groups.topic ?? "")
+      (groups.topic && (isWordChar(text[index - 1]) || /^#\d+$/.test(groups.topic)))
     ) {
       pattern.lastIndex = index + 1
     } else if (groups.escape) {

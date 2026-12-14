@@ -69,7 +69,7 @@ export type NoteSources = {
   resolved: Readable<Map<string, Maybe<TrustedEvent>>>
 }
 
-// Files each event once as it arrives, so an update rebuilds only the groups whose events or notes changed.
+// Files each event as it arrives and again only if its url changes, so an update rebuilds only the groups whose events or notes changed.
 export const groupNotes = ({drawn, interactions, resolved}: NoteSources): Readable<NoteGroup[]> => {
   const filings = new Map<string, Filing>()
   const filingsByKey = new Map<string, Set<Filing>>()
@@ -115,15 +115,26 @@ export const groupNotes = ({drawn, interactions, resolved}: NoteSources): Readab
     }
   }
 
-  // Files events new to the feed and drops ones that left it, returning the keys they're under.
+  // Files events new to the feed or read from a new url, and drops ones that left it, returning the keys they're under.
   const refile = ($drawn: Sourced[], $interactions: Sourced[]) => {
     const present = new Set<string>()
     const touched = new Set<string>()
 
-    const file = (item: Sourced, toFiling: (item: Sourced) => Maybe<Filing>) => {
-      present.add(item.event.id)
+    const unfile = (filing: Filing) => {
+      filings.delete(filing.event.id)
+      filingsByKey.get(filing.key)?.delete(filing)
+      touched.add(filing.key)
+    }
 
-      if (!filings.has(item.event.id)) {
+    // An event listed twice, as a pinned note also drawn from a space may be, is filed from its first copy.
+    const file = (item: Sourced, toFiling: (item: Sourced) => Maybe<Filing>) => {
+      const filed = filings.get(item.event.id)
+
+      if (!present.has(item.event.id) && (!filed || filed.url !== item.url)) {
+        if (filed) {
+          unfile(filed)
+        }
+
         const filing = toFiling(item)
 
         if (filing?.key) {
@@ -132,6 +143,8 @@ export const groupNotes = ({drawn, interactions, resolved}: NoteSources): Readab
           touched.add(filing.key)
         }
       }
+
+      present.add(item.event.id)
     }
 
     for (const item of $drawn) {
@@ -144,9 +157,7 @@ export const groupNotes = ({drawn, interactions, resolved}: NoteSources): Readab
 
     for (const [id, filing] of filings) {
       if (!present.has(id)) {
-        filings.delete(id)
-        filingsByKey.get(filing.key)?.delete(filing)
-        touched.add(filing.key)
+        unfile(filing)
       }
     }
 

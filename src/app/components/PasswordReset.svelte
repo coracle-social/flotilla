@@ -17,7 +17,7 @@
   import {session} from "@app/core/session"
   import {pushToast} from "@app/navigation/toast"
   import {pushModal} from "@app/navigation/dialogs"
-  import {countCodeSigners, getPomadeClient} from "@app/core/pomade"
+  import {countCodeSigners, getPomadeClient, requirePomadeSession} from "@app/core/pomade"
   import {trackSubmit} from "@app/components/flows/submit"
 
   type Props = {
@@ -26,7 +26,10 @@
 
   const {peersByPrefix}: Props = $props()
 
-  const {email} = $session?.data as {email: string}
+  const {
+    email,
+    clientOptions: {group},
+  } = requirePomadeSession($session).data
 
   const confirmRecovery = async () => {
     const request = await Client.recoverWithChallenge(email, peersByPrefix, otps)
@@ -97,7 +100,7 @@
     <Button
       type="submit"
       class="button button-primary"
-      disabled={$loading || countCodeSigners(otps, peersByPrefix) < 2}>
+      disabled={$loading || countCodeSigners(otps, peersByPrefix) < group.threshold}>
       <Spinner loading={$loading}>Continue</Spinner>
       <Icon icon={AltArrowRight} />
     </Button>

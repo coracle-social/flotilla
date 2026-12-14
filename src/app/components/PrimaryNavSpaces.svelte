@@ -1,5 +1,6 @@
 <script lang="ts">
   import cx from "classnames"
+  import {page} from "$app/state"
   import {identity} from "@welshman/lib"
   import Compass from "@assets/icons/nav/compass.png"
   import Icon from "@lib/components/Icon.svelte"
@@ -12,8 +13,18 @@
   import {reorderSpaceUrls} from "@app/areas/spaces/rooms"
   import {userSpaceUrls} from "@app/core/user"
   import {PLATFORM_RELAYS, PLATFORM_LOGO} from "@app/core/env"
+  import {navigate} from "@app/navigation/navigate"
+  import {reselect} from "@app/navigation/reselect"
 
   const fadeSize = 24
+
+  const goHome = () => {
+    if (page.url.pathname === "/home") {
+      reselect()
+    }
+
+    navigate("/home")
+  }
 
   let element: HTMLElement | undefined = $state()
   let hiddenAbove = $state(0)
@@ -43,7 +54,7 @@
 </script>
 
 <div class={cx("flex min-h-0 flex-col items-center", {"flex-1": PLATFORM_RELAYS.length === 0})}>
-  <PrimaryNavItem title="Home" href="/home" notification={$activityUnread}>
+  <PrimaryNavItem title="Home" href="/home" onclick={goHome} notification={$activityUnread}>
     <ImageIcon alt="Home" src={PLATFORM_LOGO} class="rounded-full" size={10} />
   </PrimaryNavItem>
   <Divider class="w-full" />
