@@ -52,7 +52,7 @@ export const createAndroidFallbackNotifications = (): PushAdapter => {
   }
 
   const enable = async () => {
-    if (!controller) {
+    if (!controller && app.get().user) {
       controller = new AbortController()
 
       const {signal} = controller

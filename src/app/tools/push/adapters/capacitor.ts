@@ -199,7 +199,7 @@ export const createCapacitorNotifications = (): PushAdapter => {
   }
 
   const enable = async () => {
-    if (!controller) {
+    if (!controller && app.get().user) {
       controller = new AbortController()
 
       const {signal} = controller
@@ -239,15 +239,20 @@ export const createCapacitorNotifications = (): PushAdapter => {
 
     const {subscription} = pushRegistration.get()
 
-    if (subscription) {
-      const res = await deletePushSubscription(subscription.key)
+    try {
+      if (subscription) {
+        const res = await deletePushSubscription(subscription.key)
 
-      if (!res.ok) {
-        console.warn("Failed to delete push subscription")
+        if (!res.ok) {
+          console.warn("Failed to delete push subscription")
+        }
       }
-    }
 
-    pushRegistration.set({})
+      pushRegistration.set({})
+    } catch (e) {
+      // The registration is kept so the next launch, which disables again while push is off, retries the delete.
+      console.warn("Failed to delete push subscription:", e)
+    }
 
     const $pubkey = app.get().user?.pubkey
 

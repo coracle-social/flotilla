@@ -52,7 +52,7 @@ const putSchedule = async (
 ) => {
   const {subscription} = pushRegistration.get()
 
-  if (subscription) {
+  if (subscription && alertSettings.get().push) {
     try {
       const res = await putReminderSchedule(subscription.key, {
         id: getIdOrAddress(event),
@@ -80,7 +80,7 @@ const rebuildReminders = async () => {
   const {subscription} = pushRegistration.get()
   const pubkey = app.get().user?.pubkey
 
-  if (subscription && pubkey) {
+  if (subscription && pubkey && alertSettings.get().push) {
     const res = await deleteReminderSchedule(subscription.key)
 
     if (!res.ok) {
@@ -117,6 +117,7 @@ export const syncReminders = () => {
     ([{subscription}, settings, notifications]) => {
       const next = JSON.stringify([
         subscription?.key,
+        settings.push,
         settings.reminder_minutes,
         getReminderPreferences(notifications),
       ])
