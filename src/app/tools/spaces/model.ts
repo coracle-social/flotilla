@@ -168,11 +168,7 @@ export const derivePubkeyIsSpaceMember = (url: string, pubkey: string) =>
 export const deriveUserIsSpaceMember = (url: string) =>
   fromApp($app => ($app.user ? derivePubkeyIsSpaceMember(url, $app.user.pubkey) : readable(false)))
 
-// welshman's Relay type leaves out restricted_writes, which the document and its cache still carry.
-const getSpaceDocument = (
-  relay: Maybe<Relay & {limitation?: {restricted_writes?: boolean}}>,
-  settled: SpaceInput[],
-): SpaceDocument => {
+const getSpaceDocument = (relay: Maybe<Relay>, settled: SpaceInput[]): SpaceDocument => {
   if (relay) {
     return {
       state: "served",

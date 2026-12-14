@@ -240,7 +240,7 @@ importers:
         version: 2.0.1
       '@pomade/core':
         specifier: ^0.3.3
-        version: 0.3.3(c02c840a87fe5debde984f091bb64ddb)
+        version: 0.3.3(e91c979940f76fa9ba2e1954b44d824f)
       '@poppanator/sveltekit-svg':
         specifier: ^7.0.0
         version: 7.0.0(rollup@4.60.4)(svelte@5.58.0(@typescript-eslint/types@8.67.0))(vite@6.4.2(@types/node@25.9.1)(jiti@2.7.0)(lightningcss@1.32.0)(terser@5.48.0))
@@ -269,32 +269,32 @@ importers:
         specifier: ^1.1.0
         version: 1.1.0(@sveltejs/kit@2.61.1(@sveltejs/vite-plugin-svelte@5.1.1(supports-color@8.1.1)(svelte@5.58.0(@typescript-eslint/types@8.67.0))(vite@6.4.2(@types/node@25.9.1)(jiti@2.7.0)(lightningcss@1.32.0)(terser@5.48.0)))(svelte@5.58.0(@typescript-eslint/types@8.67.0))(typescript@5.9.3)(vite@6.4.2(@types/node@25.9.1)(jiti@2.7.0)(lightningcss@1.32.0)(terser@5.48.0)))(@vite-pwa/assets-generator@1.0.2(@types/node@25.9.1))(supports-color@8.1.1)(vite@6.4.2(@types/node@25.9.1)(jiti@2.7.0)(lightningcss@1.32.0)(terser@5.48.0))(workbox-build@7.4.1(supports-color@8.1.1))(workbox-window@7.4.1)
       '@welshman/app':
-        specifier: ^0.15.2
-        version: 0.15.2(df85992809c240ff5eb9a7038a97db27)
+        specifier: ^0.15.3
+        version: 0.15.3(7184a4b3e5abb41205ff6ec9280c6554)
       '@welshman/content':
-        specifier: ^0.15.2
-        version: 0.15.2(nostr-tools@2.25.2(typescript@5.9.3))
+        specifier: ^0.15.3
+        version: 0.15.3(nostr-tools@2.25.2(typescript@5.9.3))
       '@welshman/domain':
-        specifier: ^0.15.2
-        version: 0.15.2(20b989f0ac432fd3c98c342e7d573e44)
+        specifier: ^0.15.3
+        version: 0.15.3(ba76b3e38956187e7f1e12879982dda1)
       '@welshman/feeds':
-        specifier: ^0.15.2
-        version: 0.15.2(119ef40de5216106dc0c6f34adab7c3f)
+        specifier: ^0.15.3
+        version: 0.15.3(aba2ad2b49057f1539f8656c6135c29e)
       '@welshman/lib':
-        specifier: ^0.15.2
-        version: 0.15.2
+        specifier: ^0.15.3
+        version: 0.15.3
       '@welshman/net':
-        specifier: ^0.15.2
-        version: 0.15.2(@welshman/lib@0.15.2)(@welshman/store@0.15.2(@sqlite.org/sqlite-wasm@3.53.4-build2)(@welshman/lib@0.15.2)(@welshman/util@0.15.2(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.2)(nostr-tools@2.25.2(typescript@5.9.3))))(@welshman/util@0.15.2(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.2)(nostr-tools@2.25.2(typescript@5.9.3)))(ws@8.21.2)
+        specifier: ^0.15.3
+        version: 0.15.3(@welshman/lib@0.15.3)(@welshman/store@0.15.3(@sqlite.org/sqlite-wasm@3.53.4-build2)(@welshman/lib@0.15.3)(@welshman/util@0.15.3(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.3)(nostr-tools@2.25.2(typescript@5.9.3))))(@welshman/util@0.15.3(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.3)(nostr-tools@2.25.2(typescript@5.9.3)))(ws@8.21.2)
       '@welshman/signer':
-        specifier: ^0.15.2
-        version: 0.15.2(@noble/hashes@2.0.1)(@welshman/lib@0.15.2)(@welshman/net@0.15.2(@welshman/lib@0.15.2)(@welshman/store@0.15.2(@sqlite.org/sqlite-wasm@3.53.4-build2)(@welshman/lib@0.15.2)(@welshman/util@0.15.2(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.2)(nostr-tools@2.25.2(typescript@5.9.3))))(@welshman/util@0.15.2(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.2)(nostr-tools@2.25.2(typescript@5.9.3)))(ws@8.21.2))(@welshman/util@0.15.2(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.2)(nostr-tools@2.25.2(typescript@5.9.3)))(nostr-tools@2.25.2(typescript@5.9.3))
+        specifier: ^0.15.3
+        version: 0.15.3(@noble/hashes@2.0.1)(@welshman/lib@0.15.3)(@welshman/net@0.15.3(@welshman/lib@0.15.3)(@welshman/store@0.15.3(@sqlite.org/sqlite-wasm@3.53.4-build2)(@welshman/lib@0.15.3)(@welshman/util@0.15.3(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.3)(nostr-tools@2.25.2(typescript@5.9.3))))(@welshman/util@0.15.3(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.3)(nostr-tools@2.25.2(typescript@5.9.3)))(ws@8.21.2))(@welshman/util@0.15.3(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.3)(nostr-tools@2.25.2(typescript@5.9.3)))(nostr-tools@2.25.2(typescript@5.9.3))
       '@welshman/store':
-        specifier: ^0.15.2
-        version: 0.15.2(@sqlite.org/sqlite-wasm@3.53.4-build2)(@welshman/lib@0.15.2)(@welshman/util@0.15.2(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.2)(nostr-tools@2.25.2(typescript@5.9.3)))
+        specifier: ^0.15.3
+        version: 0.15.3(@sqlite.org/sqlite-wasm@3.53.4-build2)(@welshman/lib@0.15.3)(@welshman/util@0.15.3(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.3)(nostr-tools@2.25.2(typescript@5.9.3)))
       '@welshman/util':
-        specifier: ^0.15.2
-        version: 0.15.2(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.2)(nostr-tools@2.25.2(typescript@5.9.3))
+        specifier: ^0.15.3
+        version: 0.15.3(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.3)(nostr-tools@2.25.2(typescript@5.9.3))
       cheerio:
         specifier: ^1.2.0
         version: 1.2.0
@@ -2315,78 +2315,78 @@ packages:
   '@vitest/spy@5.1.2':
     resolution: {integrity: sha512-PQl0/3+p9GaY71+MHywN6oyHfLhVDD5kcbm7oNRldA2F0ExMU3S8RQdnpteJ9gFAdK5P6KCgE6LqCpUgy57KzA==}
 
-  '@welshman/app@0.15.2':
-    resolution: {integrity: sha512-Z8GnHqide8iThr2i6PHOLrgXjRK5nPWeq8i3DkHVihIX0qFfYC5NwKmC7G54KYMdBEgJ/G7aY4M2bBf0RN9/9A==}
+  '@welshman/app@0.15.3':
+    resolution: {integrity: sha512-1vuXP3vB+J123jX6vzcunIzKTYftADyi8ycwIKS77tosqfCVDPhoDAyVRZsU04hDNVtD235oyW6kkYi00y+25g==}
     peerDependencies:
       '@pomade/core': ^0.3.3
-      '@welshman/domain': 0.15.2
-      '@welshman/feeds': 0.15.2
-      '@welshman/lib': 0.15.2
-      '@welshman/net': 0.15.2
-      '@welshman/signer': 0.15.2
-      '@welshman/store': 0.15.2
-      '@welshman/util': 0.15.2
+      '@welshman/domain': 0.15.3
+      '@welshman/feeds': 0.15.3
+      '@welshman/lib': 0.15.3
+      '@welshman/net': 0.15.3
+      '@welshman/signer': 0.15.3
+      '@welshman/store': 0.15.3
+      '@welshman/util': 0.15.3
 
-  '@welshman/content@0.15.2':
-    resolution: {integrity: sha512-7na7bVNR45GQTKIzW752bVWbcahKUQlT5cfySYqYlsrZ2BiQHdwzgmuEefr4dbG1jUz209eUA45LwydBSAVFBQ==}
+  '@welshman/content@0.15.3':
+    resolution: {integrity: sha512-r/X9ZI90Zi+AJrZ3CWBKfnMPNZAVQ2qugLJcEZA2VCS58mx3fQy5Kbu+FRPtYKAtw2TJuJlRpltuywGz5LLZGg==}
     peerDependencies:
       nostr-tools: ^2.22.0
 
-  '@welshman/domain@0.15.2':
-    resolution: {integrity: sha512-TcPC9g1HRdM8kUko8J1ZbBeX7Pt1/Hg34DVYXQhDmUB/Q0HUqr0tGoYsVQ1Au3JGL96UYFRdL7GToZq0CT3CnA==}
+  '@welshman/domain@0.15.3':
+    resolution: {integrity: sha512-TEcmWZXK0lGNgedUjWAhJ4yIaK+u9bAt/lGSSBPnoHkEHw5budtyVDEE91dn5h/SLO7BNTv2di/x8waLS+5Agw==}
     peerDependencies:
-      '@welshman/feeds': 0.15.2
-      '@welshman/lib': 0.15.2
-      '@welshman/net': 0.15.2
-      '@welshman/signer': 0.15.2
-      '@welshman/util': 0.15.2
+      '@welshman/feeds': 0.15.3
+      '@welshman/lib': 0.15.3
+      '@welshman/net': 0.15.3
+      '@welshman/signer': 0.15.3
+      '@welshman/util': 0.15.3
       nostr-tools: ^2.22.0
 
-  '@welshman/feeds@0.15.2':
-    resolution: {integrity: sha512-TscXCXqziVSx7SpSY0f5XsHK/xQfjMUql3H6QnD9IYTL1u/kolF21bw9wajbBp7OhTGER4/teiP43CEb98ERrA==}
+  '@welshman/feeds@0.15.3':
+    resolution: {integrity: sha512-WFLNImNhJec2APRwU+5O3XcwJXB7WYQtNaZbZ6czcMzD9qKP1YdtlJgUM8oWq1JUEyfLN+ct++zL+7iGAARIMg==}
     peerDependencies:
-      '@welshman/lib': 0.15.2
-      '@welshman/net': 0.15.2
-      '@welshman/signer': 0.15.2
-      '@welshman/store': 0.15.2
-      '@welshman/util': 0.15.2
+      '@welshman/lib': 0.15.3
+      '@welshman/net': 0.15.3
+      '@welshman/signer': 0.15.3
+      '@welshman/store': 0.15.3
+      '@welshman/util': 0.15.3
 
-  '@welshman/lib@0.15.2':
-    resolution: {integrity: sha512-xqjtWklPKW9fnOUw+O9tLfNI/qW8BjhWyCV89F9nG+KQlW5S5CBHWVS56z2oud6k12KQ/+k4j7J6HkQdH+7IOQ==}
+  '@welshman/lib@0.15.3':
+    resolution: {integrity: sha512-6VCArMV5URkprarsGh/Hccf5vCZsv31/n/7dUO/MYhHriquC1b2VE76tIbbQXtOewsuuaXBKMpd2O99DEeUyQA==}
     engines: {node: '>=12.0.0'}
 
-  '@welshman/net@0.15.2':
-    resolution: {integrity: sha512-Q2e6WpEtDhzsceIqlyVU4F/AWZHSSVo/1WZP9alc9fz2tvPs2ezKlePA8nhMvIWYZrVRcOqXhhwmdGTb6B8CoQ==}
+  '@welshman/net@0.15.3':
+    resolution: {integrity: sha512-W+q98ralI5tYbBLRj4HfgxMUHS64MP6CNkkYw+3KgrzdcF3c3bL+dOCqbb0cYLG3rEszy3z0Z10XAemPuq7I9Q==}
     peerDependencies:
-      '@welshman/lib': 0.15.2
-      '@welshman/store': 0.15.2
-      '@welshman/util': 0.15.2
+      '@welshman/lib': 0.15.3
+      '@welshman/store': 0.15.3
+      '@welshman/util': 0.15.3
 
-  '@welshman/signer@0.15.2':
-    resolution: {integrity: sha512-R/MYJRIh7Y5xTqDTUKpxYzIILGP8K9eVi1tzPxqap+lOm9Tr70klQvL/tJnP397qCPmElvchPO7GJXnlDiCdyw==}
+  '@welshman/signer@0.15.3':
+    resolution: {integrity: sha512-h8rPx2vLFcOj272tst592NBIHlEh6Sx9ZUqmlQbGA/xv1CbuXVE21R/gDkc0caN9Xe/uZtom98h4o5/RjZSp5w==}
     peerDependencies:
       '@noble/hashes': ~2.0.1
-      '@welshman/lib': 0.15.2
-      '@welshman/net': 0.15.2
-      '@welshman/util': 0.15.2
+      '@welshman/lib': 0.15.3
+      '@welshman/net': 0.15.3
+      '@welshman/util': 0.15.3
       nostr-tools: ^2.22.0
 
-  '@welshman/store@0.15.2':
-    resolution: {integrity: sha512-nCHEHctlC8I7yR8hMQk9OGOt9MTyVmLyjoP+M4nY4uGZYD6NHIAsMtb8r7do3DBLWPCxCsfYq9I/90/rc0dpYA==}
+  '@welshman/store@0.15.3':
+    resolution: {integrity: sha512-QCf9nWv2QGh8k5E1H+FQkMklYUhcoHMOkFmxRcsatP6YCAPFDRXFcS3+AfBDEArJhKRRZl0i9uQL2DMJdpptYw==}
     peerDependencies:
       '@sqlite.org/sqlite-wasm': ^3.53.4-build1
-      '@welshman/lib': 0.15.2
-      '@welshman/util': 0.15.2
+      '@welshman/lib': 0.15.3
+      '@welshman/util': 0.15.3
     peerDependenciesMeta:
       '@sqlite.org/sqlite-wasm':
         optional: true
 
-  '@welshman/util@0.15.2':
-    resolution: {integrity: sha512-jf0bP/YKkAwFll32kxjHF4X5FGnTMU0PzFPHVlsL0YBCHNmUDKXMwrGUIfr5KGFY3fDNCvu3Gy0wkOeb4lVJiQ==}
+  '@welshman/util@0.15.3':
+    resolution: {integrity: sha512-rJP3yU2SGLFz4XygjrJqTYcKYVGoNZg0ofKYW+dR6JOzW5xFe6+aU5VqFNv7Hqekj4MJL1a6jTHYIDq9AR1TMg==}
     peerDependencies:
       '@noble/curves': ~2.0.1
       '@noble/hashes': ~2.0.1
-      '@welshman/lib': 0.15.2
+      '@welshman/lib': 0.15.3
       nostr-tools: ^2.22.0
 
   '@xml-tools/parser@1.0.11':
@@ -7099,15 +7099,15 @@ snapshots:
 
   '@polka/url@1.0.0-next.29': {}
 
-  '@pomade/core@0.3.3(c02c840a87fe5debde984f091bb64ddb)':
+  '@pomade/core@0.3.3(e91c979940f76fa9ba2e1954b44d824f)':
     dependencies:
       '@frostr/bifrost': 1.0.7(typescript@5.9.3)
       '@noble/hashes': 2.0.1
       '@peculiar/x509': 1.14.3
-      '@welshman/lib': 0.15.2
-      '@welshman/net': 0.15.2(@welshman/lib@0.15.2)(@welshman/store@0.15.2(@sqlite.org/sqlite-wasm@3.53.4-build2)(@welshman/lib@0.15.2)(@welshman/util@0.15.2(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.2)(nostr-tools@2.25.2(typescript@5.9.3))))(@welshman/util@0.15.2(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.2)(nostr-tools@2.25.2(typescript@5.9.3)))(ws@8.21.2)
-      '@welshman/signer': 0.15.2(@noble/hashes@2.0.1)(@welshman/lib@0.15.2)(@welshman/net@0.15.2(@welshman/lib@0.15.2)(@welshman/store@0.15.2(@sqlite.org/sqlite-wasm@3.53.4-build2)(@welshman/lib@0.15.2)(@welshman/util@0.15.2(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.2)(nostr-tools@2.25.2(typescript@5.9.3))))(@welshman/util@0.15.2(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.2)(nostr-tools@2.25.2(typescript@5.9.3)))(ws@8.21.2))(@welshman/util@0.15.2(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.2)(nostr-tools@2.25.2(typescript@5.9.3)))(nostr-tools@2.25.2(typescript@5.9.3))
-      '@welshman/util': 0.15.2(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.2)(nostr-tools@2.25.2(typescript@5.9.3))
+      '@welshman/lib': 0.15.3
+      '@welshman/net': 0.15.3(@welshman/lib@0.15.3)(@welshman/store@0.15.3(@sqlite.org/sqlite-wasm@3.53.4-build2)(@welshman/lib@0.15.3)(@welshman/util@0.15.3(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.3)(nostr-tools@2.25.2(typescript@5.9.3))))(@welshman/util@0.15.3(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.3)(nostr-tools@2.25.2(typescript@5.9.3)))(ws@8.21.2)
+      '@welshman/signer': 0.15.3(@noble/hashes@2.0.1)(@welshman/lib@0.15.3)(@welshman/net@0.15.3(@welshman/lib@0.15.3)(@welshman/store@0.15.3(@sqlite.org/sqlite-wasm@3.53.4-build2)(@welshman/lib@0.15.3)(@welshman/util@0.15.3(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.3)(nostr-tools@2.25.2(typescript@5.9.3))))(@welshman/util@0.15.3(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.3)(nostr-tools@2.25.2(typescript@5.9.3)))(ws@8.21.2))(@welshman/util@0.15.3(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.3)(nostr-tools@2.25.2(typescript@5.9.3)))(nostr-tools@2.25.2(typescript@5.9.3))
+      '@welshman/util': 0.15.3(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.3)(nostr-tools@2.25.2(typescript@5.9.3))
       cbor-x: 1.6.4
       hash-wasm: 4.12.0
       nostr-tools: 2.25.2(typescript@5.9.3)
@@ -7653,80 +7653,80 @@ snapshots:
 
   '@vitest/spy@5.1.2': {}
 
-  '@welshman/app@0.15.2(df85992809c240ff5eb9a7038a97db27)':
+  '@welshman/app@0.15.3(7184a4b3e5abb41205ff6ec9280c6554)':
     dependencies:
-      '@pomade/core': 0.3.3(c02c840a87fe5debde984f091bb64ddb)
-      '@welshman/domain': 0.15.2(20b989f0ac432fd3c98c342e7d573e44)
-      '@welshman/feeds': 0.15.2(119ef40de5216106dc0c6f34adab7c3f)
-      '@welshman/lib': 0.15.2
-      '@welshman/net': 0.15.2(@welshman/lib@0.15.2)(@welshman/store@0.15.2(@sqlite.org/sqlite-wasm@3.53.4-build2)(@welshman/lib@0.15.2)(@welshman/util@0.15.2(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.2)(nostr-tools@2.25.2(typescript@5.9.3))))(@welshman/util@0.15.2(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.2)(nostr-tools@2.25.2(typescript@5.9.3)))(ws@8.21.2)
-      '@welshman/signer': 0.15.2(@noble/hashes@2.0.1)(@welshman/lib@0.15.2)(@welshman/net@0.15.2(@welshman/lib@0.15.2)(@welshman/store@0.15.2(@sqlite.org/sqlite-wasm@3.53.4-build2)(@welshman/lib@0.15.2)(@welshman/util@0.15.2(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.2)(nostr-tools@2.25.2(typescript@5.9.3))))(@welshman/util@0.15.2(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.2)(nostr-tools@2.25.2(typescript@5.9.3)))(ws@8.21.2))(@welshman/util@0.15.2(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.2)(nostr-tools@2.25.2(typescript@5.9.3)))(nostr-tools@2.25.2(typescript@5.9.3))
-      '@welshman/store': 0.15.2(@sqlite.org/sqlite-wasm@3.53.4-build2)(@welshman/lib@0.15.2)(@welshman/util@0.15.2(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.2)(nostr-tools@2.25.2(typescript@5.9.3)))
-      '@welshman/util': 0.15.2(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.2)(nostr-tools@2.25.2(typescript@5.9.3))
+      '@pomade/core': 0.3.3(e91c979940f76fa9ba2e1954b44d824f)
+      '@welshman/domain': 0.15.3(ba76b3e38956187e7f1e12879982dda1)
+      '@welshman/feeds': 0.15.3(aba2ad2b49057f1539f8656c6135c29e)
+      '@welshman/lib': 0.15.3
+      '@welshman/net': 0.15.3(@welshman/lib@0.15.3)(@welshman/store@0.15.3(@sqlite.org/sqlite-wasm@3.53.4-build2)(@welshman/lib@0.15.3)(@welshman/util@0.15.3(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.3)(nostr-tools@2.25.2(typescript@5.9.3))))(@welshman/util@0.15.3(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.3)(nostr-tools@2.25.2(typescript@5.9.3)))(ws@8.21.2)
+      '@welshman/signer': 0.15.3(@noble/hashes@2.0.1)(@welshman/lib@0.15.3)(@welshman/net@0.15.3(@welshman/lib@0.15.3)(@welshman/store@0.15.3(@sqlite.org/sqlite-wasm@3.53.4-build2)(@welshman/lib@0.15.3)(@welshman/util@0.15.3(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.3)(nostr-tools@2.25.2(typescript@5.9.3))))(@welshman/util@0.15.3(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.3)(nostr-tools@2.25.2(typescript@5.9.3)))(ws@8.21.2))(@welshman/util@0.15.3(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.3)(nostr-tools@2.25.2(typescript@5.9.3)))(nostr-tools@2.25.2(typescript@5.9.3))
+      '@welshman/store': 0.15.3(@sqlite.org/sqlite-wasm@3.53.4-build2)(@welshman/lib@0.15.3)(@welshman/util@0.15.3(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.3)(nostr-tools@2.25.2(typescript@5.9.3)))
+      '@welshman/util': 0.15.3(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.3)(nostr-tools@2.25.2(typescript@5.9.3))
       fuse.js: 7.3.0
       throttle-debounce: 5.0.2
 
-  '@welshman/content@0.15.2(nostr-tools@2.25.2(typescript@5.9.3))':
+  '@welshman/content@0.15.3(nostr-tools@2.25.2(typescript@5.9.3))':
     dependencies:
       '@braintree/sanitize-url': 7.1.2
       nostr-tools: 2.25.2(typescript@5.9.3)
 
-  '@welshman/domain@0.15.2(20b989f0ac432fd3c98c342e7d573e44)':
+  '@welshman/domain@0.15.3(ba76b3e38956187e7f1e12879982dda1)':
     dependencies:
-      '@welshman/feeds': 0.15.2(119ef40de5216106dc0c6f34adab7c3f)
-      '@welshman/lib': 0.15.2
-      '@welshman/net': 0.15.2(@welshman/lib@0.15.2)(@welshman/store@0.15.2(@sqlite.org/sqlite-wasm@3.53.4-build2)(@welshman/lib@0.15.2)(@welshman/util@0.15.2(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.2)(nostr-tools@2.25.2(typescript@5.9.3))))(@welshman/util@0.15.2(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.2)(nostr-tools@2.25.2(typescript@5.9.3)))(ws@8.21.2)
-      '@welshman/signer': 0.15.2(@noble/hashes@2.0.1)(@welshman/lib@0.15.2)(@welshman/net@0.15.2(@welshman/lib@0.15.2)(@welshman/store@0.15.2(@sqlite.org/sqlite-wasm@3.53.4-build2)(@welshman/lib@0.15.2)(@welshman/util@0.15.2(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.2)(nostr-tools@2.25.2(typescript@5.9.3))))(@welshman/util@0.15.2(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.2)(nostr-tools@2.25.2(typescript@5.9.3)))(ws@8.21.2))(@welshman/util@0.15.2(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.2)(nostr-tools@2.25.2(typescript@5.9.3)))(nostr-tools@2.25.2(typescript@5.9.3))
-      '@welshman/util': 0.15.2(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.2)(nostr-tools@2.25.2(typescript@5.9.3))
+      '@welshman/feeds': 0.15.3(aba2ad2b49057f1539f8656c6135c29e)
+      '@welshman/lib': 0.15.3
+      '@welshman/net': 0.15.3(@welshman/lib@0.15.3)(@welshman/store@0.15.3(@sqlite.org/sqlite-wasm@3.53.4-build2)(@welshman/lib@0.15.3)(@welshman/util@0.15.3(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.3)(nostr-tools@2.25.2(typescript@5.9.3))))(@welshman/util@0.15.3(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.3)(nostr-tools@2.25.2(typescript@5.9.3)))(ws@8.21.2)
+      '@welshman/signer': 0.15.3(@noble/hashes@2.0.1)(@welshman/lib@0.15.3)(@welshman/net@0.15.3(@welshman/lib@0.15.3)(@welshman/store@0.15.3(@sqlite.org/sqlite-wasm@3.53.4-build2)(@welshman/lib@0.15.3)(@welshman/util@0.15.3(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.3)(nostr-tools@2.25.2(typescript@5.9.3))))(@welshman/util@0.15.3(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.3)(nostr-tools@2.25.2(typescript@5.9.3)))(ws@8.21.2))(@welshman/util@0.15.3(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.3)(nostr-tools@2.25.2(typescript@5.9.3)))(nostr-tools@2.25.2(typescript@5.9.3))
+      '@welshman/util': 0.15.3(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.3)(nostr-tools@2.25.2(typescript@5.9.3))
       nostr-tools: 2.25.2(typescript@5.9.3)
 
-  '@welshman/feeds@0.15.2(119ef40de5216106dc0c6f34adab7c3f)':
+  '@welshman/feeds@0.15.3(aba2ad2b49057f1539f8656c6135c29e)':
     dependencies:
-      '@welshman/lib': 0.15.2
-      '@welshman/net': 0.15.2(@welshman/lib@0.15.2)(@welshman/store@0.15.2(@sqlite.org/sqlite-wasm@3.53.4-build2)(@welshman/lib@0.15.2)(@welshman/util@0.15.2(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.2)(nostr-tools@2.25.2(typescript@5.9.3))))(@welshman/util@0.15.2(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.2)(nostr-tools@2.25.2(typescript@5.9.3)))(ws@8.21.2)
-      '@welshman/signer': 0.15.2(@noble/hashes@2.0.1)(@welshman/lib@0.15.2)(@welshman/net@0.15.2(@welshman/lib@0.15.2)(@welshman/store@0.15.2(@sqlite.org/sqlite-wasm@3.53.4-build2)(@welshman/lib@0.15.2)(@welshman/util@0.15.2(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.2)(nostr-tools@2.25.2(typescript@5.9.3))))(@welshman/util@0.15.2(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.2)(nostr-tools@2.25.2(typescript@5.9.3)))(ws@8.21.2))(@welshman/util@0.15.2(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.2)(nostr-tools@2.25.2(typescript@5.9.3)))(nostr-tools@2.25.2(typescript@5.9.3))
-      '@welshman/store': 0.15.2(@sqlite.org/sqlite-wasm@3.53.4-build2)(@welshman/lib@0.15.2)(@welshman/util@0.15.2(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.2)(nostr-tools@2.25.2(typescript@5.9.3)))
-      '@welshman/util': 0.15.2(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.2)(nostr-tools@2.25.2(typescript@5.9.3))
+      '@welshman/lib': 0.15.3
+      '@welshman/net': 0.15.3(@welshman/lib@0.15.3)(@welshman/store@0.15.3(@sqlite.org/sqlite-wasm@3.53.4-build2)(@welshman/lib@0.15.3)(@welshman/util@0.15.3(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.3)(nostr-tools@2.25.2(typescript@5.9.3))))(@welshman/util@0.15.3(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.3)(nostr-tools@2.25.2(typescript@5.9.3)))(ws@8.21.2)
+      '@welshman/signer': 0.15.3(@noble/hashes@2.0.1)(@welshman/lib@0.15.3)(@welshman/net@0.15.3(@welshman/lib@0.15.3)(@welshman/store@0.15.3(@sqlite.org/sqlite-wasm@3.53.4-build2)(@welshman/lib@0.15.3)(@welshman/util@0.15.3(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.3)(nostr-tools@2.25.2(typescript@5.9.3))))(@welshman/util@0.15.3(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.3)(nostr-tools@2.25.2(typescript@5.9.3)))(ws@8.21.2))(@welshman/util@0.15.3(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.3)(nostr-tools@2.25.2(typescript@5.9.3)))(nostr-tools@2.25.2(typescript@5.9.3))
+      '@welshman/store': 0.15.3(@sqlite.org/sqlite-wasm@3.53.4-build2)(@welshman/lib@0.15.3)(@welshman/util@0.15.3(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.3)(nostr-tools@2.25.2(typescript@5.9.3)))
+      '@welshman/util': 0.15.3(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.3)(nostr-tools@2.25.2(typescript@5.9.3))
       trava: 1.2.1
 
-  '@welshman/lib@0.15.2':
+  '@welshman/lib@0.15.3':
     dependencies:
       '@scure/base': 1.2.6
       '@types/events': 3.0.3
       events: 3.3.0
 
-  '@welshman/net@0.15.2(@welshman/lib@0.15.2)(@welshman/store@0.15.2(@sqlite.org/sqlite-wasm@3.53.4-build2)(@welshman/lib@0.15.2)(@welshman/util@0.15.2(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.2)(nostr-tools@2.25.2(typescript@5.9.3))))(@welshman/util@0.15.2(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.2)(nostr-tools@2.25.2(typescript@5.9.3)))(ws@8.21.2)':
+  '@welshman/net@0.15.3(@welshman/lib@0.15.3)(@welshman/store@0.15.3(@sqlite.org/sqlite-wasm@3.53.4-build2)(@welshman/lib@0.15.3)(@welshman/util@0.15.3(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.3)(nostr-tools@2.25.2(typescript@5.9.3))))(@welshman/util@0.15.3(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.3)(nostr-tools@2.25.2(typescript@5.9.3)))(ws@8.21.2)':
     dependencies:
-      '@welshman/lib': 0.15.2
-      '@welshman/store': 0.15.2(@sqlite.org/sqlite-wasm@3.53.4-build2)(@welshman/lib@0.15.2)(@welshman/util@0.15.2(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.2)(nostr-tools@2.25.2(typescript@5.9.3)))
-      '@welshman/util': 0.15.2(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.2)(nostr-tools@2.25.2(typescript@5.9.3))
+      '@welshman/lib': 0.15.3
+      '@welshman/store': 0.15.3(@sqlite.org/sqlite-wasm@3.53.4-build2)(@welshman/lib@0.15.3)(@welshman/util@0.15.3(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.3)(nostr-tools@2.25.2(typescript@5.9.3)))
+      '@welshman/util': 0.15.3(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.3)(nostr-tools@2.25.2(typescript@5.9.3))
       events: 3.3.0
       isomorphic-ws: 5.0.0(ws@8.21.2)
     transitivePeerDependencies:
       - ws
 
-  '@welshman/signer@0.15.2(@noble/hashes@2.0.1)(@welshman/lib@0.15.2)(@welshman/net@0.15.2(@welshman/lib@0.15.2)(@welshman/store@0.15.2(@sqlite.org/sqlite-wasm@3.53.4-build2)(@welshman/lib@0.15.2)(@welshman/util@0.15.2(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.2)(nostr-tools@2.25.2(typescript@5.9.3))))(@welshman/util@0.15.2(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.2)(nostr-tools@2.25.2(typescript@5.9.3)))(ws@8.21.2))(@welshman/util@0.15.2(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.2)(nostr-tools@2.25.2(typescript@5.9.3)))(nostr-tools@2.25.2(typescript@5.9.3))':
+  '@welshman/signer@0.15.3(@noble/hashes@2.0.1)(@welshman/lib@0.15.3)(@welshman/net@0.15.3(@welshman/lib@0.15.3)(@welshman/store@0.15.3(@sqlite.org/sqlite-wasm@3.53.4-build2)(@welshman/lib@0.15.3)(@welshman/util@0.15.3(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.3)(nostr-tools@2.25.2(typescript@5.9.3))))(@welshman/util@0.15.3(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.3)(nostr-tools@2.25.2(typescript@5.9.3)))(ws@8.21.2))(@welshman/util@0.15.3(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.3)(nostr-tools@2.25.2(typescript@5.9.3)))(nostr-tools@2.25.2(typescript@5.9.3))':
     dependencies:
       '@noble/hashes': 2.0.1
-      '@welshman/lib': 0.15.2
-      '@welshman/net': 0.15.2(@welshman/lib@0.15.2)(@welshman/store@0.15.2(@sqlite.org/sqlite-wasm@3.53.4-build2)(@welshman/lib@0.15.2)(@welshman/util@0.15.2(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.2)(nostr-tools@2.25.2(typescript@5.9.3))))(@welshman/util@0.15.2(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.2)(nostr-tools@2.25.2(typescript@5.9.3)))(ws@8.21.2)
-      '@welshman/util': 0.15.2(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.2)(nostr-tools@2.25.2(typescript@5.9.3))
+      '@welshman/lib': 0.15.3
+      '@welshman/net': 0.15.3(@welshman/lib@0.15.3)(@welshman/store@0.15.3(@sqlite.org/sqlite-wasm@3.53.4-build2)(@welshman/lib@0.15.3)(@welshman/util@0.15.3(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.3)(nostr-tools@2.25.2(typescript@5.9.3))))(@welshman/util@0.15.3(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.3)(nostr-tools@2.25.2(typescript@5.9.3)))(ws@8.21.2)
+      '@welshman/util': 0.15.3(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.3)(nostr-tools@2.25.2(typescript@5.9.3))
       nostr-tools: 2.25.2(typescript@5.9.3)
 
-  '@welshman/store@0.15.2(@sqlite.org/sqlite-wasm@3.53.4-build2)(@welshman/lib@0.15.2)(@welshman/util@0.15.2(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.2)(nostr-tools@2.25.2(typescript@5.9.3)))':
+  '@welshman/store@0.15.3(@sqlite.org/sqlite-wasm@3.53.4-build2)(@welshman/lib@0.15.3)(@welshman/util@0.15.3(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.3)(nostr-tools@2.25.2(typescript@5.9.3)))':
     dependencies:
-      '@welshman/lib': 0.15.2
-      '@welshman/util': 0.15.2(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.2)(nostr-tools@2.25.2(typescript@5.9.3))
+      '@welshman/lib': 0.15.3
+      '@welshman/util': 0.15.3(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.3)(nostr-tools@2.25.2(typescript@5.9.3))
     optionalDependencies:
       '@sqlite.org/sqlite-wasm': 3.53.4-build2
 
-  '@welshman/util@0.15.2(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.2)(nostr-tools@2.25.2(typescript@5.9.3))':
+  '@welshman/util@0.15.3(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@welshman/lib@0.15.3)(nostr-tools@2.25.2(typescript@5.9.3))':
     dependencies:
       '@metrichor/jmespath': 0.3.1
       '@noble/curves': 2.0.1
       '@noble/hashes': 2.0.1
       '@types/ws': 8.18.1
-      '@welshman/lib': 0.15.2
+      '@welshman/lib': 0.15.3
       js-base64: 3.9.2
       light-bolt11-decoder: 3.2.0
       nostr-tools: 2.25.2(typescript@5.9.3)
