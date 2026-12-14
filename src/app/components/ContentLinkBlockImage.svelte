@@ -1,11 +1,11 @@
 <script lang="ts">
   import {onMount, onDestroy} from "svelte"
-  import {displayDomain, once} from "@welshman/lib"
+  import {displayDomain} from "@welshman/lib"
   import {getBlob, makeBlossomAuthEvent, tagSpec, tagValue} from "@welshman/util"
   import type {TrustedEvent} from "@welshman/util"
   import GalleryRemove from "@assets/icons/gallery-remove.svg?dataurl"
   import Icon from "@lib/components/Icon.svelte"
-  import {decryptUrl, getUrlFileName, getUrlTags} from "@lib/media"
+  import {decryptUrl, decryptUrlBlob, getUrlFileName, getUrlTags} from "@lib/media"
   import {user} from "@app/core/user"
 
   type Props = {
@@ -34,30 +34,41 @@
     src = URL.createObjectURL(new File([data], fileName, type ? {type} : undefined))
   }
 
-  const onError = once(async () => {
-    // If the image failed to load, try authenticating
+  // Some blossom servers only serve a blob to a signed request
+  const retryWithAuth = async () => {
     if (hash) {
       try {
         const server = new URL(url).origin
         const template = makeBlossomAuthEvent({action: "get", server, hashes: [hash]})
         const authEvent = await $user.signer.sign(template)
-        const res = await getBlob(server, hash, {authEvent})
+        const res = await getBlob(server, hash, {authEvent, signal: controller.signal})
 
         if (res.status === 200) {
-          const blob = await res.blob()
+          const blob = await decryptUrlBlob(url, event, await res.blob())
+          controller.signal.throwIfAborted()
           setBlobSrc(blob, blob.type || undefined)
         } else {
           status = res.status
           hasError = true
         }
       } catch (error) {
-        console.error(error)
-        hasError = true
+        if (!controller.signal.aborted) {
+          console.error(error)
+          hasError = true
+        }
       }
     } else {
       hasError = true
     }
-  })
+  }
+
+  const onError = () => {
+    if (src === url) {
+      retryWithAuth()
+    } else {
+      hasError = true
+    }
+  }
 
   let hasError = $state(false)
   let status = $state<number>()
@@ -69,7 +80,7 @@
     } catch (error) {
       if (!controller.signal.aborted) {
         console.error(error)
-        hasError = true
+        await retryWithAuth()
       }
     }
   })

@@ -2,7 +2,7 @@ import {npubEncode} from "nostr-tools/nip19"
 import {HOUR, MINUTE} from "@welshman/lib"
 import {MESSAGE, makeEvent} from "@welshman/util"
 import {Thread} from "@welshman/domain"
-import {expect, roomPath, spacePath, test, users} from "../harness"
+import {WEBM, expect, roomPath, spacePath, test, users} from "../harness"
 import type {SeededEvent} from "../harness"
 
 test("US-060 reveal a flagged sensitive message", async ({seed, as}) => {
@@ -47,6 +47,7 @@ test("US-062 see images and video inline", async ({seed, as}) => {
   let picture!: SeededEvent
   let clip!: SeededEvent
   let mentioned!: SeededEvent
+  let lost!: SeededEvent
 
   const scenario = await seed(({relay, user, at}) => {
     const space = relay("space")
@@ -63,14 +64,25 @@ test("US-062 see images and video inline", async ({seed, as}) => {
       "clip https://media.test/clip.mp4 again",
       at(30, MINUTE),
     )
+    lost = space.message(user.bob, "general", "https://media.test/lost.mp4", at(25, MINUTE))
   })
 
   const {url} = scenario.space("space")
-  const page = await as(users.alice, roomPath(url, "general"))
+  const page = await as(users.alice, "/")
+
+  // Registered after as(), so it answers ahead of the block-all, which still refuses lost.mp4.
+  await page
+    .context()
+    .route("https://media.test/clip.mp4", route =>
+      route.fulfill({contentType: "video/webm", body: WEBM}),
+    )
+
+  await page.goto(roomPath(url, "general"))
 
   const pictureMessage = page.locator(`[data-event="${picture.id}"]`)
   const clipMessage = page.locator(`[data-event="${clip.id}"]`)
   const mentionedMessage = page.locator(`[data-event="${mentioned.id}"]`)
+  const lostMessage = page.locator(`[data-event="${lost.id}"]`)
   const inlineImage = pictureMessage.locator('img[src="https://images.test/sunset.png"]')
 
   await inlineImage.click()
@@ -111,6 +123,11 @@ test("US-062 see images and video inline", async ({seed, as}) => {
   await page.keyboard.press("Escape")
 
   await expect(preview).toHaveCount(0)
+
+  // A video that can't play offers the file to download in place of the player.
+  await expect(lostMessage.getByRole("link", {name: /lost\.mp4/})).toBeVisible()
+  await expect(lostMessage.locator("video")).toHaveCount(0)
+  await expect(lostMessage.getByRole("button", {name: "Open video"})).toHaveCount(0)
 })
 
 test("US-063 preview a shared link", async ({seed, as}) => {

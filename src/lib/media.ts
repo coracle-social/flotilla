@@ -72,22 +72,29 @@ const getUrlDecryption = (url: string, event: TrustedEvent) => {
   }
 }
 
-export const fetchUrlBlob = async (url: string, event: TrustedEvent, signal?: AbortSignal) => {
+export const decryptUrlBlob = async (url: string, event: TrustedEvent, blob: Blob) => {
   const decryption = getUrlDecryption(url, event)
+
+  if (decryption) {
+    const ciphertext = new Uint8Array(await blob.arrayBuffer())
+    const data = await decryptFile({ciphertext, ...decryption})
+
+    return new Blob([new Uint8Array(data)], {type: getUrlContentType(url, event)})
+  }
+
+  return blob
+}
+
+export const fetchUrlBlob = async (url: string, event: TrustedEvent, signal?: AbortSignal) => {
   const response = await fetch(url, {signal})
 
   if (!response.ok) {
     throw new Error(`Attachment download failed (HTTP ${response.status}).`)
   }
 
-  if (decryption) {
-    const ciphertext = new Uint8Array(await response.arrayBuffer())
-    const data = await decryptFile({ciphertext, ...decryption})
-    signal?.throwIfAborted()
-    return new Blob([new Uint8Array(data)], {type: getUrlContentType(url, event)})
-  }
-
-  return response.blob()
+  const blob = await decryptUrlBlob(url, event, await response.blob())
+  signal?.throwIfAborted()
+  return blob
 }
 
 export const decryptUrl = async (url: string, event: TrustedEvent, signal?: AbortSignal) => {

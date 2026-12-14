@@ -1,10 +1,9 @@
 <script lang="ts">
   import {onDestroy, onMount} from "svelte"
-  import {displayUrl} from "@welshman/lib"
+  import type {Snippet} from "svelte"
   import type {TrustedEvent} from "@welshman/util"
-  import LinkRound from "@assets/icons/link-round.svg?dataurl"
-  import Icon from "@lib/components/Icon.svelte"
   import {decryptUrl} from "@lib/media"
+  import ContentLinkFile from "@app/components/ContentLinkFile.svelte"
 
   type Props = {
     url: string
@@ -13,6 +12,7 @@
     autoplay?: boolean
     poster?: string
     class?: string
+    children?: Snippet
   }
 
   const {
@@ -22,9 +22,14 @@
     autoplay = false,
     poster,
     class: className = "",
+    children,
   }: Props = $props()
 
   const controller = new AbortController()
+
+  const onError = () => {
+    hasError = true
+  }
 
   let hasError = $state(false)
   let src = $state("")
@@ -50,11 +55,16 @@
 </script>
 
 {#if hasError}
-  <a href={url} class="link-content whitespace-normal wrap-anywhere">
-    <Icon icon={LinkRound} size={3} class="inline-block" />
-    {displayUrl(url)}
-  </a>
+  <ContentLinkFile {url} {event} />
 {:else if src}
-  <video {src} {controls} {autoplay} {poster} playsinline preload="metadata" class={className}
-  ></video>
+  <video
+    {src}
+    {controls}
+    {autoplay}
+    {poster}
+    playsinline
+    preload="metadata"
+    class={className}
+    onerror={onError}></video>
+  {@render children?.()}
 {/if}

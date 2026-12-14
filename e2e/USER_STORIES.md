@@ -1177,6 +1177,7 @@ Acceptance:
 - Tapping the dark background around an image or a video closes the lightbox,
   while a tap on the video itself plays it.
 - A video url mid-sentence opens that lightbox rather than downloading the file.
+- A video that can't play shows a download card in place of the player, without the expand button.
 - Playing audio keeps going when the screen sleeps or the app goes to the background, on the phone apps.
 
 ### US-063 — Preview a shared link

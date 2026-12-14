@@ -97,13 +97,14 @@
       {event}
       controls
       poster={getVideoPoster(url)}
-      class="max-h-96 rounded-2xl object-contain object-center" />
-    <Button
-      aria-label="Open video"
-      class="absolute right-2 top-2 rounded-full bg-black/50 p-2 text-white"
-      onclick={stopPropagation(preventDefault(expand))}>
-      <Icon icon={Maximize} size={4} />
-    </Button>
+      class="max-h-96 rounded-2xl object-contain object-center">
+      <Button
+        aria-label="Open video"
+        class="absolute right-2 top-2 rounded-full bg-black/50 p-2 text-white"
+        onclick={stopPropagation(preventDefault(expand))}>
+        <Icon icon={Maximize} size={4} />
+      </Button>
+    </ContentLinkVideo>
   </div>
 {:else if isImage}
   <Link {external} {href} class="my-2 block w-fit">
