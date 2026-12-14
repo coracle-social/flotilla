@@ -1,0 +1,33 @@
+@layer components {
+  .suggestions {
+    margin-top: 0.5rem;
+    max-height: 350px;
+  }
+
+  .suggestions__content {
+    @apply overflow-x-hidden overflow-y-auto;
+    border-radius: 3px;
+    box-shadow: 0 5px 8px rgba(0, 0, 0, 0.2);
+  }
+
+  .suggestions__create,
+  .suggestions__item {
+    @apply bg-surface text-content block w-full min-w-0 cursor-pointer overflow-x-hidden text-left text-ellipsis whitespace-nowrap;
+    padding: 0.5rem 1rem;
+    transition-property: color, background-color;
+    transition-duration: 100ms;
+
+    &:hover {
+      @apply bg-surface-more;
+    }
+  }
+
+  .suggestions__item {
+    border-left: 2px solid var(--surface);
+  }
+
+  .suggestions__selected {
+    @apply bg-surface-more;
+    border-left-color: var(--primary);
+  }
+}

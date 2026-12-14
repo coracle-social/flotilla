@@ -1,9 +1,5 @@
 const store = new Map<string, unknown>()
 
-export type Draft = {
-  content?: string | object
-}
-
 export class DraftKey<T> {
   constructor(readonly key: string) {}
 

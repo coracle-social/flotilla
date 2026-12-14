@@ -19,7 +19,7 @@ import {
 // A handle to a seeded event, which only reads once seed() has drained its queue.
 type Seeded = {readonly id: string; readonly event: SignedEvent}
 
-// The comment and thread-reply composers are the only forms on their pages with a rich text editor.
+// The comment and thread-reply composers are the only forms on their pages with a note editor.
 const composerForm = (page: Page) =>
   page.locator("form").filter({has: page.locator(".note-editor")})
 
@@ -57,7 +57,7 @@ test("US-037 write and publish an article", async ({seed, as}) => {
 
   const publish = pageBar(page).getByRole("button", {name: "Publish"})
   const title = page.getByPlaceholder("Title", {exact: true})
-  const body = noteEditor(page)
+  const body = page.locator(".composer-article textarea")
 
   await title.fill("Half Baked")
   await body.pressSequentially("Only the beginning.")
@@ -67,7 +67,7 @@ test("US-037 write and publish an article", async ({seed, as}) => {
   // Reopening picks up where the composer was closed rather than starting over.
   await pageBar(page).getByRole("button", {name: "Write"}).click()
   await expect(title).toHaveValue("Half Baked")
-  await expect(body).toContainText("Only the beginning.")
+  await expect(body).toHaveValue("Only the beginning.")
 
   await title.fill("Signals in the Noise")
   await publish.click()
@@ -83,7 +83,7 @@ test("US-037 write and publish an article", async ({seed, as}) => {
   // A published article leaves the composer empty for the next one.
   await pageBar(page).getByRole("button", {name: "Write"}).click()
   await expect(title).toHaveValue("")
-  await expect(body).toHaveText("")
+  await expect(body).toHaveValue("")
 })
 
 test("US-038 browse, filter, and read articles", async ({seed, as}) => {

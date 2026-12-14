@@ -352,8 +352,9 @@ test("US-051 post, edit, and close out a classified listing", async ({seed, as})
   await topics.fill("bicycles")
   await topics.press("Enter")
 
+  // The description's composer has a file input of its own, so take the image field's.
   await composer
-    .locator('input[type="file"]')
+    .locator('input[type="file"][accept="image/*"]')
     .setInputFiles({name: "bike.gif", mimeType: "image/gif", buffer: GIF})
 
   await expect(composer.getByAltText("Upload preview")).toBeVisible()

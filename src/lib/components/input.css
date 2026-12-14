@@ -17,9 +17,7 @@
   }
 
   .input:focus,
-  .input:focus-within,
-  .tiptap:focus,
-  .tiptap:focus-within {
+  .input:focus-within {
     @apply border-primary outline-none;
     box-shadow:
       0 0 0 4px color-mix(in srgb, var(--primary) 18%, transparent),

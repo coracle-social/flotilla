@@ -1,8 +1,8 @@
 <script lang="ts">
   import type {Snippet} from "svelte"
-  import {writable} from "svelte/store"
   import {randomId} from "@welshman/lib"
   import {TimeEvent} from "@welshman/domain"
+  import {hasFailedUpload, isUploading, submitOnModEnter, toEvent, type Draft} from "@lib/editor"
   import GallerySend from "@assets/icons/gallery-send.svg?dataurl"
   import MapPoint from "@assets/icons/map-point.svg?dataurl"
   import AltArrowLeft from "@assets/icons/alt-arrow-left.svg?dataurl"
@@ -14,10 +14,11 @@
   import Modal from "@lib/components/Modal.svelte"
   import ModalBody from "@lib/components/ModalBody.svelte"
   import DateTimeInput from "@lib/components/DateTimeInput.svelte"
-  import EditorContent from "@app/components/editor/EditorContent.svelte"
+  import Composer from "@app/components/editor/Composer.svelte"
   import PublishButton from "@app/components/PublishButton.svelte"
   import {setEventReminders} from "@app/areas/spaces/reminders"
-  import {makeEditor} from "@app/components/editor/makeEditor"
+  import {makeComposer} from "@app/components/editor/composer"
+  import {resolveMentions} from "@app/components/editor/mentions"
   import {DraftKey} from "@app/tools/drafts"
   import {pushToast} from "@app/navigation/toast"
   import {writer} from "@app/core/domain"
@@ -27,7 +28,7 @@
   type Values = {
     d: string
     title: string
-    content: string | object
+    content: Draft
     location: string
     start?: number
     end?: number
@@ -61,16 +62,19 @@
     initialValues = draftKey.get()
   }
 
-  const uploading = writable(false)
+  const composer = makeComposer({url, draft: initialValues?.content})
+
+  const uploading = $derived(isUploading($composer))
+  const failed = $derived(hasFailedUpload($composer))
 
   const back = () => history.back()
 
-  const selectFiles = () => editor.then(ed => ed.chain().selectFiles().run())
+  const selectFiles = () => view?.pickFiles()
 
   const {loading, submit} = trackSubmit(
     () => "Failed to save your event.",
     async (scheduleAt?: number) => {
-      if ($uploading) {
+      if (uploading || failed) {
         return
       }
 
@@ -95,8 +99,7 @@
         })
       }
 
-      const ed = await editor
-      const content = ed.getText({blockSeparator: "\n"}).trim()
+      const {content, tags} = toEvent(resolveMentions(composer.getDraft()))
 
       const eventWriter = writer(TimeEvent)
         .setIdentifier(d)
@@ -105,7 +108,7 @@
         .setStart(start)
         .setEnd(end)
         .setContent(content)
-        .addTags(...ed.storage.nostr.getEditorTags())
+        .addTags(...tags)
 
       const publication = await new PublishBuilder(eventWriter)
         .schedule(scheduleAt)
@@ -133,16 +136,12 @@
   // A day chosen before the form opened is more current than whatever the draft was left on
   let start: number | undefined = $state(defaultStart ?? initialValues?.start)
   let end: number | undefined = $state(defaultEnd ?? initialValues?.end)
-  let content = $state(initialValues?.content ?? "")
-
-  const onChange = (json: object) => {
-    content = json
-  }
-
-  const editor = makeEditor({url, submit, uploading, onChange, content})
+  let view: Composer | undefined = $state()
 
   $effect(() => {
-    draftKey?.set({d, title, location, start, end, content})
+    const {text, entities, attachments} = $composer
+
+    draftKey?.set({d, title, location, start, end, content: {text, entities, attachments}})
   })
 </script>
 
@@ -165,15 +164,20 @@
       {/snippet}
       {#snippet input()}
         <div class="relative z-feature flex gap-2">
-          <div class="input-editor grow overflow-hidden">
-            <EditorContent {editor} />
+          <div class="input-editor min-w-0 grow">
+            <Composer
+              bind:this={view}
+              {composer}
+              {url}
+              class="composer-input"
+              submitKeys={submitOnModEnter(submit)} />
           </div>
           <Button
             data-tip="Add an image"
             class="button button-neutral button-input tip"
             onclick={selectFiles}
             disabled={$loading}>
-            {#if $uploading}
+            {#if uploading}
               <Spinner size="xs" />
             {:else}
               <Icon icon={GallerySend} />
@@ -207,8 +211,8 @@
       <Icon icon={AltArrowLeft} />
       Go back
     </Button>
-    <PublishButton onPublish={submit} disabled={$uploading || $loading}>
-      <Spinner loading={$uploading || $loading}>Save Event</Spinner>
+    <PublishButton onPublish={submit} disabled={uploading || failed || $loading}>
+      <Spinner loading={uploading || $loading}>Save Event</Spinner>
     </PublishButton>
   </ModalFooter>
 </Modal>

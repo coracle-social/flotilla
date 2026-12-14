@@ -235,71 +235,8 @@ body.keyboard-open .hide-on-keyboard {
    These stay unlayered. Every library here ships its own stylesheet outside any
    cascade layer, and an unlayered rule beats a layered one whatever the
    specificity, so a layered override would lose to the default it overrides.
-   @welshman/editor sets `.tiptap {min-height: 0}`, which beats a layered
-   `.note-editor .tiptap`. Our own classes go in @layer components, in the file
-   that owns them.
+   Our own classes go in @layer components, in the file that owns them.
    ---------------------------------------------------------------------------- */
-
-/* tiptap editor */
-.input-editor,
-.note-editor {
-  @apply -m-1 p-1;
-}
-.chat-editor {
-  @apply -my-1 p-1;
-}
-.tiptap {
-  --tiptap-object-bg: var(--surface-more);
-  --tiptap-object-fg: var(--content);
-  --tiptap-active-bg: var(--primary);
-  --tiptap-active-fg: var(--primary-content);
-  @apply min-h-10 overflow-y-auto px-4 py-2;
-  max-height: 350px;
-}
-.tiptap-suggestions {
-  --tiptap-object-bg: var(--surface);
-  --tiptap-object-fg: var(--content);
-  --tiptap-active-bg: var(--surface-more);
-  --tiptap-active-fg: var(--content);
-}
-.tiptap-suggestions__item {
-  border-left: 2px solid var(--surface);
-}
-.tiptap-suggestions__selected {
-  border-left-color: var(--primary);
-}
-.tiptap p.is-editor-empty:first-child::before {
-  @apply opacity-40;
-}
-.chat-editor .tiptap {
-  @apply bg-surface rounded-3xl;
-  border: var(--border-thin) solid var(--line);
-}
-.chat-editor .tiptap:focus-within {
-  border-color: var(--primary);
-}
-.chat-editor .tiptap p.is-editor-empty:first-child::before {
-  @apply text-content-subtle opacity-100;
-}
-.note-editor .tiptap {
-  @apply bg-surface block h-auto min-h-32 w-full rounded-2xl;
-  border: var(--border-thin) solid var(--line);
-  padding: 0.65rem;
-  padding-bottom: 1.5rem;
-}
-/* the full-page article composer gets a taller writing surface than the note editor's default */
-.article-editor .tiptap {
-  @apply min-h-96;
-  max-height: none;
-}
-.article-editor .tiptap p.is-editor-empty:first-child::before {
-  @apply text-content-muted opacity-100;
-}
-.input-editor .tiptap {
-  @apply bg-surface block h-auto rounded-2xl;
-  border: var(--border-thin) solid var(--line);
-  padding: 0.65rem;
-}
 
 /* @svelte-plugins/datepicker — the library declares its variables on :root,
    where chained var() references resolve immediately, and our theme tokens

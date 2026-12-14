@@ -84,7 +84,7 @@ unrelated to flotilla's `@app/*`. App modules use it freely, for example `naviga
 
 ## `src/app` by directory
 
-`src/app/components` is flat except for `hosting/`, `editor/` and `flows/`. `editor/` is flotilla's `@welshman/editor` setup (`makeEditor.ts`, mounted by `EditorContent.svelte`), with its suggestion rows and node views. `flows/` holds the UI that several components share or that a route or the root layout starts: `share.ts` (sharing an event, native shares and the Android share intent), `quotes.ts` (`goToQuote`, `quoteEvent`), `messages.ts` (`openMessages`, which asks for messaging relays first), `readAloud.ts` (`readEventAloud`, which asks to leave a call first) and `deepLinks.ts`. It also holds the CSS families for app
+`src/app/components` is flat except for `hosting/`, `editor/` and `flows/`. `editor/` binds `lib/editor` to the app: `makeComposer` (`composer.ts`) with names, uploads, searches and mention linking, drawn by `Composer.svelte` with its popup, cards and suggestion rows, and the article toolbar. `flows/` holds the UI that several components share or that a route or the root layout starts: `share.ts` (sharing an event, native shares and the Android share intent), `quotes.ts` (`goToQuote`, `quoteEvent`), `messages.ts` (`openMessages`, which asks for messaging relays first), `readAloud.ts` (`readEventAloud`, which asks to leave a call first) and `deepLinks.ts`. It also holds the CSS families for app
 concepts (`conversation.css`, `room.css`, `role-badge.css`, `space-menu.css`), which
 `src/app.css` imports. `flotilla-views` covers component conventions.
 

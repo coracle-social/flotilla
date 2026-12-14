@@ -66,6 +66,7 @@ export {
   composerAddButton,
   composerDisabled,
   composerEnabled,
+  composerMarks,
   dialog,
   emojiButton,
   homeFeedFilter,

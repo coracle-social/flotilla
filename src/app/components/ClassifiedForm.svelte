@@ -1,8 +1,10 @@
 <script lang="ts">
   import type {Snippet} from "svelte"
   import cx from "classnames"
-  import {removeUndefined, randomId, uniq, toggle} from "@welshman/lib"
+  import {removeUndefined, randomId, uniq, toggle, without} from "@welshman/lib"
+  import {tagValues, topicTags} from "@welshman/util"
   import {Classified} from "@welshman/domain"
+  import {hasFailedUpload, isUploading, submitOnModEnter, toEvent, type Draft} from "@lib/editor"
   import {isMobile} from "@lib/html"
   import {normalizeTopic} from "@lib/util"
   import {SUGGESTED_TOPICS} from "@app/areas/spaces/classifieds"
@@ -17,11 +19,12 @@
   import ImagesInput from "@lib/components/ImagesInput.svelte"
   import CurrencyInput from "@app/components/CurrencyInput.svelte"
   import TopicMultiSelect from "@app/components/TopicMultiSelect.svelte"
-  import EditorContent from "@app/components/editor/EditorContent.svelte"
+  import Composer from "@app/components/editor/Composer.svelte"
   import {writer} from "@app/core/domain"
   import {pushToast} from "@app/navigation/toast"
   import PublishButton from "@app/components/PublishButton.svelte"
-  import {makeEditor} from "@app/components/editor/makeEditor"
+  import {makeComposer} from "@app/components/editor/composer"
+  import {resolveMentions} from "@app/components/editor/mentions"
   import {DraftKey} from "@app/tools/drafts"
   import {compressFileForUpload, uploadFile} from "@app/tools/uploads"
   import {PublishBuilder} from "@app/tools/publish"
@@ -30,7 +33,7 @@
   type Values = {
     d: string
     title: string
-    content: string | object
+    content: Draft
     price: number
     currency: string
     images: (string | File)[]
@@ -56,11 +59,20 @@
     initialValues = draftKey.get()
   }
 
+  const composer = makeComposer({url, draft: initialValues?.content})
+
+  const uploading = $derived(isUploading($composer))
+  const failed = $derived(hasFailedUpload($composer))
+
   const back = () => history.back()
 
   const {loading, submit} = trackSubmit(
     () => "Failed to publish your listing.",
     async (scheduleAt?: number) => {
+      if (uploading || failed) {
+        return
+      }
+
       if (!title) {
         return pushToast({
           theme: "error",
@@ -68,10 +80,10 @@
         })
       }
 
-      const ed = await editor
-      const content = ed.getText({blockSeparator: "\n"}).trim()
+      const {content, tags} = toEvent(resolveMentions(composer.getDraft()))
+      const contentTopics = tagValues(topicTags("t"), tags)
 
-      if (!content.trim()) {
+      if (!content) {
         return pushToast({
           theme: "error",
           message: "Please provide a description for your listing.",
@@ -106,9 +118,9 @@
         .setSummary(content)
         .setPrice(price, currency)
         .setStatus(status)
-        .setTopics(topics)
+        .setTopics(without(contentTopics, topics))
         .setImages(imageUrls)
-        .addTags(...ed.storage.nostr.getEditorTags())
+        .addTags(...tags)
 
       const publication = await new PublishBuilder(eventWriter)
         .schedule(scheduleAt)
@@ -134,20 +146,24 @@
   let currency = $state(initialValues?.currency ?? "SAT")
   let images = $state(initialValues?.images ?? [])
   let topics = $state(uniq(removeUndefined(initialValues?.topics?.map(normalizeTopic) ?? [])))
-  let content = $state(initialValues?.content ?? "")
-
-  const onChange = (json: object) => {
-    content = json
-  }
 
   const toggleTopic = (topic: string) => () => {
     topics = toggle(topic, topics)
   }
 
-  const editor = makeEditor({url, submit, onChange, content})
-
   $effect(() => {
-    draftKey?.set({d, title, status, price, currency, images, topics, content})
+    const {text, entities, attachments} = $composer
+
+    draftKey?.set({
+      d,
+      title,
+      status,
+      price,
+      currency,
+      images,
+      topics,
+      content: {text, entities, attachments},
+    })
   })
 </script>
 
@@ -176,8 +192,12 @@
           <p>Description*</p>
         {/snippet}
         {#snippet input()}
-          <div class="note-editor grow overflow-hidden">
-            <EditorContent {editor} />
+          <div class="note-editor">
+            <Composer
+              {composer}
+              {url}
+              class="composer-note"
+              submitKeys={submitOnModEnter(submit)} />
           </div>
         {/snippet}
       </Field>
@@ -245,7 +265,7 @@
       <Icon icon={AltArrowLeft} />
       Go back
     </Button>
-    <PublishButton onPublish={submit} disabled={$loading}>
+    <PublishButton onPublish={submit} disabled={uploading || failed || $loading}>
       <Spinner loading={$loading}>Save Listing</Spinner>
     </PublishButton>
   </ModalFooter>

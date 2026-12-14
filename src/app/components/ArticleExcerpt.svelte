@@ -17,5 +17,5 @@
 {#if summary}
   <p class="line-clamp-3 text-content-muted">{summary}</p>
 {:else if event.content}
-  <ContentMarkdown {event} class="content-markdown--excerpt" />
+  <ContentMarkdown content={event.content} class="content-markdown--excerpt" />
 {/if}

@@ -1,8 +1,8 @@
 <script lang="ts">
-  import {writable} from "svelte/store"
   import {now} from "@welshman/lib"
   import {toMsats} from "@welshman/util"
   import {ZapGoal} from "@welshman/domain"
+  import {hasFailedUpload, isUploading, submitOnModEnter, toEvent, type Draft} from "@lib/editor"
   import {isMobile} from "@lib/html"
   import Paperclip from "@assets/icons/paperclip-2.svg?dataurl"
   import Bolt from "@assets/icons/bolt.svg?dataurl"
@@ -20,11 +20,12 @@
   import ModalFooter from "@lib/components/ModalFooter.svelte"
   import Modal from "@lib/components/Modal.svelte"
   import ModalBody from "@lib/components/ModalBody.svelte"
-  import EditorContent from "@app/components/editor/EditorContent.svelte"
+  import Composer from "@app/components/editor/Composer.svelte"
   import {writer} from "@app/core/domain"
   import {pushToast} from "@app/navigation/toast"
   import PublishButton from "@app/components/PublishButton.svelte"
-  import {makeEditor} from "@app/components/editor/makeEditor"
+  import {makeComposer} from "@app/components/editor/composer"
+  import {resolveMentions} from "@app/components/editor/mentions"
   import {DraftKey} from "@app/tools/drafts"
   import {compressFileForUpload, uploadFile} from "@app/tools/uploads"
   import {PublishBuilder} from "@app/tools/publish"
@@ -32,7 +33,7 @@
 
   type Values = {
     title: string
-    content: string | object
+    content: Draft
     amount: number
     images: (string | File)[]
     closedAt?: number
@@ -50,16 +51,19 @@
 
   const initialValues = draftKey.get()
 
-  const uploading = writable(false)
+  const composer = makeComposer({url, draft: initialValues?.content})
+
+  const uploading = $derived(isUploading($composer))
+  const failed = $derived(hasFailedUpload($composer))
 
   const back = () => history.back()
 
-  const selectFiles = () => editor.then(ed => ed.commands.selectFiles())
+  const selectFiles = () => view?.pickFiles()
 
   const {loading, submit} = trackSubmit(
     () => "Failed to create your funding goal.",
     async (scheduleAt?: number) => {
-      if ($uploading) {
+      if (uploading || failed) {
         return
       }
 
@@ -70,10 +74,9 @@
         })
       }
 
-      const ed = await editor
-      const content = ed.getText({blockSeparator: "\n"}).trim()
+      const {content, tags} = toEvent(resolveMentions(composer.getDraft()))
 
-      if (!content.trim()) {
+      if (!content) {
         return pushToast({
           theme: "error",
           message: "Please provide details about your funding goal.",
@@ -106,7 +109,7 @@
         .setSummary(content)
         .setAmount(toMsats(amount))
         .setUrls([url])
-        .addTags(...ed.storage.nostr.getEditorTags())
+        .addTags(...tags)
 
       if (imageUrl) {
         eventWriter.setImage(imageUrl)
@@ -135,25 +138,14 @@
 
   let title = $state(initialValues?.title ?? "")
   let amount = $state(initialValues?.amount ?? 1000)
-  let content = $state(initialValues?.content ?? "")
   let images = $state(initialValues?.images ?? [])
   let closedAt: number | undefined = $state(initialValues?.closedAt)
-
-  const onChange = (json: object) => {
-    content = json
-  }
-
-  const editor = makeEditor({
-    url,
-    submit,
-    uploading,
-    onChange,
-    placeholder: "What's on your mind?",
-    content,
-  })
+  let view: Composer | undefined = $state()
 
   $effect(() => {
-    draftKey.update({title, content, amount, images, closedAt})
+    const {text, entities, attachments} = $composer
+
+    draftKey.update({title, content: {text, entities, attachments}, amount, images, closedAt})
   })
 </script>
 
@@ -186,8 +178,14 @@
             <p>Details*</p>
           {/snippet}
           {#snippet input()}
-            <div class="note-editor grow overflow-hidden">
-              <EditorContent {editor} />
+            <div class="note-editor">
+              <Composer
+                bind:this={view}
+                {composer}
+                {url}
+                class="composer-note"
+                placeholder="What's on your mind?"
+                submitKeys={submitOnModEnter(submit)} />
             </div>
           {/snippet}
         </Field>
@@ -196,7 +194,7 @@
           class="tip tip-left absolute bottom-1 right-2"
           onclick={selectFiles}
           disabled={$loading}>
-          {#if $uploading}
+          {#if uploading}
             <Spinner size="xs" />
           {:else}
             <Icon icon={Paperclip} size={3} />
@@ -252,7 +250,7 @@
       <Icon icon={AltArrowLeft} />
       Go back
     </Button>
-    <PublishButton onPublish={submit} disabled={$uploading || $loading}>
+    <PublishButton onPublish={submit} disabled={uploading || failed || $loading}>
       <Spinner loading={$loading}>Create Goal</Spinner>
     </PublishButton>
   </ModalFooter>

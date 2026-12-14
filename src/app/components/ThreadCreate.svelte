@@ -1,6 +1,13 @@
 <script lang="ts">
-  import {writable} from "svelte/store"
   import {Thread} from "@welshman/domain"
+  import {
+    fromEvent,
+    hasFailedUpload,
+    isUploading,
+    submitOnModEnter,
+    toEvent,
+    type Draft,
+  } from "@lib/editor"
   import {isMobile} from "@lib/html"
   import Paperclip from "@assets/icons/paperclip-2.svg?dataurl"
   import AltArrowLeft from "@assets/icons/alt-arrow-left.svg?dataurl"
@@ -14,11 +21,12 @@
   import ModalFooter from "@lib/components/ModalFooter.svelte"
   import Modal from "@lib/components/Modal.svelte"
   import ModalBody from "@lib/components/ModalBody.svelte"
-  import EditorContent from "@app/components/editor/EditorContent.svelte"
+  import Composer from "@app/components/editor/Composer.svelte"
   import ThreadSuggestions from "@app/components/ThreadSuggestions.svelte"
   import {writer} from "@app/core/domain"
   import {DraftKey} from "@app/tools/drafts"
-  import {makeEditor} from "@app/components/editor/makeEditor"
+  import {makeComposer} from "@app/components/editor/composer"
+  import {resolveMentions} from "@app/components/editor/mentions"
   import {displayRoom} from "@app/areas/spaces/rooms"
   import PublishButton from "@app/components/PublishButton.svelte"
   import {pushToast} from "@app/navigation/toast"
@@ -26,7 +34,7 @@
   import {trackSubmit} from "@app/components/flows/submit"
 
   type Values = {
-    content?: string | object
+    content?: Draft
     title?: string
     h?: string
   }
@@ -35,7 +43,7 @@
     url: string
     h?: string
     shareToChat?: boolean
-    initialValues?: Values
+    initialValues?: Pick<Values, "title" | "h"> & {content?: string}
   }
 
   const {url, h, shareToChat = false, initialValues}: Props = $props()
@@ -43,18 +51,24 @@
   const draft = draftKey.get()
   const room = h ?? initialValues?.h ?? draft?.h ?? ""
 
-  const uploading = writable(false)
+  const composer = makeComposer({
+    url,
+    draft: initialValues?.content
+      ? fromEvent({content: initialValues.content, tags: []})
+      : draft?.content,
+  })
 
-  const editorText = writable("")
+  const uploading = $derived(isUploading($composer))
+  const failed = $derived(hasFailedUpload($composer))
 
   const back = () => history.back()
 
-  const selectFiles = () => editor.then(ed => ed.commands.selectFiles())
+  const selectFiles = () => view?.pickFiles()
 
   const {loading, submit} = trackSubmit(
     () => "Failed to create your thread.",
     async (scheduleAt?: number) => {
-      if ($uploading) {
+      if (uploading || failed) {
         return
       }
 
@@ -65,8 +79,7 @@
         })
       }
 
-      const ed = await editor
-      const content = ed.getText({blockSeparator: "\n"}).trim()
+      const {content, tags} = toEvent(resolveMentions(composer.getDraft()))
 
       if (!content) {
         return pushToast({
@@ -78,7 +91,7 @@
       const eventWriter = writer(Thread)
         .setContent(content)
         .setTitle(title)
-        .addTags(...ed.storage.nostr.getEditorTags())
+        .addTags(...tags)
 
       const publication = await new PublishBuilder(eventWriter)
         .schedule(scheduleAt)
@@ -98,24 +111,12 @@
   )
 
   let title = $state(initialValues?.title ?? draft?.title ?? "")
-  let content = $state(initialValues?.content ?? draft?.content ?? "")
-
-  const onChange = (json: object) => {
-    content = json
-  }
-
-  const editor = makeEditor({
-    url,
-    submit,
-    uploading,
-    onChange,
-    text: editorText,
-    placeholder: "What's on your mind?",
-    content,
-  })
+  let view: Composer | undefined = $state()
 
   $effect(() => {
-    draftKey.update({title, content, h: room})
+    const {text, entities, attachments} = $composer
+
+    draftKey.update({title, content: {text, entities, attachments}, h: room})
   })
 </script>
 
@@ -149,8 +150,14 @@
           <p>Message*</p>
         {/snippet}
         {#snippet input()}
-          <div class="note-editor grow overflow-hidden">
-            <EditorContent {editor} />
+          <div class="note-editor">
+            <Composer
+              bind:this={view}
+              {composer}
+              {url}
+              class="composer-note"
+              placeholder="What's on your mind?"
+              submitKeys={submitOnModEnter(submit)} />
           </div>
         {/snippet}
       </Field>
@@ -159,21 +166,21 @@
         class="tip tip-left absolute bottom-1 right-2"
         onclick={selectFiles}
         disabled={$loading}>
-        {#if $uploading}
+        {#if uploading}
           <Spinner size="xs" />
         {:else}
           <Icon icon={Paperclip} size={3} />
         {/if}
       </Button>
     </div>
-    <ThreadSuggestions {url} query={`${title}\n${$editorText}`} />
+    <ThreadSuggestions {url} query={`${title}\n${$composer.text}`} />
   </ModalBody>
   <ModalFooter>
     <Button class="button button-link" onclick={back} disabled={$loading}>
       <Icon icon={AltArrowLeft} />
       Go back
     </Button>
-    <PublishButton onPublish={submit} disabled={$uploading || $loading}>
+    <PublishButton onPublish={submit} disabled={uploading || failed || $loading}>
       <Spinner loading={$loading}>Create Thread</Spinner>
     </PublishButton>
   </ModalFooter>

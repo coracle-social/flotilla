@@ -15,7 +15,6 @@ const packages = [
   'app',
   'content',
   'domain',
-  'editor',
   'feeds',
   'lib',
   'net',
@@ -41,7 +40,6 @@ const links = packages
 
 // Other packages worth linking now and then:
 //   '@pomade/core': link:../pomade/packages/core
-//   nostr-editor: link:../nostr-editor
 //   nostr-signer-capacitor-plugin: link:../nostr-signer-capacitor-plugin
 
 fs.writeFileSync(file, workspace.replace(/^overrides:$/m, `overrides:\n${links}`))

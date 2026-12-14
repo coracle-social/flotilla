@@ -62,7 +62,10 @@ export const settingRow = (page: Page, label: string) =>
 export const settingToggle = (page: Page, label: string) =>
   settingRow(page, label).getByRole("checkbox")
 
-export const composer = (page: Page) => page.locator(".chat-editor [contenteditable=true]")
+export const composer = (page: Page) => page.locator(".chat-editor textarea")
+
+// The textarea can't style its own text, so entities are marked in an overlay laid out the same way under it.
+export const composerMarks = (page: Page) => page.locator(".chat-editor .composer-overlay mark")
 
 // Only the conversation composer has a disabled state; a room's is usable as soon as it renders.
 export const composerEnabled = (page: Page) =>
@@ -115,9 +118,8 @@ export const chatList = (page: Page) => page.locator(".secondary-nav .overflow-a
 // One conversation in the sidebar list is one button; nothing inside it is one.
 export const chatItems = (page: Page) => chatList(page).locator("button")
 
-// The comment and thread composers are rich text rather than chat editors.
-export const noteEditor = (scope: Locator | Page) =>
-  scope.locator(".note-editor [contenteditable=true]")
+// The composer in a form, such as a post, a thread or a comment, rather than the one under a room.
+export const noteEditor = (scope: Locator | Page) => scope.locator(".note-editor textarea")
 
 // A date as the browser formatted it. The options mirror dateFormatter in @welshman/lib.
 export const longDate = (page: Page, seconds: number) =>

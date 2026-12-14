@@ -58,7 +58,7 @@ const startConversation = async (page: Page, people: {term: string; user: TestUs
   await expect(page.getByRole("heading", {name: "Start a Conversation"})).toBeVisible()
 
   for (const {term, user} of people) {
-    const suggestion = page.locator(`.tiptap-suggestions__item[aria-label="${user.pubkey}"]`)
+    const suggestion = page.locator(`.suggestions__item[aria-label="${user.pubkey}"]`)
 
     // The suggestion list is rebuilt off the term changing, so a term arriving at once is matched once.
     await page
@@ -331,7 +331,7 @@ test("US-035 reply to, edit, and react to a direct message", async ({seed, as}) 
   await alice.getByRole("button", {name: "More Options"}).click()
   await alice.getByRole("button", {name: "Edit Message"}).click()
 
-  await expect(composer(alice)).toContainText("first attempt")
+  await expect(composer(alice)).toHaveValue(/first attempt/)
 
   await composer(alice).press("ControlOrMeta+a")
   await sendDm(alice, "second attempt")

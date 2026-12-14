@@ -142,6 +142,10 @@ export const publishRoomQuote = async ({
   return new PublishBuilder(eventWriter).toSpace(url).toRoom(h).withDelay(delay).publish()
 }
 
+// NIP-22 reads a comment's lowercase a tag as its parent, so an address the content cites goes in a q tag.
+export const citeAddresses = (tags: string[][]) =>
+  tags.map(([name, ...rest]) => (name === "a" ? ["q", ...rest] : [name, ...rest]))
+
 export const publishComment = async ({
   url,
   event,
@@ -155,7 +159,7 @@ export const publishComment = async ({
 }) => {
   const eventWriter = writer(Comment)
     .setContent(content)
-    .addTags(...tags)
+    .addTags(...citeAddresses(tags))
     .setRootFromEvent(event)
     .setParentFromEvent(parent)
 

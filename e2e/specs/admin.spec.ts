@@ -184,7 +184,7 @@ test("US-093 create roles and assign them", async ({seed, as}) => {
   const addMembers = dialog(admin, "Add to Bosun")
 
   await addMembers.getByPlaceholder("Search for profiles or paste a pubkey...").fill("Bob")
-  await admin.locator(".tiptap-suggestions").getByRole("button", {name: users.bob.pubkey}).click()
+  await admin.locator(".suggestions").getByRole("button", {name: users.bob.pubkey}).click()
   await addMembers.getByRole("button", {name: "Save changes"}).click()
 
   await expect(admin.getByRole("alert")).toContainText("Members assigned!")
@@ -263,7 +263,7 @@ test("US-094 invite people to a space", async ({seed, as}) => {
   const addMembers = dialog(page, "Add Members")
 
   await addMembers.getByPlaceholder("Search for profiles or paste a pubkey...").fill("Nadia")
-  await page.locator(".tiptap-suggestions").getByRole("button", {name: newcomer.pubkey}).click()
+  await page.locator(".suggestions").getByRole("button", {name: newcomer.pubkey}).click()
   await addMembers.getByRole("button", {name: "Save", exact: true}).click()
 
   await expect(page.getByRole("alert")).toContainText("Members have successfully been added!")

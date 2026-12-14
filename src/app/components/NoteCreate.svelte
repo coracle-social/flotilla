@@ -1,6 +1,13 @@
 <script lang="ts">
-  import {writable} from "svelte/store"
   import {Note} from "@welshman/domain"
+  import {
+    fromEvent,
+    hasFailedUpload,
+    isUploading,
+    submitOnModEnter,
+    toEvent,
+    type Draft,
+  } from "@lib/editor"
   import {isMobile} from "@lib/html"
   import Paperclip from "@assets/icons/paperclip-2.svg?dataurl"
   import AltArrowLeft from "@assets/icons/alt-arrow-left.svg?dataurl"
@@ -13,54 +20,52 @@
   import ModalTitle from "@lib/components/ModalTitle.svelte"
   import ModalSubtitle from "@lib/components/ModalSubtitle.svelte"
   import ModalFooter from "@lib/components/ModalFooter.svelte"
-  import EditorContent from "@app/components/editor/EditorContent.svelte"
+  import Composer from "@app/components/editor/Composer.svelte"
   import {writer} from "@app/core/domain"
   import {DraftKey} from "@app/tools/drafts"
-  import {makeEditor} from "@app/components/editor/makeEditor"
+  import {makeComposer} from "@app/components/editor/composer"
+  import {resolveMentions} from "@app/components/editor/mentions"
   import {pushToast} from "@app/navigation/toast"
   import {openEventNote} from "@app/navigation/overlays"
   import PublishButton from "@app/components/PublishButton.svelte"
   import {PublishBuilder} from "@app/tools/publish"
   import {trackSubmit} from "@app/components/flows/submit"
 
-  type Values = {
-    content?: string | object
-  }
-
   type Props = {
-    initialValues?: Values
+    initialValues?: {content: string}
   }
 
   const {initialValues}: Props = $props()
 
-  const draftKey = new DraftKey<Values>("note")
-  const draft = draftKey.get()
+  const draftKey = new DraftKey<Draft>("note")
 
-  const uploading = writable(false)
+  const composer = makeComposer({
+    draft: initialValues ? fromEvent({content: initialValues.content, tags: []}) : draftKey.get(),
+  })
 
-  const empty = writable(true)
+  const uploading = $derived(isUploading($composer))
+  const failed = $derived(hasFailedUpload($composer))
 
   const back = () => history.back()
 
-  const selectFiles = () => editor.then(ed => ed.commands.selectFiles())
+  const selectFiles = () => view?.pickFiles()
 
   const {loading, submit} = trackSubmit(
     () => "Failed to post.",
     async (scheduleAt?: number) => {
-      if ($uploading) {
+      if (uploading || failed) {
         return
       }
 
-      const ed = await editor
-      const text = ed.getText({blockSeparator: "\n"}).trim()
+      const {content, tags} = toEvent(resolveMentions(composer.getDraft()))
 
-      if (!text) {
+      if (!content) {
         return pushToast({theme: "error", message: "Please write something first."})
       }
 
       const eventWriter = writer(Note)
-        .setContent(text)
-        .addTags(...ed.storage.nostr.getEditorTags())
+        .setContent(content)
+        .addTags(...tags)
 
       const publication = await new PublishBuilder(eventWriter).schedule(scheduleAt).publish()
       const error = await publication.getFatalError()
@@ -80,23 +85,12 @@
     },
   )
 
-  let content = $state(initialValues?.content ?? draft?.content ?? "")
-
-  const onChange = (json: object) => {
-    content = json
-  }
-
-  const editor = makeEditor({
-    submit,
-    empty,
-    uploading,
-    onChange,
-    content,
-    placeholder: "What's on your mind?",
-  })
+  let view: Composer | undefined = $state()
 
   $effect(() => {
-    draftKey.update({content})
+    const {text, entities, attachments} = $composer
+
+    draftKey.set({text, entities, attachments})
   })
 </script>
 
@@ -107,15 +101,21 @@
       <ModalSubtitle>Broadcast to the wider network.</ModalSubtitle>
     </ModalHeader>
     <div class="relative">
-      <div class="note-editor grow overflow-hidden">
-        <EditorContent autofocus={!isMobile} {editor} />
+      <div class="note-editor">
+        <Composer
+          bind:this={view}
+          {composer}
+          class="composer-note"
+          placeholder="What's on your mind?"
+          autofocus={!isMobile}
+          submitKeys={submitOnModEnter(submit)} />
       </div>
       <Button
         data-tip="Add an image"
         class="tip tip-left absolute bottom-1 right-2"
         onclick={selectFiles}
         disabled={$loading}>
-        {#if $uploading}
+        {#if uploading}
           <Spinner size="xs" />
         {:else}
           <Icon icon={Paperclip} size={3} />
@@ -128,7 +128,9 @@
       <Icon icon={AltArrowLeft} />
       Go back
     </Button>
-    <PublishButton onPublish={submit} disabled={$uploading || $loading || $empty}>
+    <PublishButton
+      onPublish={submit}
+      disabled={uploading || failed || $loading || !$composer.text.trim()}>
       <Spinner loading={$loading}>Post</Spinner>
     </PublishButton>
   </ModalFooter>

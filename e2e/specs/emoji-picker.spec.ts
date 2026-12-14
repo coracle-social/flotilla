@@ -28,21 +28,9 @@ test("composer inserts emoji and kaomoji at the caret and closes the popover", a
   await editor.click()
   await editor.pressSequentially("Hello world")
 
-  await editor.evaluate(node => {
-    const paragraph = node.querySelector("p")
-    const textNode = paragraph?.firstChild
-
-    if (!(textNode instanceof Text)) {
-      return
-    }
-
-    const range = document.createRange()
-    range.setStart(textNode, "Hello ".length)
-    range.collapse(true)
-    const selection = window.getSelection()
-    selection?.removeAllRanges()
-    selection?.addRange(range)
-  })
+  await editor.evaluate((node: HTMLTextAreaElement) =>
+    node.setSelectionRange("Hello ".length, "Hello ".length),
+  )
 
   const shell = await openComposerEmojiPicker(alice)
   const picker = shell.locator("emoji-picker")
@@ -55,7 +43,7 @@ test("composer inserts emoji and kaomoji at the caret and closes the popover", a
 
   await expect(shell).toHaveCount(0)
   await expect(editor).toBeFocused()
-  await expect(editor).toHaveText("Hello 😀world")
+  await expect(editor).toHaveValue("Hello 😀world")
 
   const kaomojiShell = await openComposerEmojiPicker(alice)
 
@@ -64,5 +52,5 @@ test("composer inserts emoji and kaomoji at the caret and closes the popover", a
 
   await expect(kaomojiShell).toHaveCount(0)
   await expect(editor).toBeFocused()
-  await expect(editor).toContainText("¯\\_(ツ)_/¯")
+  await expect(editor).toHaveValue(/¯\\_\(ツ\)_\/¯/)
 })

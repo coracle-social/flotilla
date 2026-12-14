@@ -53,7 +53,7 @@
     eventToEdit = undefined
   }
 
-  const onEscape = () => {
+  const clear = () => {
     clearParent()
     clearShare()
     clearEventToEdit()
@@ -62,16 +62,17 @@
   const onEditPrevious = () => ifLet(messages.find(canEdit), edit)
 
   const submit = async ({content, tags, scheduleAt}: ComposeValues) => {
-    // An edit that changes nothing is just a dismissal
-    if (eventToEdit?.content === content) {
-      clearEventToEdit()
-    } else if (content || sharedEvent) {
-      await onSubmit({content, tags, scheduleAt, parent, share: sharedEvent, edit: eventToEdit})
+    if (content || sharedEvent) {
+      const values = {content, tags, scheduleAt, parent, share: sharedEvent, edit: eventToEdit}
 
-      // Only once it's sent, so a failure leaves the reply or edit in place to try again.
-      clearParent()
-      clearShare()
-      clearEventToEdit()
+      // The schedule dialog stays open when it fails, so the reply or edit stays for another try.
+      if (scheduleAt) {
+        await onSubmit(values)
+        clear()
+      } else {
+        clear()
+        await onSubmit(values)
+      }
     }
   }
 
@@ -82,15 +83,8 @@
 
   const sharedEvent = $derived(share?.type === "event" ? share.value : undefined)
 
-  const initialValues = $derived.by((): Maybe<Share> => {
-    if (eventToEdit) {
-      return {type: "text", value: eventToEdit.content}
-    }
-
-    if (share) {
-      return share
-    }
-  })
+  // The message being edited seeds the composer, so a share waits until the edit is done.
+  const initialValues = $derived(eventToEdit ? undefined : share)
 
   // Only the conversation a share was sent to takes it, including the one already on screen.
   $effect(() => {
@@ -112,13 +106,15 @@
     <ComposeEdit clear={clearEventToEdit} />
   {/if}
 </div>
-{#key initialValues}
+{#key eventToEdit ?? share}
   <Compose
     {...props}
     {initialValues}
+    edit={eventToEdit}
     {canSchedule}
-    {onEscape}
+    onEscape={clear}
     {onEditPrevious}
+    onUnchangedEdit={clearEventToEdit}
     onSubmit={submit}
     bind:this={compose} />
 {/key}

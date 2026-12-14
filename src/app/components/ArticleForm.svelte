@@ -1,11 +1,13 @@
 <script lang="ts" module>
+  import type {Draft} from "@lib/editor"
+
   export type Values = {
     d: string
     title: string
     summary: string
     image: string
     topics: string[]
-    content: string | object
+    content: Draft
     publishedAt?: number
   }
 </script>
@@ -13,14 +15,21 @@
 <script lang="ts">
   import {onMount} from "svelte"
   import type {Snippet} from "svelte"
-  import {writable} from "svelte/store"
   import {goto} from "$app/navigation"
-  import type {TextSerializer} from "@tiptap/core"
-  import {now, randomId} from "@welshman/lib"
-  import {getAddress} from "@welshman/util"
+  import {now, randomId, without} from "@welshman/lib"
+  import {getAddress, tagValues, topicTags} from "@welshman/util"
   import {Article} from "@welshman/domain"
+  import {
+    breakMarkdown,
+    embedImage,
+    formatOnKeys,
+    hasFailedUpload,
+    highlightMarkdown,
+    isUploading,
+    submitOnModEnter,
+    toEvent,
+  } from "@lib/editor"
   import {isMobile} from "@lib/html"
-  import Paperclip from "@assets/icons/paperclip-2.svg?dataurl"
   import DocumentText from "@assets/icons/document-text.svg?dataurl"
   import GallerySend from "@assets/icons/gallery-send.svg?dataurl"
   import CloseCircle from "@assets/icons/close-circle.svg?dataurl"
@@ -31,10 +40,13 @@
   import PageContent from "@lib/components/PageContent.svelte"
   import SpaceBar from "@app/components/SpaceBar.svelte"
   import TopicMultiSelect from "@app/components/TopicMultiSelect.svelte"
-  import EditorContent from "@app/components/editor/EditorContent.svelte"
+  import ContentMarkdown from "@app/components/ContentMarkdown.svelte"
+  import Composer from "@app/components/editor/Composer.svelte"
+  import ArticleToolbar from "@app/components/editor/ArticleToolbar.svelte"
   import {writer} from "@app/core/domain"
   import {DraftKey} from "@app/tools/drafts"
-  import {makeEditor} from "@app/components/editor/makeEditor"
+  import {makeComposer} from "@app/components/editor/composer"
+  import {resolveMentions} from "@app/components/editor/mentions"
   import PublishButton from "@app/components/PublishButton.svelte"
   import * as pages from "@app/navigation/pages"
   import {compressFileForUpload, uploadFile} from "@app/tools/uploads"
@@ -63,17 +75,21 @@
 
   const coverInputId = randomId()
 
-  const uploading = writable(false)
+  const composer = makeComposer({
+    url,
+    draft: initialValues?.content,
+    embed: embedImage,
+  })
+
+  const uploading = $derived(isUploading($composer))
+  const failed = $derived(hasFailedUpload($composer))
 
   const back = () => (url && !editing ? goto(pages.articles.path({url})) : history.back())
 
-  const selectFiles = () => editor.then(ed => ed.commands.selectFiles())
+  const getContent = () => toEvent(resolveMentions(composer.getDraft()))
 
-  // Markdown shows a bare url as a link, but an image an edit loaded already sits in markdown's syntax.
-  const serializeImage: TextSerializer = ({node, parent, index}) => {
-    const before = index > 0 ? (parent.child(index - 1).text ?? "") : ""
-
-    return before.endsWith("](") ? node.attrs.src : `![](${node.attrs.src})`
+  const togglePreview = () => {
+    preview = preview === undefined ? getContent().content : undefined
   }
 
   const clearCover = () => {
@@ -104,7 +120,7 @@
   const {loading, submit} = trackSubmit(
     () => "Failed to publish your article.",
     async (scheduleAt?: number) => {
-      if ($uploading || $uploadingCover) {
+      if (uploading || failed || $uploadingCover) {
         return
       }
 
@@ -115,10 +131,8 @@
         })
       }
 
-      const ed = await editor
-      const content = ed
-        .getText({blockSeparator: "\n", textSerializers: {image: serializeImage}})
-        .trim()
+      const {content, tags} = getContent()
+      const contentTopics = tagValues(topicTags("t"), tags)
 
       if (!content) {
         return pushToast({
@@ -131,9 +145,9 @@
         .setIdentifier(d)
         .setContent(content)
         .setTitle(title)
-        .setTopics(topics)
+        .setTopics(without(contentTopics, topics))
         .setPublishedAt(initialValues?.publishedAt ?? now())
-        .addTags(...ed.storage.nostr.getEditorTags())
+        .addTags(...tags)
 
       if (summary) {
         eventWriter.setSummary(summary)
@@ -185,23 +199,12 @@
   let summary = $state(initialValues?.summary ?? "")
   let image = $state(initialValues?.image ?? "")
   let topics = $state(initialValues?.topics ?? [])
-  let content = $state(initialValues?.content ?? "")
-
-  const onChange = (json: object) => {
-    content = json
-  }
-
-  const editor = makeEditor({
-    url,
-    submit,
-    uploading,
-    onChange,
-    placeholder: "Write your article...",
-    content,
-  })
+  let preview: string | undefined = $state()
 
   $effect(() => {
-    draftKey?.set({d, title, summary, image, topics, content})
+    const {text, entities, attachments} = $composer
+
+    draftKey?.set({d, title, summary, image, topics, content: {text, entities, attachments}})
   })
 </script>
 
@@ -216,7 +219,7 @@
     <PublishButton
       onPublish={submit}
       class="button-sm"
-      disabled={$uploading || $uploadingCover || $loading}>
+      disabled={uploading || failed || $uploadingCover || $loading}>
       <Spinner loading={$loading}>Publish</Spinner>
     </PublishButton>
   {/snippet}
@@ -267,21 +270,32 @@
         type="text"
         placeholder="Add a one line teaser for the article list" />
     </div>
-    <div class="relative">
-      <div class="article-editor note-editor">
-        <EditorContent {editor} />
+    <div class="flex flex-col gap-2">
+      <div class="flex items-center justify-between gap-2">
+        <ArticleToolbar {composer} disabled={preview !== undefined || $loading} />
+        <Button class="button button-ghost button-sm" onclick={togglePreview}>
+          {#if preview === undefined}
+            Preview
+          {:else}
+            Edit
+          {/if}
+        </Button>
       </div>
-      <Button
-        data-tip="Add an image"
-        class="tip tip-left absolute bottom-1 right-2"
-        onclick={selectFiles}
-        disabled={$loading}>
-        {#if $uploading}
-          <Spinner size="xs" />
-        {:else}
-          <Icon icon={Paperclip} size={3} />
-        {/if}
-      </Button>
+      {#if preview === undefined}
+        <Composer
+          {composer}
+          {url}
+          class="composer-article"
+          placeholder="Write your article..."
+          render={highlightMarkdown}
+          enter={breakMarkdown}
+          submitKeys={submitOnModEnter(submit)}
+          {@attach formatOnKeys(composer)} />
+      {:else}
+        <div class="composer composer-article composer-preview">
+          <ContentMarkdown content={preview} class="content-markdown--article" />
+        </div>
+      {/if}
     </div>
     <Field>
       {#snippet label()}

@@ -38,7 +38,44 @@ const getLayer = file => LAYERS.findIndex(([, prefix]) => file.startsWith(prefix
 const getArea = file =>
   file.startsWith("src/app/areas/") ? file.split("/")[3].replace(/\.ts$/, "") : undefined
 
+// lib/editor is written as a library that will move to welshman, so it imports only its own files and the app reaches it through its index.
+const EDITOR = "src/lib/editor/"
+
+// The packages the welshman package would depend on, and the ones its tests run with.
+const EDITOR_PACKAGES = new Set([
+  "@welshman/content",
+  "@welshman/lib",
+  "@welshman/store",
+  "@welshman/util",
+  "nostr-tools",
+])
+
+const EDITOR_TEST_PACKAGES = new Set(["vitest", "@playwright/test", "vite"])
+
+const isEditorTest = file =>
+  file.startsWith(EDITOR + "__tests__/") || file === EDITOR + "vitest.config.ts"
+
+// The resolver only finds files in the repository, so a package is checked by its name.
+const checkPackage = (from, specifier) => {
+  const parts = specifier.split("/")
+  const name = parts.slice(0, specifier.startsWith("@") ? 2 : 1).join("/")
+  const isAllowed =
+    EDITOR_PACKAGES.has(name) || (isEditorTest(from) && EDITOR_TEST_PACKAGES.has(name))
+
+  if (from.startsWith(EDITOR) && !specifier.startsWith(".") && !isAllowed) {
+    return `lib/editor imports ${name}, which isn't on its list of packages`
+  }
+}
+
 const checkImport = (from, to) => {
+  if (from.startsWith(EDITOR) && !to.startsWith(EDITOR)) {
+    return "lib/editor imports outside itself"
+  }
+
+  if (!from.startsWith(EDITOR) && to.startsWith(EDITOR) && to !== EDITOR + "index.ts") {
+    return "a file inside lib/editor is imported directly, not through its index"
+  }
+
   const fromLayer = getLayer(from)
   const toLayer = getLayer(to)
 
@@ -72,10 +109,11 @@ for (const file of walk(path.join(ROOT, "src"))) {
 
     for (const {fileName} of importedFiles) {
       const target = resolveImport(file, fileName)
-      const reason = target && checkImport(from, path.relative(ROOT, target))
+      const to = target ? path.relative(ROOT, target) : fileName
+      const reason = target ? checkImport(from, to) : checkPackage(from, fileName)
 
       if (reason) {
-        violations.push(`${from} -> ${path.relative(ROOT, target)} (${reason})`)
+        violations.push(`${from} -> ${to} (${reason})`)
       }
     }
   }

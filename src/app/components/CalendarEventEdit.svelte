@@ -1,6 +1,7 @@
 <script lang="ts">
   import type {TrustedEvent} from "@welshman/util"
   import {TimeEvent} from "@welshman/domain"
+  import {fromEvent} from "@lib/editor"
   import ModalHeader from "@lib/components/ModalHeader.svelte"
   import ModalTitle from "@lib/components/ModalTitle.svelte"
   import ModalSubtitle from "@lib/components/ModalSubtitle.svelte"
@@ -23,7 +24,7 @@
       location: timeEvent.location() ?? "",
       start: timeEvent.start(),
       end: timeEvent.end(),
-      content: timeEvent.content(),
+      content: fromEvent(event),
     },
   )
 </script>

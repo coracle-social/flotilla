@@ -54,16 +54,15 @@
   import * as nip19 from "nostr-tools/nip19"
   import {navigate} from "@app/navigation/navigate"
   import {removeUndefined, tryCatch} from "@welshman/lib"
-  import type {TrustedEvent} from "@welshman/util"
   import {fromNostrURI} from "@welshman/util"
   import {deriveDisplaysByPubkey} from "@app/tools/people/people"
 
   type Props = {
-    event: TrustedEvent
+    content: string
     class?: string
   }
 
-  const {event, class: className}: Props = $props()
+  const {content, class: className}: Props = $props()
 
   const entityPattern = /(nostr:)?n(event|ote|pub|profile|addr)\w{10,1000}/g
 
@@ -84,7 +83,7 @@
   // A display is bech32 until the profile arrives, and nothing would parse the markdown again.
   const mentionedPubkeys = $derived(
     removeUndefined(
-      Array.from(event.content.matchAll(entityPattern)).map(([match]) =>
+      Array.from(content.matchAll(entityPattern)).map(([match]) =>
         tryCatch(() => pubkeyFromEntity(fromNostrURI(match))),
       ),
     ),
@@ -106,7 +105,7 @@
     })
 
   const html = $derived(
-    DOMPurify.sanitize(marked.parse(linkEntities(event.content), {async: false}), SANITIZE_OPTIONS),
+    DOMPurify.sanitize(marked.parse(linkEntities(content), {async: false}), SANITIZE_OPTIONS),
   )
 
   // Entity links point at the app's own bech32 route, so route them rather than reloading.

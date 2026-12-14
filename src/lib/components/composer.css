@@ -1,0 +1,192 @@
+@layer components {
+  .note-editor,
+  .input-editor {
+    @apply -m-1 p-1;
+  }
+
+  .chat-editor {
+    @apply -my-1 p-1;
+  }
+
+  /* The field around a textarea composer, which draws the border the textarea and its overlay leave out. */
+  .composer {
+    @apply bg-surface;
+    border: var(--border-thin) solid var(--line);
+  }
+
+  .composer:focus-within {
+    @apply border-primary;
+    box-shadow:
+      0 0 0 4px color-mix(in srgb, var(--primary) 18%, transparent),
+      inset 0 2px 4px rgba(0, 0, 0, 0.04);
+  }
+
+  /* The overlay lays the text out exactly as the textarea does, so these apply to both. */
+  .composer-text {
+    @apply m-0 border-0;
+    font: inherit;
+    letter-spacing: inherit;
+    word-spacing: inherit;
+    tab-size: 4;
+    text-align: start;
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+    word-break: normal;
+    unicode-bidi: plaintext;
+  }
+
+  textarea.composer-text {
+    @apply relative block w-full resize-none overflow-y-auto bg-transparent outline-none;
+    z-index: 1;
+    color: inherit;
+    field-sizing: content;
+    max-height: 350px;
+
+    &::placeholder {
+      @apply text-content-subtle opacity-100;
+    }
+  }
+
+  .composer-overlay {
+    @apply pointer-events-none absolute overflow-hidden;
+    z-index: 0;
+    color: transparent;
+
+    mark {
+      @apply bg-surface-more;
+      color: transparent;
+      border-radius: 4px;
+      box-shadow: 0 0 0 2px var(--surface-more);
+    }
+  }
+
+  .composer-chat {
+    @apply rounded-3xl;
+
+    .composer-text {
+      @apply min-h-10 px-4 py-2;
+    }
+  }
+
+  .composer-note {
+    @apply rounded-2xl;
+
+    .composer-text {
+      @apply min-h-32;
+      padding: 0.65rem;
+      padding-bottom: 1.5rem;
+    }
+  }
+
+  .composer-input {
+    @apply rounded-2xl;
+
+    .composer-text {
+      @apply min-h-10;
+      padding: 0.65rem;
+    }
+  }
+
+  /* The overlay draws an article's markdown in colour, so the textarea shows only its caret, selection and placeholder. */
+  .composer-article {
+    @apply rounded-2xl;
+
+    .composer-text {
+      @apply min-h-96;
+      max-height: none;
+      padding: 0.65rem;
+      padding-bottom: 1.5rem;
+    }
+
+    textarea.composer-text {
+      caret-color: var(--content);
+      -webkit-text-fill-color: transparent;
+
+      &::placeholder {
+        -webkit-text-fill-color: currentColor;
+      }
+
+      &::selection {
+        background: color-mix(in srgb, var(--primary) 25%, transparent);
+      }
+    }
+
+    .composer-overlay {
+      color: var(--content);
+
+      mark {
+        color: inherit;
+      }
+    }
+  }
+
+  .composer-preview {
+    @apply min-h-96;
+    padding: 0.65rem;
+  }
+
+  /* Code and topics, in content and markdown alike. A code block spans the width of its lines, and a ring pads it and a topic without moving a glyph. */
+  .composer-overlay {
+    .content-code,
+    .md-code {
+      @apply bg-surface-more;
+      border-radius: 4px;
+    }
+
+    .content-codeblock,
+    .md-fenced {
+      @apply bg-surface-more block;
+      border-radius: 4px;
+      box-shadow: 0 0 0 4px var(--surface-more);
+    }
+
+    .content-topic,
+    .md-topic {
+      border-radius: 4px;
+      background: color-mix(in srgb, var(--primary) 20%, transparent);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 20%, transparent);
+    }
+  }
+
+  /* Markdown as highlightMarkdown marks it. A style may change colour, opacity, background and decoration, but nothing that moves a glyph, so bold is a stroke and italic a colour. */
+  .composer-overlay {
+    .md-mark,
+    .md-rule,
+    .md-info {
+      @apply text-content-subtle;
+    }
+
+    .md-list-mark,
+    .md-task {
+      @apply text-primary;
+      -webkit-text-stroke: 0.04em currentColor;
+    }
+
+    .md-heading,
+    .md-strong {
+      -webkit-text-stroke: 0.04em currentColor;
+    }
+
+    .md-em {
+      @apply text-secondary;
+    }
+
+    .md-strike {
+      @apply line-through;
+    }
+
+    .md-link,
+    .md-url {
+      @apply text-primary;
+    }
+
+    .md-link {
+      @apply underline;
+    }
+
+    .md-image,
+    .md-quote {
+      @apply text-content-muted;
+    }
+  }
+}

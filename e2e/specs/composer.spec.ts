@@ -7,6 +7,7 @@ import {
   chatPath,
   composer,
   composerAddButton,
+  composerMarks,
   composerEnabled,
   dialog,
   expect,
@@ -24,7 +25,7 @@ import {
   users,
 } from "../harness"
 
-const suggestions = (page: Page) => page.locator(".tiptap-suggestions__item")
+const suggestions = (page: Page) => page.locator(".suggestions__item")
 
 // The reply preview and the editing indicator are the same bordered strip, each with its own X.
 const banner = (page: Page, text: string) =>
@@ -97,7 +98,7 @@ test("US-056 autocomplete a mention or a room reference", async ({seed, as}) => 
 
   await suggestions(page).filter({hasText: "Bob Roberts"}).click()
 
-  const mention = editor.locator(".tiptap-object")
+  const mention = composerMarks(page)
 
   await expect(mention).toHaveText("@Bob Roberts")
 
@@ -115,7 +116,7 @@ test("US-056 autocomplete a mention or a room reference", async ({seed, as}) => 
 
   await suggestions(page).filter({hasText: "General"}).click()
 
-  await expect(editor.locator(".tiptap-object")).toContainText("General")
+  await expect(composerMarks(page)).toContainText("General")
 
   await editor.press("Enter")
 
@@ -164,7 +165,7 @@ test("US-057 attach and send an image", async ({seed, as}) => {
   await composer(alice).press("ControlOrMeta+a")
   await composer(alice).press("Backspace")
 
-  await expect(composer(alice)).not.toContainText("photo.gif")
+  await expect(composer(alice)).not.toHaveValue(/photo\.gif/)
   await expect(composerAddButton(alice)).toBeEnabled()
 
   await attachFile(alice, gifFile("photo.gif"))
@@ -174,7 +175,7 @@ test("US-057 attach and send an image", async ({seed, as}) => {
   blossom.release()
 
   await expect(sendButton(alice)).toBeEnabled()
-  await expect(composer(alice)).toContainText("photo.gif")
+  await expect(composer(alice)).toHaveValue(/photo\.gif/)
 
   await composer(alice).press("Enter")
 
@@ -191,7 +192,7 @@ test("US-057 attach and send an image", async ({seed, as}) => {
   blossom.release()
 
   await expect(sendButton(alice)).toBeEnabled()
-  await expect(composer(alice)).toContainText("photo.heic")
+  await expect(composer(alice)).toHaveValue(/photo\.heic/)
 
   await composer(alice).press("ControlOrMeta+a")
   await composer(alice).press("Backspace")
@@ -209,7 +210,7 @@ test("US-057 attach and send an image", async ({seed, as}) => {
 
   await roomLink(alice, "General").click()
 
-  await expect(composer(alice)).toContainText("away.gif")
+  await expect(composer(alice)).toHaveValue(/away\.gif/)
 
   await composer(alice).pressSequentially("look at this")
 
@@ -226,7 +227,7 @@ test("US-057 attach and send an image", async ({seed, as}) => {
 
   await pasteImage(composer(alice), "pasted.gif")
 
-  await expect(composer(alice)).toContainText("pasted.gif")
+  await expect(composer(alice)).toHaveValue(/pasted\.gif/)
 
   // Its composer stays disabled until the recipient's messaging relays have been read.
   await alice.goto(chatPath(users.bob.pubkey))
@@ -236,7 +237,7 @@ test("US-057 attach and send an image", async ({seed, as}) => {
 
   await attachFile(alice, gifFile("selfie.gif"))
 
-  await expect(composer(alice)).toContainText("selfie.gif")
+  await expect(composer(alice)).toHaveValue(/selfie\.gif/)
 
   // Submit returns without a word while `uploading` is true, and encryption makes that window wide.
   await expect(sendButton(alice)).toBeEnabled()
@@ -296,39 +297,39 @@ test("US-058 drafts survive navigating away", async ({seed, as}) => {
   await rooms.getByRole("link", {name: "General"}).click()
 
   await expect(timeline(page).getByText("morning all")).toBeVisible()
-  await expect(editor).toHaveText("")
+  await expect(editor).toHaveValue("")
 
   await editor.click()
   await editor.pressSequentially("half a thought")
 
   await rooms.getByRole("link", {name: "Random"}).click()
 
-  await expect(editor).toHaveText("")
+  await expect(editor).toHaveValue("")
 
   await rooms.getByRole("link", {name: "General"}).click()
 
-  await expect(editor).toHaveText("half a thought")
+  await expect(editor).toHaveValue("half a thought")
 
   await page.locator('.primary-nav [data-tip="Messages"]').click()
 
-  await expect(editor).toHaveText("still thinking about this")
+  await expect(editor).toHaveValue("still thinking about this")
 
   await page.locator('.primary-nav [data-tip="space"]').click()
   await rooms.getByRole("link", {name: "General"}).click()
 
-  await expect(editor).toHaveText("half a thought")
+  await expect(editor).toHaveValue("half a thought")
 
   // The composer is remounted around a restored draft, so put the caret in it before sending.
   await editor.click()
   await editor.press("Enter")
 
   await expect(timeline(page).getByText("half a thought")).toBeVisible()
-  await expect(editor).toHaveText("")
+  await expect(editor).toHaveValue("")
 
   await rooms.getByRole("link", {name: "Random"}).click()
   await rooms.getByRole("link", {name: "General"}).click()
 
-  await expect(editor).toHaveText("")
+  await expect(editor).toHaveValue("")
 })
 
 test("US-059 cancel a reply or an edit in progress", async ({seed, as}) => {
@@ -366,7 +367,7 @@ test("US-059 cancel a reply or an edit in progress", async ({seed, as}) => {
   await editor.press("Escape")
 
   await expect(replyBanner).toHaveCount(0)
-  await expect(editor).toHaveText("half-written thought")
+  await expect(editor).toHaveValue("half-written thought")
 
   await messageActions(page, "morning all").nth(2).click()
 
@@ -375,17 +376,17 @@ test("US-059 cancel a reply or an edit in progress", async ({seed, as}) => {
   await replyBanner.getByRole("button").click()
 
   await expect(replyBanner).toHaveCount(0)
-  await expect(editor).toHaveText("half-written thought")
+  await expect(editor).toHaveValue("half-written thought")
 
   await messageActions(page, "my first message").nth(3).click()
 
   await expect(editBanner).toBeVisible()
-  await expect(editor).toHaveText("my first message")
+  await expect(editor).toHaveValue("my first message")
 
   await editor.press("Escape")
 
   await expect(editBanner).toHaveCount(0)
-  await expect(editor).toHaveText("half-written thought")
+  await expect(editor).toHaveValue("half-written thought")
 
   await messageActions(page, "my first message").nth(3).click()
 
@@ -394,19 +395,18 @@ test("US-059 cancel a reply or an edit in progress", async ({seed, as}) => {
   await editBanner.getByRole("button").click()
 
   await expect(editBanner).toHaveCount(0)
-  await expect(editor).toHaveText("half-written thought")
+  await expect(editor).toHaveValue("half-written thought")
 })
 
 const dictateButton = (page: Page) => page.getByRole("button", {name: "Start dictation"})
 
-// fill() sets the dom under ProseMirror's feet, which can put its own document straight back.
 const clearComposer = async (page: Page) => {
   const editor = composer(page)
 
   await editor.click()
   await editor.press("ControlOrMeta+a")
   await editor.press("Backspace")
-  await expect(editor).toHaveText("")
+  await expect(editor).toHaveValue("")
 }
 
 // The fake microphone beeps twice a second, so a shorter take records only silence.
@@ -414,7 +414,7 @@ const record = async (page: Page) => {
   const recorder = dialog(page, "Record a message")
 
   // An empty composer is what renders the dictate button, so a leftover draft leaves nothing to click.
-  await expect(composer(page)).toHaveText("")
+  await expect(composer(page)).toHaveValue("")
 
   await dictateButton(page).click()
   // The dialog this one replaces is still animating out, so wait for it to be the only one.
@@ -431,7 +431,7 @@ const retryTranscribe = async (page: Page) => {
   await expect(recorder).toHaveCount(1)
   await expect(recorder.locator("audio")).toBeVisible()
   await recorder.getByRole("button", {name: "Transcribe"}).click()
-  await expect(composer(page)).toContainText("the tide turns at six")
+  await expect(composer(page)).toHaveValue(/the tide turns at six/)
 
   // The recorder is still animating out over the composer, so wait for it to go before touching it.
   await expect(recorder).toHaveCount(0)
@@ -477,7 +477,7 @@ test("US-125 dictate a message", async ({seed, as}) => {
   await expect(alice.getByRole("alert")).toContainText("Voice input is ready to use!")
 
   // The recording is still waiting behind that prompt, so saving the key spends it.
-  await expect(composer(alice)).toContainText("the tide turns at six")
+  await expect(composer(alice)).toHaveValue(/the tide turns at six/)
 
   // OpenRouter picks its decoder off the extension, so the upload has to name the format.
   expect(transcription.uploads).toEqual([expect.stringMatching(/^dictation\.\w+$/)])
@@ -534,5 +534,5 @@ test("US-125 dictate a message", async ({seed, as}) => {
 
   transcription.release()
 
-  await expect(composer(alice)).toContainText("the tide turns at six")
+  await expect(composer(alice)).toHaveValue(/the tide turns at six/)
 })

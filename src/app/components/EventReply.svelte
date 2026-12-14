@@ -1,23 +1,20 @@
 <script lang="ts">
   import {onMount} from "svelte"
-  import {writable} from "svelte/store"
   import type {TrustedEvent} from "@welshman/util"
+  import {hasFailedUpload, isUploading, submitOnModEnter, toEvent, type Draft} from "@lib/editor"
   import {isMobile, preventDefault} from "@lib/html"
   import {fly} from "@lib/transition"
   import Paperclip from "@assets/icons/paperclip-2.svg?dataurl"
   import Icon from "@lib/components/Icon.svelte"
   import Button from "@lib/components/Button.svelte"
   import Spinner from "@lib/components/Spinner.svelte"
-  import EditorContent from "@app/components/editor/EditorContent.svelte"
+  import Composer from "@app/components/editor/Composer.svelte"
   import ComposeParent from "@app/components/ComposeParent.svelte"
-  import {makeEditor} from "@app/components/editor/makeEditor"
+  import {makeComposer} from "@app/components/editor/composer"
+  import {resolveMentions} from "@app/components/editor/mentions"
   import {DraftKey} from "@app/tools/drafts"
   import {pushToast} from "@app/navigation/toast"
   import {prependParent, publishComment} from "@app/tools/publish"
-
-  type Values = {
-    content?: string | object
-  }
 
   type Props = {
     url: string
@@ -29,35 +26,32 @@
   }
 
   const {url, event, parent, onClose, onClearParent, onSubmit}: Props = $props()
-  const draftKey = new DraftKey<Values>(`reply:${event.id}:${parent?.id || ""}`)
-  const initialValues = draftKey.get()
-  const uploading = writable(false)
-  const autofocus = !isMobile
+  const draftKey = new DraftKey<Draft>(`reply:${event.id}:${parent?.id || ""}`)
+  const composer = makeComposer({url, draft: draftKey.get()})
+  const uploading = $derived(isUploading($composer))
+  const failed = $derived(hasFailedUpload($composer))
 
-  const selectFiles = () => editor.then(ed => ed.commands.selectFiles())
+  const selectFiles = () => view?.pickFiles()
 
   const submit = async () => {
-    if ($uploading) {
+    if (uploading || failed) {
       return
     }
 
-    const ed = await editor
-    const content = ed.getText({blockSeparator: "\n"}).trim()
+    const reply = toEvent(resolveMentions(composer.getDraft()))
 
-    if (!content) {
+    if (!reply.content) {
       return pushToast({
         theme: "error",
         message: "Please provide a message for your reply.",
       })
     }
 
-    const tags = ed.storage.nostr.getEditorTags()
-
     try {
       const publication = await publishComment({
         url,
         event,
-        ...(await prependParent(parent, {content, tags}, url)),
+        ...(await prependParent(parent, reply, url)),
       })
 
       draftKey.clear()
@@ -70,21 +64,13 @@
 
   let form: HTMLElement
   let spacer: HTMLElement
-  let content = $state(initialValues?.content ?? "")
-
-  const onChange = (json: object) => {
-    content = json
-  }
-
-  const empty = writable(true)
-
-  const editor = makeEditor({url, submit, uploading, content, onChange, empty})
+  let view: Composer | undefined = $state()
 
   $effect(() => {
-    if ($empty) {
-      draftKey.clear()
+    if ($composer.text.trim()) {
+      draftKey.set(composer.getDraft())
     } else {
-      draftKey.set({content})
+      draftKey.clear()
     }
   })
 
@@ -112,14 +98,20 @@
       <ComposeParent event={parent} clear={() => onClearParent?.()} verb="Replying to" />
     {/if}
     <div class="relative">
-      <div class="note-editor grow overflow-hidden">
-        <EditorContent {autofocus} {editor} />
+      <div class="note-editor">
+        <Composer
+          bind:this={view}
+          {composer}
+          {url}
+          class="composer-note"
+          autofocus={!isMobile}
+          submitKeys={submitOnModEnter(submit)} />
       </div>
       <Button
         data-tip="Add an image"
         class="tip tip-left absolute bottom-1 right-2"
         onclick={selectFiles}>
-        {#if $uploading}
+        {#if uploading}
           <Spinner size="xs" />
         {:else}
           <Icon icon={Paperclip} size={3} />

@@ -366,7 +366,7 @@ test("US-082 mute an account", async ({seed, as}) => {
     .getByPlaceholder("Search for profiles or paste a pubkey...")
     .pressSequentially("Bob Barnacle", {delay: 700})
 
-  const suggestion = page.locator(".tiptap-suggestions__item").filter({hasText: "Bob Barnacle"})
+  const suggestion = page.locator(".suggestions__item").filter({hasText: "Bob Barnacle"})
 
   await expect(suggestion).toBeVisible()
 

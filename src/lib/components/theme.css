@@ -24,6 +24,7 @@
 @import "./button.css";
 @import "./card.css";
 @import "./card-button.css";
+@import "./composer.css";
 @import "./content-markdown.css";
 @import "./content-search.css";
 @import "./controls.css";
@@ -38,4 +39,5 @@
 @import "./primary-nav.css";
 @import "./spinner.css";
 @import "./secondary-nav.css";
+@import "./suggestions.css";
 @import "./tooltip.css";

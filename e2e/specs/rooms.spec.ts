@@ -81,7 +81,7 @@ test("US-018 send and receive a room message in real time", async ({seed, as}) =
 
   await send(alice, "anyone there?")
 
-  await expect(composer(alice)).toHaveText("")
+  await expect(composer(alice)).toHaveValue("")
 
   const sent = messages(alice).first()
 
@@ -99,7 +99,7 @@ test("US-018 send and receive a room message in real time", async ({seed, as}) =
   await composer(alice).press("ArrowUp")
   await composer(alice).press("ControlOrMeta+Enter")
 
-  await expect(composer(alice)).toHaveText("")
+  await expect(composer(alice)).toHaveValue("")
   await expect(message(alice, "second line")).toContainText("first line")
   await expect(message(bob, "second line")).toContainText("first line")
 })
@@ -313,7 +313,7 @@ test("US-022 bring people into a room", async ({seed, as}) => {
 
   await admin.getByRole("button", {name: "Add members"}).click()
   await admin.getByPlaceholder("Search for profiles or paste a pubkey...").fill("Dora")
-  await admin.locator(".tiptap-suggestions").getByRole("button", {name: dora.pubkey}).click()
+  await admin.locator(".suggestions").getByRole("button", {name: dora.pubkey}).click()
   await admin.getByRole("button", {name: "Save changes"}).click()
 
   await expect(admin.getByText("Members have successfully been added!")).toBeVisible()
@@ -426,7 +426,7 @@ test("US-024 edit or delete a message you sent", async ({seed, as}) => {
   await messageActions(alice, "we sail at dwan").nth(3).click()
 
   await expect(alice.getByText("Editing message")).toBeVisible()
-  await expect(composer(alice)).toHaveText("we sail at dwan")
+  await expect(composer(alice)).toHaveValue("we sail at dwan")
 
   await composer(alice).press("ControlOrMeta+a")
   await send(alice, "we sail at dawn")
@@ -444,7 +444,7 @@ test("US-024 edit or delete a message you sent", async ({seed, as}) => {
   await composer(alice).press("ArrowUp")
 
   await expect(alice.getByText("Editing message")).toBeVisible()
-  await expect(composer(alice)).toHaveText("we sail at dawn")
+  await expect(composer(alice)).toHaveValue("we sail at dawn")
 
   await alice.getByText("Editing message").locator("..").getByRole("button").click()
 

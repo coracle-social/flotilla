@@ -14,7 +14,6 @@ minimumReleaseAgeExclude:
   - '@pomade/core'
   - '@welshman/app'
   - '@welshman/content'
-  - '@welshman/editor'
   - '@welshman/feeds'
   - '@welshman/lib'
   - '@welshman/net'

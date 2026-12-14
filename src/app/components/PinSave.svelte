@@ -1,8 +1,8 @@
 <script lang="ts">
   import cx from "classnames"
-  import {writable} from "svelte/store"
   import type {TrustedEvent} from "@welshman/util"
   import {Pin} from "@welshman/domain"
+  import {fromEvent, hasFailedUpload, isUploading, submitOnModEnter, toEvent} from "@lib/editor"
   import AltArrowLeft from "@assets/icons/alt-arrow-left.svg?dataurl"
   import GallerySend from "@assets/icons/gallery-send.svg?dataurl"
   import LinkRound from "@assets/icons/link-round.svg?dataurl"
@@ -19,8 +19,9 @@
   import ModalFooter from "@lib/components/ModalFooter.svelte"
   import StringMultiInput from "@lib/components/StringMultiInput.svelte"
   import RelayLabel from "@app/components/RelayLabel.svelte"
-  import EditorContent from "@app/components/editor/EditorContent.svelte"
-  import {makeEditor} from "@app/components/editor/makeEditor"
+  import Composer from "@app/components/editor/Composer.svelte"
+  import {makeComposer} from "@app/components/editor/composer"
+  import {resolveMentions} from "@app/components/editor/mentions"
   import {reader, writer} from "@app/core/domain"
   import {HIDE_NOSTR} from "@app/core/env"
   import {parsePinReference, pinToReference} from "@app/areas/spaces/pinboards"
@@ -40,9 +41,13 @@
   const {url, address, reference = "", event}: Props = $props()
 
   const pin = event ? reader(Pin)(event) : undefined
-  const uploading = writable(false)
+  const composer = makeComposer({url, draft: event ? fromEvent(event) : undefined})
+  const uploading = $derived(isUploading($composer))
+  const failed = $derived(hasFailedUpload($composer))
 
   const back = () => history.back()
+
+  const selectFiles = () => view?.pickFiles()
 
   const onFileChange = async (e: Event & {currentTarget: HTMLInputElement}) => {
     const file = e.currentTarget.files?.[0]
@@ -71,9 +76,11 @@
   const {loading, submit} = trackSubmit(
     () => "Failed to save the link.",
     async () => {
-      if (pinReference) {
-        const ed = await editor
+      if (pinReference && !uploading && !failed) {
+        const {content, tags} = toEvent(resolveMentions(composer.getDraft()))
         const eventWriter = pin ? writer(Pin, pin) : writer(Pin).setIdentifier()
+        // A pin's own a and t tags are its reference and topics, so the text adds only these.
+        const isContentTag = ([name]: string[]) => ["p", "q", "imeta"].includes(name)
 
         if (address && !pin) {
           eventWriter.addBoard(address)
@@ -83,7 +90,9 @@
           .setReference(pinReference)
           .setTitle(title)
           .setTopics(topics)
-          .setContent(ed.getText({blockSeparator: "\n"}).trim())
+          .setContent(content)
+          .dropTags(isContentTag)
+          .addTags(...tags.filter(isContentTag))
 
         const publication = await new PublishBuilder(eventWriter).toSpace(url).publish()
         const error = await publication.getFatalError()
@@ -98,14 +107,11 @@
     },
   )
 
-  const editor = makeEditor({url, submit, uploading, content: pin?.content() ?? ""})
-
-  const selectFiles = () => editor.then(ed => ed.chain().selectFiles().run())
-
   let title = $state(pin?.title() ?? "")
   let topics = $state<string[]>(pin?.topics() ?? [])
   let value = $state(pin ? pinToReference(pin) : reference)
   let uploadingLink = $state(false)
+  let view: Composer | undefined = $state()
 
   const pinReference = $derived(parsePinReference(value))
 </script>
@@ -176,15 +182,20 @@
       {/snippet}
       {#snippet input()}
         <div class="relative z-feature flex gap-2">
-          <div class="input-editor grow overflow-hidden">
-            <EditorContent {editor} />
+          <div class="input-editor min-w-0 grow">
+            <Composer
+              bind:this={view}
+              {composer}
+              {url}
+              class="composer-input"
+              submitKeys={submitOnModEnter(submit)} />
           </div>
           <Button
             data-tip="Add an image"
             class="button button-neutral button-input tip"
             onclick={selectFiles}
             disabled={$loading}>
-            {#if $uploading}
+            {#if uploading}
               <Spinner size="xs" />
             {:else}
               <Icon icon={GallerySend} />
@@ -210,7 +221,7 @@
     <Button
       class="button button-primary"
       onclick={submit}
-      disabled={$loading || uploadingLink || $uploading || !pinReference}>
+      disabled={$loading || uploadingLink || uploading || failed || !pinReference}>
       <Spinner loading={$loading}>
         {#if pin}
           Save changes

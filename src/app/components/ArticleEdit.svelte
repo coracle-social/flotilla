@@ -1,7 +1,8 @@
 <script lang="ts">
-  import {uniq} from "@welshman/lib"
-  import {getIdFilters} from "@welshman/util"
+  import {uniq, without} from "@welshman/lib"
+  import {getIdFilters, tagValues, topicTags} from "@welshman/util"
   import {Article} from "@welshman/domain"
+  import {fromEvent, toEvent} from "@lib/editor"
   import PageContent from "@lib/components/PageContent.svelte"
   import LoadingFallback from "@lib/components/LoadingFallback.svelte"
   import ArticleForm from "@app/components/ArticleForm.svelte"
@@ -24,6 +25,8 @@
 
 {#if $event}
   {@const article = reader(Article)($event)}
+  {@const content = fromEvent($event)}
+  {@const contentTopics = tagValues(topicTags("t"), toEvent(content).tags)}
   <ArticleForm
     {url}
     h={article.room()}
@@ -32,8 +35,8 @@
       title: article.title() ?? "",
       summary: article.summary() ?? "",
       image: article.image() ?? "",
-      topics: uniq(article.topics()),
-      content: article.content(),
+      topics: without(contentTopics, uniq(article.topics())),
+      content,
       publishedAt: article.publishedAt(),
     }}>
     {#snippet header()}

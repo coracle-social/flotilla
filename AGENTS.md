@@ -43,6 +43,8 @@ external libraries         (bottom layer)
 
 Each layer imports only its own layer and the layers below it. Lib code takes what it needs from the app as options, and a tool is usually the app's binding of a lib module to app state.
 
+`lib/editor`, the textarea composer, is written as a third-party library that will become `@welshman/editor`. It imports only its own files and the packages listed in `scripts/layers.mjs`, the app reaches it only through its index, and its tests run on their own with `pnpm test:editor`.
+
 Code below components returns its result and leaves the UI to its caller. `app/components/flows/` holds the UI that several components share, or that a route or the root layout starts, such as sharing, deep links and the guarded way into messages: a flow maps that result to a dialog, a toast or a navigation, holds no state, and is imported only by components and routes. UI with one component caller goes in that component.
 
 A module reaches into a lower layer through hooks such as `registerSync` and `registerRetention`, called from its own `registerX`, which `registerAll` in `src/app/index.ts` calls before the app is built. A tool that collects data from several areas defines a hook of the same kind, such as `registerActivity` or `registerReminders`, and each area registers with it. The tool then imports no area. `pnpm run check:layers` checks every import against this graph.
@@ -120,7 +122,6 @@ callbacks and hot paths.
 - `@welshman/store` - Svelte integration (deriveEventsById, deriveItemsByKey, etc.)
 - `@welshman/util` - Event utilities (kinds, tags, validation, the RelaySelection routing DSL)
 - `@welshman/signer` - Signing abstraction (NIP-01, NIP-07, NIP-46)
-- `@welshman/editor` - Rich text editor with Nostr
 - `@welshman/content` - Content parsing
 - `@welshman/feeds` - Feed management
 

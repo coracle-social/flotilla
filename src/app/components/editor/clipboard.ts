@@ -1,8 +1,6 @@
 import {spec} from "@welshman/lib"
 import {Clipboard} from "@capacitor/clipboard"
 import {Capacitor} from "@capacitor/core"
-import {Extension} from "@tiptap/core"
-import {Plugin, PluginKey} from "@tiptap/pm/state"
 
 const nativeClipboardAvailable = () =>
   Capacitor.isNativePlatform() && Capacitor.isPluginAvailable("Clipboard")
@@ -48,35 +46,21 @@ const getNativeClipboardImage = async () => {
   }
 }
 
-export const NativeClipboardPasteExtension = Extension.create({
-  name: "nativeClipboardPaste",
+// A phone's clipboard can hold an image the web clipboard doesn't show, so a paste with nothing in it reads the native one.
+export const pasteNativeImage = (onFiles: (files: File[]) => void) => (element: HTMLElement) => {
+  const onPaste = (event: ClipboardEvent) => {
+    if (nativeClipboardAvailable() && !hasStandardPastePayload(event)) {
+      event.preventDefault()
 
-  addProseMirrorPlugins() {
-    const editor = this.editor
+      getNativeClipboardImage().then(file => {
+        if (file) {
+          onFiles([file])
+        }
+      })
+    }
+  }
 
-    return [
-      new Plugin({
-        key: new PluginKey("nativeClipboardPaste"),
-        props: {
-          handlePaste: (_view, event) => {
-            if (!nativeClipboardAvailable() || hasStandardPastePayload(event)) {
-              return false
-            }
+  element.addEventListener("paste", onPaste)
 
-            event.preventDefault()
-
-            void getNativeClipboardImage().then(file => {
-              if (!file) {
-                return
-              }
-
-              editor.commands.addFile(file, editor.state.selection.from + 1)
-            })
-
-            return true
-          },
-        },
-      }),
-    ]
-  },
-})
+  return () => element.removeEventListener("paste", onPaste)
+}

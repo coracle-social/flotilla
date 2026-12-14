@@ -5,12 +5,11 @@
   import {fly} from "svelte/transition"
   import cx from "classnames"
   import {throttle, clamp} from "@welshman/lib"
-  import type {SuggestionSearch} from "@welshman/editor"
   import {preventDefault, stopPropagation} from "@lib/html"
 
   type Props = {
     term: Readable<string>
-    search: SuggestionSearch
+    search: (term: string, signal: AbortSignal) => string[] | Promise<string[]>
     select: (value: string) => void
     component: SvelteComponent<{value: string}>
     style?: string
@@ -94,11 +93,11 @@
   onMount(() => () => controller.abort())
 </script>
 
-<div transition:fly|local={{duration: 200}} class="tiptap-suggestions" {style}>
-  <div class="tiptap-suggestions__content max-h-[40vh]">
+<div transition:fly|local={{duration: 200}} class="suggestions" {style}>
+  <div class="suggestions__content max-h-[40vh]">
     {#if $term && allowCreate && !items.includes($term)}
       <button
-        class="tiptap-suggestions__create"
+        class="suggestions__create"
         {onmousedown}
         onclick={stopPropagation(preventDefault(() => select($term)))}>
         Use "<Component value={$term}></Component>"
@@ -107,13 +106,13 @@
     {#each items as value, i (value)}
       <button
         aria-label={value}
-        class={cx("tiptap-suggestions__item", {"tiptap-suggestions__selected": index === i})}
+        class={cx("suggestions__item", {suggestions__selected: index === i})}
         {onmousedown}
         onclick={stopPropagation(preventDefault(() => select(value)))}>
         <Component {value}></Component>
       </button>
     {:else}
-      <div class="tiptap-suggestions__item">No results</div>
+      <div class="suggestions__item">No results</div>
     {/each}
   </div>
 </div>

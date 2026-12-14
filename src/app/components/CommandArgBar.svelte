@@ -1,6 +1,5 @@
 <script lang="ts">
   import cx from "classnames"
-  import {Pubkey} from "@welshman/util"
   import type {CommandArg, CommandScopeTarget} from "@welshman/util"
   import Button from "@lib/components/Button.svelte"
   import ComposeBar from "@app/components/ComposeBar.svelte"
@@ -11,9 +10,10 @@
     target: CommandScopeTarget
     content: string
     insert: (token: string) => void
+    qualify: (command: string, pubkey: string) => void
   }
 
-  const {target, content, insert}: Props = $props()
+  const {target, content, insert, qualify}: Props = $props()
 
   const available = deriveValidCommands(target)
 
@@ -42,7 +42,7 @@
 
   const displayArg = (arg: CommandArg) => (arg.required ? `<${arg.name}>` : `[${arg.name}]`)
 
-  const qualify = (pubkey: string) => () => insert(`@${new Pubkey(pubkey).toNpub()}`)
+  const pick = (command: string, pubkey: string) => () => qualify(command, pubkey)
 
   const insertChoice = (choice: string) => () => insert(choice)
 </script>
@@ -73,7 +73,9 @@
       <div class="flex flex-wrap items-center gap-2">
         <span class="opacity-75">Several bots answer this — pick one:</span>
         {#each draft.matches as match (match.address())}
-          <Button class="button button-xs button-neutral" onclick={qualify(match.author())}>
+          <Button
+            class="button button-xs button-neutral"
+            onclick={pick(draft.invocation.command, match.author())}>
             @<ProfileName pubkey={match.author()} />
           </Button>
         {/each}
