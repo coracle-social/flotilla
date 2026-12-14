@@ -161,12 +161,16 @@ const attemptUpload = async (
     const tags: string[][] = []
 
     if (options.encrypt) {
+      const originalHash = await sha256(await file.arrayBuffer())
       const {ciphertext, key, nonce, algorithm} = await encryptFile(file)
 
+      // NIP-17 describes an encrypted file by its ciphertext, except ox, the hash before encryption.
       tags.push(
         ["decryption-key", key],
         ["decryption-nonce", nonce],
         ["encryption-algorithm", algorithm],
+        ["ox", originalHash],
+        ["size", String(ciphertext.byteLength)],
       )
 
       file = new File([new Uint8Array(ciphertext)], name, {
