@@ -125,10 +125,13 @@ test("US-154 review the spaces and rooms that differ from your defaults", async 
   await openRoomDetail(page)
   await page.getByRole("button", {name: /^Notifications/}).click()
 
-  const roomDialog = page.getByRole("dialog", {name: "Room notifications"})
+  const roomDialog = page.getByRole("dialog", {name: "Notifications", exact: true})
 
   await roomDialog.getByRole("button", {name: "Off", exact: true}).click()
   await roomDialog.getByRole("button", {name: "Save"}).click()
+
+  // Saving waits on the relay and closes the dialog once it's taken, so leaving sooner drops it.
+  await expect(roomDialog).toBeHidden()
 
   await page.goto("/settings/alerts")
 
@@ -138,11 +141,12 @@ test("US-154 review the spaces and rooms that differ from your defaults", async 
   // A room's row sits indented under its space's.
   const row = overrides.locator("div.pl-13").filter({hasText: "General"})
 
-  await expect(row).toContainText("Off")
+  // Off silences its messages, and event reminders keep their default.
+  await expect(row).toContainText("Reminders only")
 
   await row.getByRole("button", {name: "Change"}).click()
 
-  const changeDialog = page.getByRole("dialog", {name: "Room notifications"})
+  const changeDialog = page.getByRole("dialog", {name: "Notifications", exact: true})
 
   // Picking the level the room would get anyway removes its own setting when saved.
   const all = changeDialog.getByRole("button", {name: "All", exact: true})

@@ -1032,7 +1032,8 @@ Acceptance:
 - Leaving the room while an upload is in flight keeps the attachment, and the
   composer it comes back to finishes the upload rather than waiting for good.
 - A file the editor has no node for attaches as a link instead. What the server
-  refuses attaches nothing and shows its reason in an error toast.
+  refuses stays in the composer with its reason on its card, and holds back
+  sending until it is removed.
 
 ### US-142 — An upload that never answers gives up
 
@@ -1044,7 +1045,7 @@ Acceptance:
 - A file the editor has no node for holds the composer open while it uploads, and
   nothing is there to delete.
 - A blossom server that never answers the upload gives the composer back when the
-  deadline passes, with an error toast naming the file.
+  deadline passes, with the error on the file's card.
 
 ### US-058 — Drafts survive navigating away
 

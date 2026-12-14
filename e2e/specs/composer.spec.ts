@@ -253,7 +253,7 @@ test("US-057 attach and send an image", async ({seed, as}) => {
   await expect(timeline(alice).getByText("morning all")).toBeVisible()
   await expect(alice.getByRole("alert")).toHaveCount(0)
 
-  // What the server refuses is what the composer refuses, in the words the server used.
+  // What the server refuses stays on its card, in the words the server used, and holds the send back.
   blossom.refuse("text files are not allowed here")
 
   await attachFile(alice, {
@@ -262,7 +262,10 @@ test("US-057 attach and send an image", async ({seed, as}) => {
     buffer: Buffer.from("not an image"),
   })
 
-  await expect(alice.getByRole("alert")).toContainText("text files are not allowed here")
+  await expect(
+    alice.locator(".room__compose").getByText("text files are not allowed here"),
+  ).toBeVisible()
+  await expect(sendButton(alice)).toBeDisabled()
 })
 
 test("US-058 drafts survive navigating away", async ({seed, as}) => {

@@ -132,6 +132,9 @@ export const createSuggestions = <T>({source, triggers, search, onPick}: Suggest
     }
   }
 
+  // Chrome fires blur while it removes a focused textarea, inside the render doing it, where a store update throws.
+  const onBlur = () => queueMicrotask(close)
+
   const attach = (textarea: HTMLTextAreaElement) => {
     // A name that loads after the textarea lost focus mustn't open the popup again.
     const unsubscribe = source.subscribe(state => {
@@ -141,12 +144,12 @@ export const createSuggestions = <T>({source, triggers, search, onPick}: Suggest
     })
 
     textarea.addEventListener("keydown", onKeyDown)
-    textarea.addEventListener("blur", close)
+    textarea.addEventListener("blur", onBlur)
 
     return () => {
       unsubscribe()
       textarea.removeEventListener("keydown", onKeyDown)
-      textarea.removeEventListener("blur", close)
+      textarea.removeEventListener("blur", onBlur)
       close()
     }
   }

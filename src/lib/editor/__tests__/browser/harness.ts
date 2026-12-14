@@ -217,7 +217,10 @@ export type Editor = ReturnType<typeof makeEditor>
 // Opens Chrome for one test file, headless or at EDITOR_TEST_CDP. Each open gives a fresh page with a composer on it.
 export const launch = async () => {
   const url = process.env.EDITOR_TEST_CDP
-  const browser = url ? await connectOverCDP(url) : await chromium.launch()
+  // Playwright hides scrollbars in headless Chrome, and the overlay has to line up beside one.
+  const browser = url
+    ? await connectOverCDP(url)
+    : await chromium.launch({ignoreDefaultArgs: ["--hide-scrollbars"]})
   const context = browser.contexts()[0] ?? (await browser.newContext())
 
   let page: Page | undefined

@@ -54,10 +54,7 @@
   const isDirty = $derived(!equals(settings, $userNotificationSettings))
 </script>
 
-<Modal
-  label={h ? "Room notifications" : "Space notifications"}
-  tag="form"
-  onsubmit={preventDefault(save)}>
+<Modal tag="form" onsubmit={preventDefault(save)}>
   <ModalBody>
     <ModalHeader>
       <ModalTitle>Notifications</ModalTitle>

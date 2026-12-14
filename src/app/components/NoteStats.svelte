@@ -132,7 +132,7 @@
   </div>
 {/snippet}
 
-<Modal label="{noun} Stats">
+<Modal>
   <ModalBody>
     <ModalHeader>
       <ModalTitle>{noun} Stats</ModalTitle>

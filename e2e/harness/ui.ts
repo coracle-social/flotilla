@@ -110,7 +110,15 @@ export const send = async (page: Page, content: string) => {
   }
 
   await editor.pressSequentially(content)
-  await editor.press("Enter")
+
+  // On a touch device Enter makes a newline, and the button sends.
+  const isTouch = await editor.evaluate(() => document.documentElement.ontouchstart !== undefined)
+
+  if (isTouch) {
+    await sendButton(page).click()
+  } else {
+    await editor.press("Enter")
+  }
 }
 
 export const chatList = (page: Page) => page.locator(".secondary-nav .overflow-auto")

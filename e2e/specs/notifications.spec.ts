@@ -204,7 +204,7 @@ test("US-104 quiet a room or a whole space", async ({seed, as}) => {
     await openRoomDetail(alice)
     await alice.getByRole("button", {name: /^Notifications/}).click()
 
-    const dialog = alice.getByRole("dialog", {name: "Room notifications"})
+    const dialog = alice.getByRole("dialog", {name: "Notifications", exact: true})
 
     const choice = dialog.getByRole("button", {name: level, exact: true})
 
@@ -243,7 +243,7 @@ test("US-104 quiet a room or a whole space", async ({seed, as}) => {
   await openSpaceMenu(menu)
   await alice.getByRole("button", {name: "Notifications", exact: true}).click()
 
-  const dialog = alice.getByRole("dialog", {name: "Space notifications"})
+  const dialog = alice.getByRole("dialog", {name: "Notifications", exact: true})
 
   const badgesOnly = dialog.getByRole("button", {name: "Badges only", exact: true})
 
@@ -366,11 +366,12 @@ test("US-117 read the network feed on home", async ({seed, as}) => {
       space.kind(Note).writer().setParent(posted.event).setContent(reply).renderTemplate(),
     )
 
+    // A room's events are the space's, so the network feed carries only what is posted outside one.
     space.event(user.bob, () =>
       space
-        .kind(Thread)
+        .kind(Article)
         .writer()
-        .setRoom(space.url, "general")
+        .setIdentifier("dredging-the-channel")
         .setTitle(topic)
         .setContent("The barges keep grounding.")
         .renderTemplate(),

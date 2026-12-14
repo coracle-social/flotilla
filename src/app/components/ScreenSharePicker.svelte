@@ -49,7 +49,7 @@
   {/if}
 {/snippet}
 
-<Modal label="Share your screen">
+<Modal>
   <ModalHeader>
     <ModalTitle>Share your screen</ModalTitle>
     <ModalSubtitle>Everyone in the call will see what you pick.</ModalSubtitle>
