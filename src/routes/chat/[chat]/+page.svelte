@@ -11,7 +11,7 @@
 </script>
 
 <script lang="ts">
-  import {onMount} from "svelte"
+  import {onDestroy, onMount} from "svelte"
   import ConversationNotificationsPrompt from "@app/components/ConversationNotificationsPrompt.svelte"
   import Chat from "@app/components/Conversation.svelte"
   import * as pages from "@app/navigation/pages"
@@ -25,6 +25,8 @@
 
   const pubkeys = pages.getConversationPubkeys(pages.conversation.decode(params).pubkeys)
 
+  let destroyed = false
+
   onMount(async () => {
     await Promise.all([dmNotificationsPrompted.ready, alertSettings.ready])
 
@@ -32,13 +34,21 @@
     const messages = userNotificationSettings.get().messages.level === "all"
 
     if (!$dmNotificationsPrompted && !(push && messages)) {
-      dmNotificationsPrompted.set(true)
+      const permission = await checkPushPermission()
 
-      // A permission that was already refused can't be asked for again, so there's nothing to offer.
-      if (!isBlocked(await checkPushPermission())) {
-        pushModal(ConversationNotificationsPrompt)
+      if (!destroyed) {
+        dmNotificationsPrompted.set(true)
+
+        // A permission that was already refused can't be asked for again, so there's nothing to offer.
+        if (!isBlocked(permission)) {
+          pushModal(ConversationNotificationsPrompt)
+        }
       }
     }
+  })
+
+  onDestroy(() => {
+    destroyed = true
   })
 </script>
 

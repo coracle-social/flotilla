@@ -1,5 +1,6 @@
 <script lang="ts">
   import cx from "classnames"
+  import {onDestroy} from "svelte"
   import type {Snippet} from "svelte"
   import {page} from "$app/stores"
   import DangerTriangle from "@assets/icons/danger-triangle.svg?dataurl"
@@ -50,6 +51,7 @@
 
   // A ?invoice=<id> deep link from the billing DM opens the pay dialog, once per id.
   let handledInvoiceId: string | undefined
+  let destroyed = false
   $effect(() => {
     const id = $page.url.searchParams.get("invoice") ?? undefined
     if (!id || id === handledInvoiceId) {
@@ -59,10 +61,18 @@
     handledInvoiceId = id
 
     getInvoice(id)
-      .then(openPayInvoice)
+      .then(invoice => {
+        if (!destroyed) {
+          openPayInvoice(invoice)
+        }
+      })
       .catch(e =>
         pushToast({theme: "error", message: hostingErrorMessage(e, "Failed to load invoice")}),
       )
+  })
+
+  onDestroy(() => {
+    destroyed = true
   })
 </script>
 
