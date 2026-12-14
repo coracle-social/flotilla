@@ -456,20 +456,21 @@ test("US-125 dictate a message", async ({seed, as}) => {
   const alice = await as(users.alice, roomPath(url, "general"))
   const transcription = await mockOpenRouterStt(alice.context(), "the tide turns at six")
 
-  // Recording asks for nothing. The first transcript warns, then asks for a provider since none is set up.
+  // Recording asks for nothing. The first transcript offers the speech model, since no provider is set up.
   const recorder = await record(alice)
 
   await recorder.getByRole("button", {name: "Transcribe"}).click()
 
-  const warning = dialog(alice, "Send recordings to OpenRouter?")
-
-  await expect(warning).toHaveCount(1)
-  await expect(recorder).toHaveCount(1)
-  await warning.getByRole("button", {name: "Continue"}).click()
-
+  const offer = dialog(alice, "Download a speech model?")
   const enable = dialog(alice, "Enable voice input?")
 
-  // The prompt sits over the recorder rather than taking its place.
+  // Nothing would leave the device yet, so the offer comes without a warning, over the recorder.
+  await expect(offer).toHaveCount(1)
+  await expect(recorder).toHaveCount(1)
+  await offer.getByRole("button", {name: "Use OpenRouter instead"}).click()
+
+  // Turning the model down swaps the offer for the OpenRouter prompt, still over the recorder.
+  await expect(offer).toHaveCount(0)
   await expect(enable).toHaveCount(1)
   await expect(recorder).toHaveCount(1)
 
@@ -479,17 +480,21 @@ test("US-125 dictate a message", async ({seed, as}) => {
   await expect(enable).toHaveCount(0)
   await expect(recorder.locator("audio")).toBeVisible()
   await recorder.getByRole("button", {name: "Transcribe"}).click()
-
-  // Continuing once is enough, so the second transcript goes straight to the provider prompt.
-  await expect(enable).toHaveCount(1)
-  await expect(warning).toHaveCount(0)
+  await offer.getByRole("button", {name: "Use OpenRouter instead"}).click()
 
   await enable.locator('input[name="flotilla-openrouter-key"]').fill("sk-or-test")
   await enable.getByRole("button", {name: "Enable voice input"}).click()
 
   await expect(alice.getByRole("alert")).toContainText("Voice input is ready to use!")
 
-  // The recording is still waiting behind that prompt, so saving the key spends it.
+  // With a key saved the recording would go to OpenRouter, so it warns before sending it.
+  const warning = dialog(alice, "Send recordings to OpenRouter?")
+
+  await expect(warning).toHaveCount(1)
+  await expect(recorder).toHaveCount(1)
+  await warning.getByRole("button", {name: "Continue"}).click()
+
+  // The recording is still waiting behind those prompts, so continuing spends it.
   await expect(composer(alice)).toHaveValue(/the tide turns at six/)
 
   // OpenRouter picks its decoder off the extension, so the upload has to name the format.

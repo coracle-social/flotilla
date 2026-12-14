@@ -12,8 +12,8 @@
   import {popModal} from "@app/navigation/dialogs"
   import {pushToast} from "@app/navigation/toast"
 
-  type Props = {onReady?: () => void; onCancel?: () => void}
-  const {onReady, onCancel}: Props = $props()
+  type Props = {onReady?: () => void; onCancel?: () => void; onUseOpenRouter?: () => void}
+  const {onReady, onCancel, onUseOpenRouter}: Props = $props()
   const controller = new AbortController()
 
   const megabytes = Math.round(sttModelBytes / 1024 / 1024)
@@ -35,6 +35,12 @@
     } finally {
       loading = false
     }
+  }
+
+  const useOpenRouter = () => {
+    pending = false
+    popModal()
+    onUseOpenRouter?.()
   }
 
   let pending = true
@@ -67,6 +73,13 @@
       needed.
     </p>
     <p>You can remove it again in Content Settings.</p>
+    {#if onUseOpenRouter && !loading}
+      <p>
+        Rather not download it? <Button class="link" onclick={useOpenRouter}
+          >Use OpenRouter instead</Button
+        >.
+      </p>
+    {/if}
     {#if loading}
       <div class="flex flex-col gap-2">
         <progress class="progress" value={status.percent ?? 0} max="100"></progress>

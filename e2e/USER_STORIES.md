@@ -1089,12 +1089,9 @@ Acceptance:
 
 - The dictation button opens a recording dialog, which records from the moment
   it opens and shows the microphone level while it runs.
-- Asking for a transcript with no provider set up asks for one, the same prompt
-  reading a message out loud uses. Recording and sending a voice note asks for
-  nothing.
-- The prompt sits over the dialog. Leaving it returns to the dialog, with the
-  recording still waiting.
-- The first transcript on a device that would send the recording to OpenRouter warns about it first, over the recorder. Going back returns to the recorder with the recording still waiting, and continuing doesn't warn again.
+- Asking for a transcript with no provider set up offers to download the speech model, and "Use OpenRouter instead" opens the OpenRouter prompt that reading a message out loud uses. Recording and sending a voice note asks for nothing.
+- Both prompts sit over the dialog, and choosing OpenRouter swaps the offer for its prompt. Leaving that prompt returns to the dialog, with the recording still waiting.
+- The first transcript on a device that would send the recording to OpenRouter warns about it first, over the recorder. The speech model offer doesn't warn, since nothing has left the device yet, so the warning comes once an OpenRouter key is saved, before the recording is sent. Going back returns to the recorder with the recording still waiting, and continuing doesn't warn again.
 - The dialog stays open while a transcription is out, with the button that asked
   for it busy, rather than handing the wait to the composer.
 - A transcription that fails or comes back empty hands the recording back to

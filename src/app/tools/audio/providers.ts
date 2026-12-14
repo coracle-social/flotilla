@@ -12,5 +12,5 @@ const local = makeLocalProvider({
 const openrouter = makeOpenRouterProvider({getKey: () => getSetting("openrouter_key")})
 
 export const voiceProviders: VoiceProviders = ENABLE_LOCAL_STT
-  ? {runOrder: [local, openrouter], setupOrder: [openrouter, local]}
+  ? {runOrder: [local, openrouter], setupOrder: [local, openrouter]}
   : {runOrder: [openrouter], setupOrder: [openrouter]}
