@@ -1,6 +1,7 @@
 import {registerPlugin} from "@capacitor/core"
 import type {Unsubscriber} from "svelte/store"
 import {app} from "@app/core/app"
+import {PLATFORM_LOGO} from "@app/core/env"
 import type {PushAdapter} from "@app/tools/push/adapter"
 import {createWebNotifications} from "@app/tools/push/adapters/web"
 import type {Notify} from "@app/tools/push/adapters/web"
@@ -31,8 +32,7 @@ export const createElectronNotifications = (): PushAdapter => {
     const notification = new Notification(title, {
       body,
       tag: event.id,
-      icon: "/icon.png",
-      badge: "/icon.png",
+      icon: PLATFORM_LOGO,
     })
 
     notifications.add(notification)

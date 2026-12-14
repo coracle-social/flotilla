@@ -50,6 +50,7 @@
   import {alertSettings} from "@app/tools/alerts/settings"
   import {migratePushState, pushRegistration, useFallback} from "@app/tools/push/registration"
   import {syncPush} from "@app/tools/push/push"
+  import {setupNotificationClicks} from "@app/tools/push/adapters/web"
   import {syncReminders} from "@app/tools/reminders"
   import {setupDeepLinks} from "@app/components/flows/deepLinks"
   import {getPageTitle} from "@app/navigation/pages"
@@ -159,7 +160,7 @@
     unsubscribers.push(syncCheckedRemote())
 
     // Initialize background notifications
-    unsubscribers.push(syncPush(), syncReminders())
+    unsubscribers.push(syncPush(), syncReminders(), setupNotificationClicks())
 
     // Sync reconciles against the plugin caches, so it waits for them while the app renders, and for a new app's.
     let currentApp = app.get()

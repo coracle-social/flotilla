@@ -72,6 +72,7 @@ const post = async (page: Page, content: string) => {
 const replyToMessage = (page: Page, text: string) => messageActions(page, text).nth(2).click()
 
 // Chromium's own notifications are invisible to a test, and a tab playwright drives is never hidden.
+// The harness blocks service workers, so the app falls back to the constructor this replaces.
 const captureNotifications = async (page: Page) => {
   const notifications: {title: string; body: string}[] = []
 
