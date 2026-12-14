@@ -60,16 +60,16 @@ export const checkPushPermission = () => getAdapter().check()
 export const requestPushPermission = async (): Promise<PushPermission> => {
   const permission = await getAdapter().request()
 
-  // Only an Android device with the plugin can be reached by the polling worker after FCM refuses.
+  // Polling asks for the same POST_NOTIFICATIONS permission, so only an FCM failure falls back, never a refusal.
   const canPoll = Capacitor.getPlatform() === "android" && getTransport() === "capacitor"
 
-  if (isGranted(permission) || !canPoll) {
-    return permission
+  if (permission === "unavailable" && canPoll) {
+    useFallback.set(true)
+
+    return getAdapter().request()
   }
 
-  useFallback.set(true)
-
-  return getAdapter().request()
+  return permission
 }
 
 let enabled: PushAdapter | undefined

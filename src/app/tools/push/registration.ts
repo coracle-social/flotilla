@@ -17,7 +17,7 @@ export type PushRegistration = {
 export const requiresFallback =
   Capacitor.getPlatform() === "android" && !Capacitor.isPluginAvailable("PushNotifications")
 
-// Remembered so a device whose FCM permission is refused doesn't ask again on every launch.
+// Remembered so a device where FCM can't register keeps polling across launches.
 export const useFallback = withGetter(
   synced({key: "pushFallback", storage: kv, defaultValue: requiresFallback}),
 )
