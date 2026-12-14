@@ -1,11 +1,13 @@
 import {derived} from "svelte/store"
-import {addToMapKey, dec, identity, indexBy, nth, uniq} from "@welshman/lib"
+import type {Readable} from "svelte/store"
+import {addToMapKey, dec, identity, indexBy, nth, removeUndefined, uniq} from "@welshman/lib"
 import {Relay} from "@welshman/domain"
 import type {RoomListReader} from "@welshman/domain"
 import {isRelayUrl, normalizeRelayUrl} from "@welshman/util"
 import {throttled} from "@welshman/store"
 import {RoomLists, Rooms, Relays, createSearch} from "@welshman/app"
 import {fromApp} from "@app/core/app"
+import {BLOCKED_RELAYS} from "@app/core/env"
 import {relays} from "@app/core/plugins"
 import * as pages from "@app/navigation/pages"
 import {userRoomList, userSpaceUrls} from "@app/core/user"
@@ -44,7 +46,8 @@ export const spacePubkeysForUrl = (url: string) =>
     Array.from($pubkeysByUrl.get(normalizeRelayUrl(url)) ?? []),
   )
 
-export const deriveSpaceSearch = () => {
+// A candidate shows once its relay document says it runs groups, so a dead or plain relay never does.
+export const deriveSpaceSearch = (candidateUrls: Readable<string[]>) => {
   return derived(
     [
       throttled(
@@ -52,29 +55,30 @@ export const deriveSpaceSearch = () => {
         fromApp($app => $app.use(Relays).all.$),
       ),
       spacePubkeysByUrl,
+      candidateUrls,
     ],
-    ([$relays, $spacePubkeysByUrl]) => {
+    ([$relays, $spacePubkeysByUrl, $candidateUrls]) => {
       const relaysByUrl = indexBy((relay: Relay) => relay.url, $relays)
-
-      return createSearch(
-        Array.from($spacePubkeysByUrl.keys(), url => relaysByUrl.get(url) ?? new Relay(url)),
-        {
-          getValue: (relay: Relay) => relay.url,
-          sortFn: ({score, item}) => {
-            if (score && score > 0.1) {
-              return -score
-            }
-
-            const wotScore = $spacePubkeysByUrl.get(item.url)?.size || 0
-
-            return score ? dec(score) * wotScore : -wotScore
-          },
-          fuseOptions: {
-            keys: ["url", "name", {name: "description", weight: 0.3}],
-            shouldSort: false,
-          },
-        },
+      const spaces = removeUndefined($candidateUrls.map(url => relaysByUrl.get(url))).filter(
+        relay => relay.hasNip(29) && !BLOCKED_RELAYS.includes(relay.url),
       )
+
+      return createSearch(spaces, {
+        getValue: (relay: Relay) => relay.url,
+        sortFn: ({score, item}) => {
+          if (score && score > 0.1) {
+            return -score
+          }
+
+          const wotScore = $spacePubkeysByUrl.get(item.url)?.size || 0
+
+          return score ? dec(score) * wotScore : -wotScore
+        },
+        fuseOptions: {
+          keys: ["url", "name", {name: "description", weight: 0.3}],
+          shouldSort: false,
+        },
+      })
     },
   )
 }

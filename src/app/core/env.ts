@@ -79,6 +79,8 @@ export const DEFAULT_SPACES = fromCsv(env("VITE_DEFAULT_SPACES")).map(normalizeR
 
 export const DEFAULT_PUBKEYS = env("VITE_DEFAULT_PUBKEYS")
 
+export const RELAY_MONITOR_PUBKEYS = fromCsv(env("VITE_RELAY_MONITOR_PUBKEYS"))
+
 // A relay that holds an outbox post dated ahead of now and forwards it to the user's relays when it is due.
 export const SCHEDULER_RELAY = normalizeRelayUrl(env("VITE_SCHEDULER_RELAY"))
 

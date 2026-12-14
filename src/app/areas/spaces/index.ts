@@ -1,4 +1,4 @@
-import {int, spec, MONTH} from "@welshman/lib"
+import {int, spec, MONTH, WEEK} from "@welshman/lib"
 import {
   COMMENT,
   DELETE,
@@ -25,6 +25,7 @@ import {
 } from "@app/areas/spaces/sync"
 import {spaceActivity} from "@app/areas/spaces/activity"
 import {calendarReminders} from "@app/areas/spaces/reminders"
+import {RELAY_DISCOVERY, namesSpace} from "@app/areas/spaces/discovery"
 
 export * from "@app/areas/spaces/reactions"
 export {syncCurrentSpace} from "@app/areas/spaces/sync"
@@ -37,7 +38,13 @@ export const registerSpaces = () => {
   registerSync(() => syncEach(servedSpaceUrls, syncSpaceContent))
   registerSync(() => syncEach(servedCurrentSpaceUrls, syncCurrentSpaceContent))
 
-  registerRetention({match: spec({kind: ROOMS}), ttl: int(1, MONTH)})
+  registerRetention({
+    match: (event, pubkey) =>
+      event.kind === ROOMS && (event.pubkey === pubkey || namesSpace(event)),
+    ttl: int(1, MONTH),
+  })
+
+  registerRetention({match: spec({kind: RELAY_DISCOVERY}), maxAge: int(1, WEEK)})
 
   // A space is asked for its own content on every load, so a month of it bounds the read at startup.
   registerRetention({

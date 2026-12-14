@@ -1,7 +1,6 @@
 <script lang="ts">
   import {onMount} from "svelte"
-  import {ROOMS} from "@welshman/util"
-  import {Sync} from "@welshman/app"
+  import {ms, sleep} from "@welshman/lib"
   import {createScroller, isMobile} from "@lib/html"
   import {fly} from "@lib/transition"
   import Compass from "@assets/icons/compass.svg?dataurl"
@@ -17,20 +16,24 @@
   import ContentSearch from "@lib/components/ContentSearch.svelte"
   import SpaceAdd from "@app/components/SpaceAdd.svelte"
   import SpaceResult from "@app/components/SpaceResult.svelte"
-  import {app} from "@app/core/app"
-  import {user} from "@app/core/user"
-  import {relays, roomLists} from "@app/core/plugins"
-  import {deriveSpaceSearch} from "@app/areas/spaces/rooms"
+  import {relays} from "@app/core/plugins"
   import {userSpaceUrls} from "@app/core/user"
-  import {PLATFORM_RELAYS, DEFAULT_RELAYS, INDEXER_RELAYS} from "@app/core/env"
+  import {PLATFORM_RELAYS} from "@app/core/env"
   import {bootstrapPubkeys} from "@app/tools/people/people"
+  import {deriveSpaceSearch} from "@app/areas/spaces/rooms"
+  import {
+    deriveSpaceCandidates,
+    loadFollowedRoomLists,
+    loadMonitoredSpaceUrls,
+    loadSpaceListers,
+  } from "@app/areas/spaces/discovery"
   import {parseInviteLink} from "@app/areas/spaces/invites"
   import {pushModal} from "@app/navigation/dialogs"
 
   const addSpace = () => pushModal(SpaceAdd)
 
-  const userSpacesLoaded = $roomLists.load($user.pubkey)
-  const spaceSearch = deriveSpaceSearch()
+  const spaceCandidates = deriveSpaceCandidates()
+  const spaceSearch = deriveSpaceSearch(spaceCandidates)
 
   let term = $state("")
   let limit = $state(20)
@@ -44,9 +47,8 @@
     searchResults.filter(r => !userSpaceSet.has(r.url) && r.url !== inviteData?.url),
   )
 
-  // A space shows as soon as someone lists it, so read a relay document for each row rather than waiting for it.
   $effect(() => {
-    for (const {url} of otherSpaces.slice(0, limit)) {
+    for (const url of $spaceCandidates) {
       $relays.load(url)
     }
   })
@@ -59,13 +61,13 @@
       },
     })
 
-    const sync = $app.use(Sync)
+    const loads = Promise.allSettled([
+      loadFollowedRoomLists($bootstrapPubkeys),
+      loadMonitoredSpaceUrls().then(loadSpaceListers),
+    ])
 
-    // Every room list the indexers hold, so browse is not limited to the people the user follows.
-    Promise.allSettled([
-      sync.pull({filters: [{kinds: [ROOMS]}], relays: INDEXER_RELAYS}),
-      sync.pull({filters: [{kinds: [ROOMS], authors: $bootstrapPubkeys}], relays: DEFAULT_RELAYS}),
-    ]).then(() => {
+    // Slow relays keep adding spaces after the spinner stops.
+    Promise.race([loads, sleep(ms(5))]).then(() => {
       loading = false
     })
 
@@ -111,32 +113,25 @@
           {#each PLATFORM_RELAYS as url (url)}
             <SpaceResult {url} />
           {:else}
-            {#await userSpacesLoaded}
-              <div class="flex items-center justify-center py-20">
-                <Spinner size="sm" class="mr-3" />
-                Loading spaces...
-              </div>
-            {:then}
-              {#if inviteData}
-                <Divider>Search results</Divider>
-                {#key inviteData.url}
-                  <SpaceResult url={inviteData.url} invite={inviteData.claim ? term : undefined} />
-                {/key}
+            {#if inviteData}
+              <Divider>Search results</Divider>
+              {#key inviteData.url}
+                <SpaceResult url={inviteData.url} invite={inviteData.claim ? term : undefined} />
+              {/key}
+            {/if}
+            {#if otherSpaces.length > 0}
+              <Divider>Browse Spaces</Divider>
+            {/if}
+            {#each otherSpaces.slice(0, limit) as relay (relay.url)}
+              <SpaceResult url={relay.url} />
+            {/each}
+            <div class="flex justify-center py-20">
+              {#if loading}
+                <Spinner>Looking for spaces...</Spinner>
+              {:else if otherSpaces.length === 0}
+                <Spinner loading={false}>No spaces found.</Spinner>
               {/if}
-              {#if otherSpaces.length > 0}
-                <Divider>Browse Spaces</Divider>
-              {/if}
-              {#each otherSpaces.slice(0, limit) as relay (relay.url)}
-                <SpaceResult url={relay.url} />
-              {/each}
-              <div class="flex justify-center py-20">
-                {#if loading}
-                  <Spinner>Looking for spaces...</Spinner>
-                {:else if otherSpaces.length === 0}
-                  <Spinner loading={false}>No spaces found.</Spinner>
-                {/if}
-              </div>
-            {/await}
+            </div>
           {/each}
         </div>
       {/snippet}
