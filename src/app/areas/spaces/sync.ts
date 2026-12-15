@@ -7,7 +7,7 @@ import {network, relays} from "@app/core/plugins"
 import {REACTION_KINDS} from "@app/core/env"
 import {servedRelays} from "@app/core/relays"
 import {pullAndListen, syncEach} from "@app/core/sync"
-import {CONTENT_KINDS} from "@app/tools/content"
+import {CONTENT_KINDS} from "@app/core/sources"
 import {currentSpaceUrls, syncedSpaceUrls} from "@app/navigation/history"
 import {activeSpaceUrls, userSpaceUrls} from "@app/core/user"
 

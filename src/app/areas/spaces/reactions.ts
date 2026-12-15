@@ -6,13 +6,13 @@ import {PublishBuilder} from "@app/tools/publish"
 import {makeReactionWriter} from "@app/tools/interactions/reactions"
 
 // A reaction to a room message is drawn from the repository immediately, so its writer names the
-// relay the message was seen on rather than resolving the author's relays first.
+// space rather than resolving the author's relays first.
 export const publishReaction = async (
   url: string,
   event: TrustedEvent,
   {content, tags}: EventContent,
 ) => {
-  const publication = await new PublishBuilder(makeReactionWriter(event, content, tags))
+  const publication = await new PublishBuilder(makeReactionWriter({event, url}, content, tags))
     .toSpace(url)
     .toRoom(tagValue(tagSpec("h"), event.tags))
     .publish()

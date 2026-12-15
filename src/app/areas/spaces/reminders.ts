@@ -1,10 +1,11 @@
-import {first, now, uniq} from "@welshman/lib"
+import {now, removeUndefined} from "@welshman/lib"
 import {EVENT_RSVP, EVENT_TIME, getAddress, getIdFilters} from "@welshman/util"
 import type {TrustedEvent} from "@welshman/util"
 import {CalendarRsvp, TimeEvent} from "@welshman/domain"
 import {app} from "@app/core/app"
 import {network, roomLists} from "@app/core/plugins"
 import {reader} from "@app/core/domain"
+import {sourceEvent} from "@app/core/sources"
 import {clearReminders, isReminded, scheduleReminders} from "@app/tools/reminders"
 import type {ReminderSource, Upcoming} from "@app/tools/reminders"
 import {getEventStart, isAttending} from "@app/areas/spaces/calendar"
@@ -25,49 +26,35 @@ const loadAttendedEvents = async (pubkey: string) => {
   await $network.load({relays, filters: [rsvpFilter, hostedFilter]})
 
   const {repository} = app.get()
-  const getRelay = (event: TrustedEvent) =>
-    first(Array.from(repository.tracker.getRelays(event.id)))
   const [storedRsvps, storedHosted] = await Promise.all([
     repository.query([rsvpFilter]),
     repository.query([hostedFilter]),
   ])
 
-  // An RSVP only goes to the space holding its event, so where it was seen is where the event is.
   const rsvps = storedRsvps.flatMap(rsvp => {
     const rsvpReader = reader(CalendarRsvp)(rsvp)
     const address = rsvpReader.calendarEvent()
-    const relay = getRelay(rsvp)
 
-    return address && relay ? [{address, relay, attending: isAttending(rsvpReader.status())}] : []
+    return address ? [{address, attending: isAttending(rsvpReader.status())}] : []
   })
 
-  const attended = rsvps.filter(({attending}) => attending)
+  const attended = rsvps.filter(({attending}) => attending).map(({address}) => address)
   const answered = new Set(rsvps.map(({address}) => address))
 
   // A host attends their own event, unless they have answered its RSVP otherwise.
-  const hosted = storedHosted.flatMap(event => {
-    const relay = getRelay(event)
+  const hosted = storedHosted.filter(event => !answered.has(getAddress(event)))
 
-    return relay && !answered.has(getAddress(event)) ? [{event, relay}] : []
-  })
+  if (attended.length > 0) {
+    await $network.load({relays, filters: getIdFilters(attended)})
+  }
 
-  await $network.load({
-    relays: uniq(attended.map(({relay}) => relay)),
-    filters: getIdFilters(attended.map(({address}) => address)),
-  })
+  const rsvped = await Promise.all(attended.map(address => repository.getEvent(address)))
 
-  const rsvped = await Promise.all(
-    attended.map(async ({address, relay}) => {
-      const event = await repository.getEvent(address)
-
-      return event ? [{event, relay}] : []
-    }),
-  )
-
-  return [...rsvped.flat(), ...hosted].flatMap(({event, relay}): Upcoming[] => {
+  return [...removeUndefined(rsvped), ...hosted].flatMap((event): Upcoming[] => {
+    const relay = sourceEvent(event).url
     const start = getEventStart(event)
 
-    return start && start > now()
+    return relay && start && start > now()
       ? [{event, relay, h: getEventRoom(event), start, title: getEventTitle(event)}]
       : []
   })

@@ -47,7 +47,7 @@
     ]),
   )
 
-  onMount(() => loadReplies(board.event, url))
+  onMount(() => loadReplies({event: board.event, url}))
 </script>
 
 <Cv

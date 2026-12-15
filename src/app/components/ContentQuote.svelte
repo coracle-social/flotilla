@@ -30,7 +30,7 @@
 
   // Whoever quoted the event must have seen it, so the quoting event's relays are asked too.
   const ask = () =>
-    getQuoteRelays(ref, event, url).then(relays => {
+    getQuoteRelays(ref, {event, url}).then(relays => {
       if (!$quote) {
         $network.load({filters: eventRef.getFilters(), relays})
       }
@@ -68,7 +68,7 @@
     class={inline
       ? "max-w-full cursor-pointer overflow-hidden text-ellipsis whitespace-nowrap underline"
       : "my-2 block w-full max-w-full text-left"}
-    onclick={() => goToQuote(ref, event, url)}>
+    onclick={() => goToQuote(ref, {event, url})}>
     {#if inline}
       {fromNostrURI(raw).slice(0, 16) + "…"}
     {:else if $quote}

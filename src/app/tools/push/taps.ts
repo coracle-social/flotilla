@@ -4,6 +4,7 @@ import {getIdFilters, verifyEvent, WRAP} from "@welshman/util"
 import type {TrustedEvent} from "@welshman/util"
 import {app} from "@app/core/app"
 import {network} from "@app/core/plugins"
+import {sourceEvent} from "@app/core/sources"
 import {navigate} from "@app/navigation/navigate"
 import {getEventPath} from "@app/navigation/locations"
 import {goToMessages, goToSpace} from "@app/navigation/history"
@@ -55,8 +56,8 @@ export const onPushNotificationAction = async ({relay, id, event: json}: Notific
       goToMessages()
     }
   } else if (event) {
-    // Every push but a wrap is from a space, which the user's room list may not hold yet
-    navigate(getEventPath({event, url: relay}))
+    // A push names the space it came from, which the user's room list may not hold yet
+    navigate(getEventPath(sourceEvent(event, relay)))
   } else {
     goToSpace(relay)
   }

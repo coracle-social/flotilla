@@ -8,6 +8,7 @@ import type {Zap} from "@welshman/domain"
 import {Domain, ZapGoals} from "@welshman/app"
 import type {IApp} from "@welshman/app"
 import {app} from "@app/core/app"
+import type {Sourced} from "@app/core/sources"
 
 export type GoalProgress = {
   zaps: Zap[]
@@ -29,12 +30,12 @@ export class GoalProgresses {
 
   constructor(private readonly app: IApp) {}
 
-  forGoal = (event: TrustedEvent, url?: string) => {
-    const key = `${event.id}:${url ?? ""}`
+  forGoal = (goal: Sourced) => {
+    const key = `${goal.event.id}:${goal.url ?? ""}`
     let progress = this.progressByKey.get(key)
 
     if (!progress) {
-      progress = this.derive(event, url)
+      progress = this.derive(goal)
       this.progressByKey.set(key, progress)
     }
 
@@ -42,7 +43,7 @@ export class GoalProgresses {
   }
 
   // Welshman tallies a goal in millisats, and comparing there avoids funding a rounded sat early.
-  private derive = (event: TrustedEvent, url?: string): Readable<GoalProgress> => {
+  private derive = ({event, url}: Sourced): Readable<GoalProgress> => {
     const closedAt = this.app.use(Domain).reader(ZapGoal)(event).closedAt()
     const progress = this.app.use(ZapGoals).progress(event, removeUndefined([url])).$
 
@@ -59,14 +60,13 @@ export class GoalProgresses {
   }
 }
 
-export const deriveGoalProgress = (event: TrustedEvent, url?: string) =>
-  app.get().use(GoalProgresses).forGoal(event, url)
+export const deriveGoalProgress = (goal: Sourced) => app.get().use(GoalProgresses).forGoal(goal)
 
 // `derived` over no stores never fires, so an empty board needs a store of its own.
 export const deriveGoalProgressById = (goals: TrustedEvent[], url: string) =>
   goals.length > 0
     ? derived(
-        goals.map(event => deriveGoalProgress(event, url)),
+        goals.map(event => deriveGoalProgress({event, url})),
         progresses => new Map(progresses.map((progress, i) => [goals[i]!.id, progress])),
       )
     : readable(new Map<string, GoalProgress>())

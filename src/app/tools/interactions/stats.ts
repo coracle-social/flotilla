@@ -7,6 +7,7 @@ import {ZapReceipt} from "@welshman/domain"
 import {ENABLE_ZAPS} from "@app/core/env"
 import {reader} from "@app/core/domain"
 import {deriveEventsFrom} from "@app/core/sources"
+import type {Sourced} from "@app/core/sources"
 import {
   getReactionFilters,
   getRepliesFilters,
@@ -36,9 +37,11 @@ const readZap = (event: TrustedEvent): Maybe<ZapStat> => {
   return pubkey && amount ? {pubkey, msats: amount, timestamp: event.created_at} : undefined
 }
 
-export const deriveNoteStats = (event: TrustedEvent, url?: string): Readable<NoteStats> => {
-  loadReactions(event, url)
-  loadReplies(event, url)
+export const deriveNoteStats = (note: Sourced): Readable<NoteStats> => {
+  const {event, url} = note
+
+  loadReactions(note)
+  loadReplies(note)
 
   const filters = [...getReactionFilters([event]), ...getRepliesFilters([event])]
 

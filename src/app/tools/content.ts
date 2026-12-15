@@ -1,20 +1,8 @@
 import {max, partition, sortBy, spec} from "@welshman/lib"
-import {
-  CLASSIFIED,
-  EVENT_TIME,
-  LONG_FORM,
-  PINBOARD,
-  POLL,
-  THREAD,
-  ZAP_GOAL,
-  getIdOrAddress,
-} from "@welshman/util"
+import {LONG_FORM, getIdOrAddress} from "@welshman/util"
 import type {TrustedEvent} from "@welshman/util"
 import {Article, Comment, Thread} from "@welshman/domain"
 import {reader} from "@app/core/domain"
-
-// The kinds that each have a section of their own in a space.
-export const CONTENT_KINDS = [ZAP_GOAL, EVENT_TIME, THREAD, CLASSIFIED, POLL, PINBOARD, LONG_FORM]
 
 // An article's created_at moves with every edit, so published_at is when it went out.
 export const getPublishedTimestamp = (event: TrustedEvent) =>

@@ -30,7 +30,7 @@
     const bookmarked = $isBookmarked
     const error = await (bookmarked
       ? removeBookmark(getIdOrAddress(event))
-      : addBookmark(eventToBookmark(event, url)))
+      : addBookmark(eventToBookmark({event, url})))
 
     if (error) {
       pushToast({theme: "error", message: error})

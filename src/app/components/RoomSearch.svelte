@@ -6,7 +6,7 @@
   import ModalSubtitle from "@lib/components/ModalSubtitle.svelte"
   import RoomName from "@app/components/RoomName.svelte"
   import SearchBody from "@app/components/SearchBody.svelte"
-  import {CONTENT_KINDS} from "@app/tools/content"
+  import {CONTENT_KINDS} from "@app/core/sources"
   import {deriveRoomMembers} from "@app/areas/spaces/rooms"
 
   type Props = {

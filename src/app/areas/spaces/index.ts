@@ -1,20 +1,11 @@
 import {int, spec, MONTH, WEEK} from "@welshman/lib"
-import {
-  COMMENT,
-  DELETE,
-  MESSAGE,
-  POLL_RESPONSE,
-  REPORT,
-  ROOMS,
-  tagSpec,
-  tagValue,
-} from "@welshman/util"
+import {COMMENT, DELETE, MESSAGE, POLL_RESPONSE, REPORT, ROOMS} from "@welshman/util"
 import {syncUserList} from "@app/core/user"
 import {roomLists} from "@app/core/plugins"
 import {registerRetention} from "@app/core/database"
+import {CONTENT_KINDS, isNetworkEvent} from "@app/core/sources"
 import {registerSync, syncEach} from "@app/core/sync"
 import {registerActivity} from "@app/tools/activity"
-import {CONTENT_KINDS} from "@app/tools/content"
 import {registerReminders} from "@app/tools/reminders"
 import {
   servedCurrentSpaceUrls,
@@ -52,7 +43,7 @@ export const registerSpaces = () => {
       // Messages belong only to spaces, and a space chat's have no h
       event.kind === MESSAGE ||
       ([COMMENT, DELETE, REPORT, POLL_RESPONSE, ...CONTENT_KINDS].includes(event.kind) &&
-        Boolean(tagValue(tagSpec("h"), event.tags))),
+        !isNetworkEvent(event)),
     maxAge: int(1, MONTH),
     provenance: true,
   })

@@ -53,7 +53,7 @@
   // An event read from a space opens there, on its own page or over the page in its space.
   const open = $derived(url ? () => goToEvent({event, url}) : onOpen)
 
-  onMount(() => loadReplies(event, url))
+  onMount(() => loadReplies({event, url}))
 </script>
 
 {#snippet actions()}

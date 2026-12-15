@@ -16,6 +16,7 @@ import {
 import type {Filter, TrustedEvent} from "@welshman/util"
 import {REACTION_KINDS} from "@app/core/env"
 import {network, router} from "@app/core/plugins"
+import type {Sourced} from "@app/core/sources"
 
 // Events of the kinds that name these in an e tag, or in an a tag when they have an address.
 const getTargetFilters = (events: TrustedEvent[], kinds: number[]): Filter[] => {
@@ -44,10 +45,8 @@ export const getRepliesFilters = (events: TrustedEvent[]) => {
   return filters
 }
 
-type LoadRequest = {event: TrustedEvent; url?: string}
-
 // Asks the space's relay for a space's event, and the author's inbox for any other, then for the deletes of what came back.
-const load = async (requests: LoadRequest[], getFilters: (events: TrustedEvent[]) => Filter[]) => {
+const load = async (requests: Sourced[], getFilters: (events: TrustedEvent[]) => Filter[]) => {
   const eventsByRelay = new Map<string, TrustedEvent[]>()
   const routes = await Promise.all(
     requests.map(async ({event, url}) => ({
@@ -79,8 +78,8 @@ const load = async (requests: LoadRequest[], getFilters: (events: TrustedEvent[]
   )
 }
 
-// A render's rows ask within 300ms of each other, so each batch waits that long and goes out together.
-const reactionBatch = batcher(300, async (requests: LoadRequest[]) => {
+/** Loads into the repository what reacts to an event, batched with every other row of a render, which all ask within 300ms. */
+export const loadReactions = batcher(300, async (requests: Sourced[]) => {
   await load(requests, events =>
     getTargetFilters(events, [...REACTION_KINDS, REPOST, GENERIC_REPOST]),
   )
@@ -88,14 +87,9 @@ const reactionBatch = batcher(300, async (requests: LoadRequest[]) => {
   return requests.map(() => undefined)
 })
 
-const repliesBatch = batcher(300, async (requests: LoadRequest[]) => {
+/** Loads into the repository the comments and kind 1 replies to an event, batched as `loadReactions` is. */
+export const loadReplies = batcher(300, async (requests: Sourced[]) => {
   await load(requests, getRepliesFilters)
 
   return requests.map(() => undefined)
 })
-
-/** Loads into the repository what reacts to an event, batched with every other row asking. */
-export const loadReactions = (event: TrustedEvent, url?: string) => reactionBatch({event, url})
-
-/** Loads into the repository the comments and kind 1 replies to an event, batched with every other row asking. */
-export const loadReplies = (event: TrustedEvent, url?: string) => repliesBatch({event, url})

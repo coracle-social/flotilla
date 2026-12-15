@@ -203,10 +203,10 @@
   )
 
   onMount(() => {
-    loadReactions(event, url)
+    loadReactions({event, url})
 
     if (innerEvent) {
-      loadReactions(innerEvent, url)
+      loadReactions({event: innerEvent, url})
     }
   })
 </script>

@@ -18,7 +18,7 @@
   import SpaceSearch from "@app/components/SpaceSearch.svelte"
   import {events, relays} from "@app/core/plugins"
   import {ENABLE_ZAPS} from "@app/core/env"
-  import {CONTENT_KINDS} from "@app/tools/content"
+  import {CONTENT_KINDS} from "@app/core/sources"
   import * as pages from "@app/navigation/pages"
   import {unreadDots, unreadPaths} from "@app/tools/activity"
   import {hasRooms} from "@app/tools/spaces"

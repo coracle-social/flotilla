@@ -30,7 +30,7 @@
   const {url, id} = pages.goal.decode(params)
   const event = $events.one(id, [url]).$
   const goal = derived(event, $event => ($event ? reader(ZapGoal)($event) : undefined))
-  const progress = $derived($event ? deriveGoalProgress($event, url) : undefined)
+  const progress = $derived($event ? deriveGoalProgress({event: $event, url}) : undefined)
   const remaining = $derived($progress ? Math.max(0, $progress.target - $progress.raised) : 0)
   const deadline = $derived($progress?.isEnded ? undefined : $progress?.closedAt)
 

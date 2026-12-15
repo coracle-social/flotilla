@@ -14,7 +14,7 @@
   const title = goal.title()
   const summaryEvent = $derived({content: goal.summary(), tags: props.event.tags})
 
-  const progress = deriveGoalProgress(props.event, props.url)
+  const progress = deriveGoalProgress({event: props.event, url: props.url})
 </script>
 
 <div class="flex justify-between">

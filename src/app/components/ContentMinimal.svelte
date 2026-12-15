@@ -147,7 +147,7 @@
         {:else if isQuote(parsed)}
           <Button
             class="max-w-full cursor-pointer overflow-hidden text-ellipsis whitespace-nowrap underline"
-            onclick={() => goToQuote(EventRef.fromPointer(parsed.value), event, url)}>
+            onclick={() => goToQuote(EventRef.fromPointer(parsed.value), {event, url})}>
             {fromNostrURI(parsed.raw).slice(0, 16) + "…"}
           </Button>
         {:else}

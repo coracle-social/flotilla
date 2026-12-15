@@ -111,6 +111,7 @@ concepts (`conversation.css`, `room.css`, `role-badge.css`, `space-menu.css`), w
 - `sync.ts`: `syncApplicationData`, `registerSync`, and the helpers registered syncs are built
   from (`pullAndListen`, `syncEach`)
 - `settings.ts`: the `Settings` plugin over encrypted app data, plus notification settings
+- `sources.ts`: `Sourced`, an event and the space a view read it from (none for the network), built from a read with `fromSpace` and `fromNetwork`; `sourceEvent`, the one rule for which space an event is in once its read is lost: a room event is a space's, and an event outside a room is one only when the space has a page for it (`MESSAGE`, `CONTENT_KINDS` and comments on either, by `getActivityTarget`), since a space relay may also be an outbox; `getSourceRelays`, the relays to point at a sourced event; `isNetworkEvent`; `CONTENT_KINDS`, the kinds with a section of their own in a space; and `deriveEventsFrom`/`deriveEventFrom`, what a view reads from a space or the network
 - `relays.ts`: `deriveRelayAccess(url)`, the one answer to whether the app can use a relay and why
   not, built from the socket, its auth, whether the relay keeps refusing requests, and pending trust; plus the
   policy that keeps blocked relays closed
@@ -126,8 +127,7 @@ concepts (`conversation.css`, `room.css`, `role-badge.css`, `space-menu.css`), w
 - `define.ts`: `defineRoute`, typed against SvelteKit's generated `RouteId` and `RouteParams`
 - `pages.ts`: a route object per page (its path, params and title), `makeContentPath`,
   `getPageTitle`, and the relay and conversation codecs
-- `locations.ts`: where an event lives (`getEventPath`, `goToEvent`), permalinks,
-  `getActivityTarget`
+- `locations.ts`: where an event lives (`getEventPath`, `goToEvent`) and permalinks
 - `dialogs.ts`: `pushModal`, `popModal`, `clearModals` and the dialog stack in page state
 - `overlays.ts`: the note overlay, carried in the url as `?note=`
 - `toast.ts`: `pushToast`, which shows one toast at a time
@@ -164,7 +164,7 @@ hosting (`areas/hosting/`, with its own auth) and bookmarks (`areas/bookmarks.ts
   invoices), `theme.ts` (`colorFor`, the active theme and font size), `uploads.ts` (Blossom, image
   compression), `render.ts` (events as
   plain text or a one-line summary, for push notifications and reading aloud), `content.ts`
-  (`CONTENT_KINDS`, the kinds with a section of their own, `getPublishedTimestamp`, when content went out, and `partitionByActivity`, which the
+  (`getPublishedTimestamp`, when content went out, and `partitionByActivity`, which the
   list pages use to sort a kind by latest comment), `feeds/` (lists that page as you scroll, each started once with its parameters: `timeline.ts` is the core, the events `kept.ts` keeps from a welshman projection for some relays and the floor down to which they're complete, paged by the walks in `windows.ts`, which also asks the relays for one time range; `relay.ts` is one relay's timeline in strict order, `author.ts` pages a set of authors in groups over their outboxes, `calendar.ts` walks calendar events by day in strict order, `network.ts` builds the home Network tab's feed and a profile's in append-only order, from the cards `cards.ts` groups from notes, replies and follows' interactions, filtered by the persisted toggles in `facets.ts`), `targets.ts` (what an event is about: what a
   reply answers, a reaction reacts to, a zap zaps), and `alerts/` (which events alert, the user's
   alert settings, and `stream.ts`, the in-app stream of alerting messages), `publish.ts`
@@ -390,7 +390,7 @@ app module.
 `summary()`, `price()`, `status()`, `images()`, `topics()`) with a `ClassifiedWriter` that has the
 matching setters.
 
-**Kind registries.** `CONTENT_KINDS` in `src/app/tools/content.ts` drives sync, notifications, push,
+**Kind registries.** `CONTENT_KINDS` in `src/app/core/sources.ts` drives sync, notifications, push,
 search and the space nav entry. The kind also appears in the noun switch in `HomeActivity`, the kind dispatch in
 `NoteContent.svelte` and `NoteContentMinimal.svelte`, the `classifieds` and `classified` routes
 and `makeContentPath` in `navigation/pages.ts`, `NIP46_PERMS` in `nip46.ts`, and the section regexes in `server.js`.

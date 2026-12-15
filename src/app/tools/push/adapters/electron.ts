@@ -2,11 +2,12 @@ import {registerPlugin} from "@capacitor/core"
 import type {Unsubscriber} from "svelte/store"
 import {app} from "@app/core/app"
 import {PLATFORM_LOGO} from "@app/core/env"
+import {sourceEvent} from "@app/core/sources"
 import type {PushAdapter} from "@app/tools/push/adapter"
 import {createWebNotifications} from "@app/tools/push/adapters/web"
 import type {Notify} from "@app/tools/push/adapters/web"
 import {pushToast} from "@app/navigation/toast"
-import {goToEvent, sourceEvent} from "@app/navigation/locations"
+import {goToEvent} from "@app/navigation/locations"
 
 const DesktopWindow = registerPlugin<{show: () => Promise<void>}>("DesktopWindow")
 

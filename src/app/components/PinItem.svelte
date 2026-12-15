@@ -33,7 +33,7 @@
 
   const discuss = () => pushModal(PinDetail, {url, pin}, {size: "large"})
 
-  onMount(() => loadReplies(pin.event, url))
+  onMount(() => loadReplies({event: pin.event, url}))
 </script>
 
 {#snippet topicLabels()}

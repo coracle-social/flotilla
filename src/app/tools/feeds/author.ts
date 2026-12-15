@@ -13,12 +13,12 @@ import {app} from "@app/core/app"
 import {PLATFORM_RELAYS} from "@app/core/env"
 import {relayLists, router} from "@app/core/plugins"
 import {fromNetwork, fromSpace} from "@app/core/sources"
-import type {RelayRole, Sourced} from "@app/core/sources"
+import type {SourceRole, Sourced} from "@app/core/sources"
 import {getCompleteEvents, makeTimeline} from "@app/tools/feeds/timeline"
 import type {Timeline} from "@app/tools/feeds/timeline"
 
 // A group's spares are the relays it asks in place of ones that drop out of the feed
-export type AuthorGroup = {authors: string[]; urls: string[]; spares: string[]; role: RelayRole}
+export type AuthorGroup = {authors: string[]; urls: string[]; spares: string[]; role: SourceRole}
 
 export type AuthorFeedOptions = {
   // Hands each batch of groups to the feed as it's routed, and settles once every author has a place
@@ -30,7 +30,7 @@ export type AuthorFeedOptions = {
 
 export type AuthorFeed = {events: Readable<Sourced[]>; older: Pager; stop: () => void}
 
-type RelayTimeline = {timeline: Timeline; url: string; role: RelayRole}
+type RelayTimeline = {timeline: Timeline; url: string; role: SourceRole}
 
 // The relays the router would ask for an author's notes, leaving out any it won't use.
 const getOutboxUrls = async (pubkey: string) => {

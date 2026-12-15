@@ -18,7 +18,7 @@
 
   const {url, event, ...props}: Props = $props()
 
-  const progress = deriveGoalProgress(event, url)
+  const progress = deriveGoalProgress({event, url})
 
   const backers = $derived($progress.backers.length)
 </script>

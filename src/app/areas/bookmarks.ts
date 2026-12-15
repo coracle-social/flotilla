@@ -1,6 +1,6 @@
 import {derived, readable} from "svelte/store"
 import type {Readable} from "svelte/store"
-import {removeUndefined, sortBy, uniq, uniqBy} from "@welshman/lib"
+import {first, removeUndefined, sortBy, uniq, uniqBy} from "@welshman/lib"
 import type {Maybe} from "@welshman/lib"
 import {getIdFilters, getIdOrAddress, isReplaceable, tagSpec, tagValue} from "@welshman/util"
 import type {TrustedEvent} from "@welshman/util"
@@ -11,6 +11,8 @@ import type {Command} from "@welshman/app"
 import {app, fromApp} from "@app/core/app"
 import {deriveUserItem, syncUserList} from "@app/core/user"
 import {deletes, network} from "@app/core/plugins"
+import {getSourceRelays} from "@app/core/sources"
+import type {Sourced} from "@app/core/sources"
 import {registerSync} from "@app/core/sync"
 
 const settle = async (pending: Promise<Command>) => {
@@ -57,8 +59,9 @@ export const loadUserBookmarks = (pubkey: string) => {
 // Bookmarks
 
 // A bookmark carries a relay hint, which is the only route back to the event it names.
-export const eventToBookmark = (event: TrustedEvent, url?: string) => {
-  const hint = url || Array.from(app.get().repository.tracker.getRelays(event.id))[0]
+export const eventToBookmark = (sourced: Sourced) => {
+  const {event} = sourced
+  const hint = first(getSourceRelays(sourced))
   const tag = [isReplaceable(event) ? "a" : "e", getIdOrAddress(event)]
 
   return hint ? [...tag, hint] : tag

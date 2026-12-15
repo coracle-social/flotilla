@@ -24,7 +24,7 @@
   const replies = derived(related, $related => filter(spec({kind: COMMENT}), $related))
   const lastActive = $derived(max([...$replies, event].map(e => e.created_at)))
 
-  onMount(() => loadReplies(event, url))
+  onMount(() => loadReplies({event, url}))
 </script>
 
 <div class="flex-inline {buttonClass} gap-1">

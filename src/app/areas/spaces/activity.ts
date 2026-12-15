@@ -8,10 +8,9 @@ import {makeCommentFilter} from "@lib/util"
 import {fromApp} from "@app/core/app"
 import {relays} from "@app/core/plugins"
 import {activeSpaceUrls} from "@app/core/user"
+import {CONTENT_KINDS, getActivityTarget} from "@app/core/sources"
 import * as pages from "@app/navigation/pages"
-import {getActivityTarget} from "@app/navigation/locations"
 import type {Activity} from "@app/tools/activity"
-import {CONTENT_KINDS} from "@app/tools/content"
 import {hasRooms} from "@app/tools/spaces"
 import {
   getResolvedNotificationPreference,

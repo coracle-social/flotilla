@@ -8,8 +8,9 @@
   import {decodePubkey} from "@lib/util"
   import Spinner from "@lib/components/Spinner.svelte"
   import {network} from "@app/core/plugins"
+  import {sourceEvent} from "@app/core/sources"
   import * as pages from "@app/navigation/pages"
-  import {getEventDestination, goToEvent, sourceEvent} from "@app/navigation/locations"
+  import {getEventDestination, goToEvent} from "@app/navigation/locations"
   import {goToNote} from "@app/navigation/overlays"
   import type {PageProps} from "./$types"
 

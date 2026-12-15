@@ -11,8 +11,8 @@ import {
 } from "@welshman/util"
 import type {Filter, TrustedEvent} from "@welshman/util"
 import {ENABLE_ZAPS} from "@app/core/env"
+import {CONTENT_KINDS} from "@app/core/sources"
 import type {Activity} from "@app/tools/activity"
-import {CONTENT_KINDS} from "@app/tools/content"
 import {getTargetRef, isReplyKind} from "@app/tools/targets"
 
 export type ActivityFacet = "mentions" | "spaces" | "replies" | "reactions" | "zaps"

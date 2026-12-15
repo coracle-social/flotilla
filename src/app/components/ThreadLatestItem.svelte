@@ -33,7 +33,7 @@
   const path = pages.thread.path({url, id: event.id})
   const h = reader(Thread)(event).room() || ""
 
-  onMount(() => loadReplies(event, url))
+  onMount(() => loadReplies({event, url}))
 </script>
 
 <Link

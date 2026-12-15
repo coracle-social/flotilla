@@ -130,7 +130,7 @@ page, and loads events before calling `goToEvent`.
 2. Its routes in `src/app/navigation/pages.ts`, with titles, entries in `pageRoutes`, and a case
    in `makeContentPath`, so notifications and permalinks land there.
 3. A `SecondaryNavItem` in `SpaceMenuNavItems.svelte`. Content entries appear only once the space
-   holds that kind, which comes from `CONTENT_KINDS` in `src/app/tools/content.ts`.
+   holds that kind, which comes from `CONTENT_KINDS` in `src/app/core/sources.ts`.
 
 The registries outside the view layer, including the link-preview server, are in
 flotilla-architecture and flotilla-model.
@@ -377,8 +377,8 @@ const reactions = $events.desc(getReactionFilters([event])).$
 const replies = $events.desc(getRepliesFilters([event])).$
 
 onMount(() => {
-  loadReactions(event, url)
-  loadReplies(event, url)
+  loadReactions({event, url})
+  loadReplies({event, url})
 })
 ```
 
@@ -398,7 +398,7 @@ onMount(() => followScroll(element!, feed.older))
 onDestroy(feed.stop)
 ```
 
-A feed is a timeline: what the repository holds for its relay, from its floor up. Paging asks the relay for the next window back and lowers the floor, so the list never shows a gap; nothing is stored in the feed itself. Only the scroll binding needs the element from `<PageContent bind:element>`, so it alone waits for `onMount`. Each row's action row reads what answers its event from the repository (`$events.desc(getReactionFilters([event])).$` in `ReactionSummary`, `getRepliesFilters` for reply counts) and calls `loadReactions(event, url)` or `loadReplies(event, url)` from `tools/interactions` on mount, which batch every row's request into one load per relay; whether an event was deleted is `$events.isDeleted(event).$`. Close the list with `<FeedFooter status={$status} ...>`, which shows the spinner while the pager loads and the empty or done message once it is exhausted. `RoomTranscript` pages both ways from a permalink with `feed.older` and `feed.newer`. Calendars use `makeCalendarFeed`, which windows by day rather than `created_at`, and whose `load(since, until)` serves the month and week grids.
+A feed is a timeline: what the repository holds for its relay, from its floor up. Paging asks the relay for the next window back and lowers the floor, so the list never shows a gap; nothing is stored in the feed itself. Only the scroll binding needs the element from `<PageContent bind:element>`, so it alone waits for `onMount`. Each row's action row reads what answers its event from the repository (`$events.desc(getReactionFilters([event])).$` in `ReactionSummary`, `getRepliesFilters` for reply counts) and calls `loadReactions({event, url})` or `loadReplies({event, url})` from `tools/interactions` on mount, which batch every row's request into one load per relay; whether an event was deleted is `$events.isDeleted(event).$`. Close the list with `<FeedFooter status={$status} ...>`, which shows the spinner while the pager loads and the empty or done message once it is exhausted. `RoomTranscript` pages both ways from a permalink with `feed.older` and `feed.newer`. Calendars use `makeCalendarFeed`, which windows by day rather than `created_at`, and whose `load(since, until)` serves the month and week grids.
 
 `makeNoteFeed` in `src/app/tools/feeds/network.ts` draws each reply under the note it answers. It takes a note source and optionally an interaction source, both `makeAuthorFeed`s: the first brings events the feed draws itself, the second likes, reposts and zaps that only name a note, which the feed resolves in the background (`notes/resolver.ts`) and folds into the same cards. It also takes an optional `pinned` list and the `NoteFacet[]` to show. `makeNetworkFeed` and `makeProfileFeed` in the same file build the two feeds the app draws: the home Network section passes the persisted `includedNoteFacets`, so the Notes, Replies and Interactions buttons count and toggle through the same store, and a note a follow both wrote and liked counts under both and is drawn once. `ProfilePageNotes` gets one source and a pin list, and keeps pinned notes above the rest. A muted note stays in the feed and `NoteCard` draws it, while `ProfilePageNotes` says the person is muted instead of drawing the list. Missing notes never hold the feed up: an entry draws once its note is in hand, and the ones still being fetched wait off to the side. `NoteFeedFooter` renders the note feed's status.
 

@@ -6,13 +6,14 @@ import {isGranted, toPermission} from "@lib/push/permission"
 import type {PushPermission} from "@lib/push/permission"
 import {app} from "@app/core/app"
 import {PLATFORM_LOGO} from "@app/core/env"
+import {sourceEvent} from "@app/core/sources"
 import {alertSettings} from "@app/tools/alerts/settings"
 import {onAlert} from "@app/tools/alerts/stream"
 import type {PushAdapter} from "@app/tools/push/adapter"
 import {renderEventAsSummary} from "@app/tools/render"
 import {navigate} from "@app/navigation/navigate"
 import {pushToast} from "@app/navigation/toast"
-import {getEventPath, goToEvent, sourceEvent} from "@app/navigation/locations"
+import {getEventPath, goToEvent} from "@app/navigation/locations"
 
 export type Notify = (event: TrustedEvent, title: string, body: string) => void
 

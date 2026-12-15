@@ -2,7 +2,7 @@ import {EventRef} from "@welshman/util"
 import type {IEventRef} from "@welshman/util"
 import {goto, pushState, replaceState} from "$app/navigation"
 import {page} from "$app/state"
-import {getRelayHints} from "@app/core/sources"
+import {getSourceRelays} from "@app/core/sources"
 import type {Sourced} from "@app/core/sources"
 import {popHistory, traverse} from "@app/navigation/dialogs"
 import {getHomePath} from "@app/navigation/history"
@@ -63,7 +63,7 @@ export const openNote = (ref: IEventRef, options: OpenNoteOptions = {}) =>
 
 // An event already on screen opens as a note in the space it was read from, or pointed at the relays it was seen on.
 export const openEventNote = (sourced: Sourced, options: Omit<OpenNoteOptions, "url"> = {}) =>
-  openNote(EventRef.fromEvent(sourced.event, getRelayHints(sourced)), {
+  openNote(EventRef.fromEvent(sourced.event, getSourceRelays(sourced)), {
     ...options,
     url: sourced.url,
   })

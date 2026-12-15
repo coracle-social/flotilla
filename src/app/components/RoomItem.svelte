@@ -46,7 +46,7 @@
   import {events, profiles, publisher} from "@app/core/plugins"
   import {reader} from "@app/core/domain"
   import {noPublications, publicationsByEventId} from "@app/core/publications"
-  import {CONTENT_KINDS} from "@app/tools/content"
+  import {CONTENT_KINDS} from "@app/core/sources"
   import {publishReaction, retractReaction} from "@app/areas/spaces"
   import {colorFor} from "@app/tools/theme"
   import {ENABLE_ZAPS} from "@app/core/env"

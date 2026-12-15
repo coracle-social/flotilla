@@ -37,7 +37,7 @@
 
   const {event, url, noun = "Note"}: Props = $props()
 
-  const stats = deriveNoteStats(event, url)
+  const stats = deriveNoteStats({event, url})
 
   const comments = $derived($stats.comments)
 
