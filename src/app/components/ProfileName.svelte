@@ -7,7 +7,7 @@
 
   const {pubkey}: Props = $props()
 
-  const profileDisplay = $profiles.display(pubkey).$
+  const profileDisplay = $derived($profiles.display(pubkey).$)
 </script>
 
 {$profileDisplay}

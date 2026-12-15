@@ -13,7 +13,7 @@
 
   const {pubkey, size = 7, style = undefined, ...props}: Props = $props()
 
-  const profile = $profiles.one(pubkey)
+  const profile = $derived($profiles.one(pubkey))
 </script>
 
 <ImageIcon
