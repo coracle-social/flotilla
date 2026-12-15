@@ -29,7 +29,6 @@
   import {setupLogging} from "@app/core/logger"
   import * as coreSession from "@app/core/session"
   import {restoreSession, syncLogout} from "@app/core/session"
-  import {syncSignerAlerts} from "@app/shell/signer/signerAlerts"
   import {wallet} from "@app/tools/wallet"
   import {pluginCaches} from "@app/core/storage"
   import {EventDatabase} from "@app/core/database"
@@ -37,6 +36,7 @@
   import {forceHealthChecks} from "@app/areas/home/healthChecks"
   import {setupShareIntents} from "@app/components/flows/share"
   import {setupWebViewDownloads} from "@app/shell/downloads"
+  import {pushToast} from "@app/navigation/toast"
   import {setupAudioPlayback} from "@lib/audio/playback"
   import {stopApplicationData, syncApplicationData} from "@app/core/sync"
   import {shouldUnwrap} from "@app/areas/messages"
@@ -50,9 +50,10 @@
   import {alertSettings} from "@app/tools/alerts/settings"
   import {migratePushState, pushRegistration, useFallback} from "@app/tools/push/registration"
   import {syncPush} from "@app/tools/push/push"
-  import {setupNotificationClicks} from "@app/tools/push/adapters/web"
   import {syncReminders} from "@app/tools/reminders"
   import {setupDeepLinks} from "@app/components/flows/deepLinks"
+  import {setupNotificationTaps} from "@app/components/flows/notifications"
+  import {syncSignerAlerts} from "@app/components/flows/signerAlerts"
   import {getPageTitle} from "@app/navigation/pages"
   import NewNotificationSound from "@src/app/components/NewNotificationSound.svelte"
   import type {LayoutProps} from "./$types"
@@ -142,7 +143,11 @@
     unsubscribers.push(setupShareIntents())
 
     // Take the downloads the web view's own player offers, which it cannot carry out itself
-    unsubscribers.push(setupWebViewDownloads())
+    unsubscribers.push(
+      setupWebViewDownloads(name =>
+        pushToast({theme: "error", message: `${name} could not be downloaded.`}),
+      ),
+    )
 
     // Keep audio playing once the app is in the background or the screen is off
     unsubscribers.push(setupAudioPlayback())
@@ -159,8 +164,11 @@
     // Sync checked state across devices
     unsubscribers.push(syncCheckedRemote())
 
+    // Open tapped notifications, listening before push can report a tap that launched the app
+    unsubscribers.push(setupNotificationTaps())
+
     // Initialize background notifications
-    unsubscribers.push(syncPush(), syncReminders(), setupNotificationClicks())
+    unsubscribers.push(syncPush(), syncReminders())
 
     // Sync reconciles against the plugin caches, so it waits for them while the app renders, and for a new app's.
     let currentApp = app.get()

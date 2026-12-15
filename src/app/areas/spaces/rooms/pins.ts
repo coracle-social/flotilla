@@ -2,8 +2,8 @@ import {derived, readable} from "svelte/store"
 import type {Readable} from "svelte/store"
 import {getIdFilters, getIdOrAddress} from "@welshman/util"
 import type {TrustedEvent} from "@welshman/util"
+import {UserError} from "@lib/util"
 import {events, network, roomPinLists} from "@app/core/plugins"
-import {pushToast} from "@app/navigation/toast"
 
 export const deriveRoomPinnedEvents = (url: string, h: string): Readable<TrustedEvent[]> =>
   readable<TrustedEvent[]>([], set => {
@@ -56,6 +56,9 @@ export const deriveRoomPinnedEvents = (url: string, h: string): Readable<Trusted
     }
   })
 
+export class PinError extends UserError {}
+
+// Returns whether the event is pinned now.
 export const toggleRoomPin = async (url: string, h: string, event: TrustedEvent) => {
   const pins = roomPinLists.get().pins(url, h).get()
   const keys = [event.id, getIdOrAddress(event)]
@@ -66,8 +69,8 @@ export const toggleRoomPin = async (url: string, h: string, event: TrustedEvent)
   const error = await command.publishToRelays([url]).getFatalError()
 
   if (error) {
-    pushToast({theme: "error", message: error})
-  } else {
-    pushToast({message: wasPinned ? "Message unpinned" : "Message pinned"})
+    throw new PinError(error)
   }
+
+  return !wasPinned
 }

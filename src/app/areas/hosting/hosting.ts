@@ -5,7 +5,6 @@ import {sortBy, spec} from "@welshman/lib"
 import {User} from "@welshman/app"
 import type {IApp} from "@welshman/app"
 import {usePlugin} from "@app/core/plugins"
-import {goToMovedSpace} from "@app/navigation/history"
 import {followMove} from "@app/tools/spaces"
 import type {Activity, HostedRelay, Invoice, Plan, Tenant} from "@app/areas/hosting/model"
 import {autopayConfigured, getHostedRelayUrl, selectPayableInvoice} from "@app/areas/hosting/model"
@@ -131,17 +130,19 @@ export class Hosting {
 
 export const hosting = usePlugin(Hosting)
 
-// A new subdomain or a verified custom domain moves the relay, so the room list and the page follow it.
+// A new subdomain or a verified custom domain moves the relay, so the room list follows it. Returns the url it moved to.
 export const followHostedRelay = async (previous: HostedRelay, next: HostedRelay) => {
   const previousUrl = getHostedRelayUrl(previous)
   const nextUrl = getHostedRelayUrl(next)
+  const isMoved = previousUrl !== nextUrl
 
-  if (previousUrl !== nextUrl) {
+  if (isMoved) {
     await followMove(previousUrl, nextUrl)
-    await goToMovedSpace(previousUrl, nextUrl)
   }
 
   hosting.get().setRelay(next)
+
+  return isMoved ? nextUrl : undefined
 }
 
 export const deriveRelayMembers = (id: string) =>

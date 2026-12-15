@@ -1,10 +1,8 @@
 import {writable} from "svelte/store"
 import type {Maybe} from "@welshman/lib"
-import {errorMessage} from "@lib/util"
 import {resolveVoiceProvider} from "@lib/audio/voice"
 import type {VoiceProvider} from "@lib/audio/voice"
 import {voiceProviders} from "@app/tools/audio/providers"
-import {pushToast} from "@app/navigation/toast"
 
 // Text to speech: a message read out loud, which has no audio until synthesis finishes.
 export type Reading = {
@@ -46,9 +44,8 @@ export const readAloud = async (
       }
     } catch (error) {
       if (controller === pending && !pending.signal.aborted) {
-        console.error(error)
-        pushToast({theme: "error", message: `Failed to read this message: ${errorMessage(error)}`})
         stopReadingAloud()
+        throw error
       }
     }
   } else {

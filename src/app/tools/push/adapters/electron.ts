@@ -6,8 +6,8 @@ import {sourceEvent} from "@app/core/sources"
 import type {PushAdapter} from "@app/tools/push/adapter"
 import {createWebNotifications} from "@app/tools/push/adapters/web"
 import type {Notify} from "@app/tools/push/adapters/web"
-import {pushToast} from "@app/navigation/toast"
-import {goToEvent} from "@app/navigation/locations"
+import {tapNotification} from "@app/tools/push/taps"
+import {getEventPath} from "@app/navigation/locations"
 
 const DesktopWindow = registerPlugin<{show: () => Promise<void>}>("DesktopWindow")
 
@@ -43,12 +43,15 @@ export const createElectronNotifications = (): PushAdapter => {
         if (app.get() === owner) {
           await DesktopWindow.show()
           if (app.get() === owner) {
-            goToEvent(sourceEvent(event))
+            tapNotification({
+              type: "notificationclick",
+              id: event.id,
+              path: getEventPath(sourceEvent(event)),
+            })
           }
         }
       } catch (error) {
         console.error(error)
-        pushToast({message: "Unable to open the notification", theme: "error"})
       } finally {
         notification.close()
         notifications.delete(notification)

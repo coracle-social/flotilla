@@ -47,6 +47,8 @@ Each layer imports only its own layer and the layers below it. Lib code takes wh
 
 Code below components returns its result and leaves the UI to its caller. `app/components/flows/` holds the UI that several components share, or that a route or the root layout starts, such as sharing, deep links and the guarded way into messages: a flow maps that result to a dialog, a toast or a navigation, holds no state, and is imported only by components and routes. UI with one component caller goes in that component.
 
+A failure of an action the user started is thrown as a `UserError`, never toasted below components. A background event no caller waits for, such as a dropped call, is exposed as state or as an event like `onAlert`, and a component mounted in `AppContainer`, or a flow the root layout starts, presents it. Sounds are presentation, as `NewNotificationSound` is. What a library or the platform needs in the document stays with the code that owns it: the hidden `<audio>` elements LiveKit attaches for remote tracks, the theme's attributes, a reload after logout, focusing the window for a notification.
+
 A module reaches into a lower layer through hooks such as `registerSync` and `registerRetention`, called from its own `registerX`, which `registerAll` in `src/app/index.ts` calls before the app is built. A tool that collects data from several areas defines a hook of the same kind, such as `registerActivity` or `registerReminders`, and each area registers with it. The tool then imports no area. `pnpm run check:layers` checks every import against this graph.
 
 An `index.ts` holds nothing but exports and initialization: it re-exports the files in its directory and defines the directory's `registerX`. Code goes in a file named for what it does. Files inside a directory import each other directly, never through their own index, which would make an import cycle. A directory without a `registerX` has an index only when its callers use several of its files, as with `areas/hosting`. Otherwise callers import the file they use.
@@ -225,7 +227,7 @@ return a `Command`, so `.then(publish)` is usually all you need.
 ### Managing Modals/Toasts
 
 - Import from `app/navigation/dialogs.ts` or `app/navigation/toast.ts`
-- Open dialogs from components and flows, never from tools, areas or shell. Code below components that needs an answer from the user takes a function that asks for it
+- Open dialogs and toasts, and navigate, from components and flows, never from tools, areas or shell. Code below components that needs an answer from the user takes a function that asks for it
 - Pass component objects with parameters
 - Use `$state.snapshot` if calling component might unmount
 - Navigate with `navigate` from `app/navigation/navigate.ts` rather than `goto` — an open modal owns a history

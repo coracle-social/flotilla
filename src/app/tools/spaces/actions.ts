@@ -6,6 +6,7 @@ import {relay, FOLLOWS, MESSAGING_RELAYS, RELAYS} from "@welshman/util"
 import {AuthStatus} from "@welshman/net"
 import {RelayJoin, RelayLeave} from "@welshman/domain"
 import {Sync, User, publish} from "@welshman/app"
+import {UserError} from "@lib/util"
 import {app} from "@app/core/app"
 import {authenticate} from "@app/core/auth"
 import {relayMemberLists, relays, roomLists} from "@app/core/plugins"
@@ -109,7 +110,9 @@ export const leaveSpace = async (url: string) => {
   await clearNotificationOverride(url)
 }
 
-// Opens a space's payment page with the pubkey being paid for and where to come back to, or says why it can't.
+export class SpacePaymentError extends UserError {}
+
+// Records a checkout and returns the space's payment page, told the pubkey being paid for and where to come back to.
 export const payForSpace = async (url: string) => {
   const paymentsUrl = relays.get().get(url)?.payments_url
 
@@ -124,9 +127,9 @@ export const payForSpace = async (url: string) => {
 
     await savePendingCheckout(url, pubkey)
 
-    location.href = checkoutUrl.toString()
+    return checkoutUrl.toString()
   } else {
-    return "This space has not said where to pay."
+    throw new SpacePaymentError("This space has not said where to pay.")
   }
 }
 

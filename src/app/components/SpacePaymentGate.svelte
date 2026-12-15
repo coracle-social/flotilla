@@ -1,5 +1,4 @@
 <script lang="ts">
-  import {maybe} from "@welshman/lib"
   import {Relays} from "@welshman/app"
   import AltArrowLeft from "@assets/icons/alt-arrow-left.svg?dataurl"
   import AltArrowRight from "@assets/icons/alt-arrow-right.svg?dataurl"
@@ -18,6 +17,7 @@
   import {ENABLE_PAID_SPACES} from "@app/core/env"
   import {deriveSpaceStep, payForSpace} from "@app/tools/spaces"
   import {clearModals, pushModal} from "@app/navigation/dialogs"
+  import {trackSubmit} from "@app/components/flows/submit"
 
   type Props = {
     url: string
@@ -33,11 +33,12 @@
 
   const requestAccess = () => pushModal(SpaceAccessRequest, {url, callback: clearModals})
 
-  const join = async () => {
-    error = await payForSpace(url)
-  }
-
-  let error = $state(maybe<string>())
+  const {submit: join} = trackSubmit(
+    () => "Failed to open the payment page.",
+    async () => {
+      location.href = await payForSpace(url)
+    },
+  )
 
   const paymentsUrl = $derived($relay?.payments_url)
 
@@ -80,9 +81,6 @@
       </Button>
     {:else}
       <p>This space requires a paid membership.</p>
-    {/if}
-    {#if error}
-      <p class="text-error">{error}</p>
     {/if}
   </ModalBody>
   <ModalFooter>

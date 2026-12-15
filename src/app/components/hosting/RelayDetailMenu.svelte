@@ -14,7 +14,6 @@
   import {clearModals, pushModal} from "@app/navigation/dialogs"
   import {pushToast} from "@app/navigation/toast"
   import {
-    followHostedRelay,
     hosting,
     hostingErrorMessage,
     updateRelay,
@@ -23,6 +22,7 @@
     reactivateRelay,
     type HostedRelay,
   } from "@app/areas/hosting"
+  import {followRelayUpdate} from "@app/components/flows/hosting"
 
   type Props = {
     relay: HostedRelay
@@ -54,7 +54,7 @@
 
         clearModals()
 
-        await followHostedRelay(previous, updated)
+        await followRelayUpdate(previous, updated)
       },
     })
   }

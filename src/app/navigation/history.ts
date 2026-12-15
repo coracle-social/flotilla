@@ -67,8 +67,8 @@ export const getHomePath = () =>
 
 export const goToHome = () => navigate(getHomePath(), {keepModal: true, replaceState: true})
 
+export const getMessagesPath = (pubkeys: string[] = []) =>
+  pubkeys.length > 0 ? pages.conversation.path({pubkeys}) : (lastMessagesUrl ?? "/chat")
+
 export const goToMessages = (pubkeys: string[] = [], options: {replaceState?: boolean} = {}) =>
-  navigate(
-    pubkeys.length > 0 ? pages.conversation.path({pubkeys}) : (lastMessagesUrl ?? "/chat"),
-    options,
-  )
+  navigate(getMessagesPath(pubkeys), options)

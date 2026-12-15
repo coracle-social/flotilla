@@ -35,11 +35,11 @@
   import {user} from "@app/core/user"
   import {roomPinLists} from "@app/core/plugins"
   import {deriveRoomPermissions, deriveUserAdminDelete} from "@app/areas/spaces/rooms"
-  import {toggleRoomPin} from "@app/areas/spaces/rooms/pins"
   import {ENABLE_ZAPS, HIDE_NOSTR} from "@app/core/env"
   import {makeContentPath} from "@app/navigation/pages"
   import {shareEvent} from "@app/components/flows/share"
   import {readEventAloud} from "@app/components/flows/readAloud"
+  import {toggleMessagePin} from "@app/components/flows/pins"
   import {pushModal} from "@app/navigation/dialogs"
   import {publishReaction} from "@app/areas/spaces"
 
@@ -114,7 +114,7 @@
 
   const togglePin = () => {
     history.back()
-    toggleRoomPin(url, h, event)
+    toggleMessagePin(url, h, event)
   }
 
   let showMore = $state(false)

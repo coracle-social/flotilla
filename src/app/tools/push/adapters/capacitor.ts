@@ -15,7 +15,7 @@ import {hasFcm} from "@app/tools/push/adapters/android"
 import {pushRegistration} from "@app/tools/push/registration"
 import {syncRelaySubscriptions} from "@app/tools/push/relaySubscriptions"
 import {createPushSubscription, deletePushSubscription} from "@app/tools/push/server"
-import {onPushNotificationAction} from "@app/tools/push/taps"
+import {tapNotification} from "@app/tools/push/taps"
 
 // NIP-9a: asks a relay to post matching events to the push server's callback
 const PUSH_SUBSCRIPTION = 30390
@@ -205,7 +205,7 @@ export const createCapacitorNotifications = (): PushAdapter => {
       const {signal} = controller
 
       PushNotifications.addListener("pushNotificationActionPerformed", ({notification}) =>
-        onPushNotificationAction(notification.data),
+        tapNotification({...notification.data, type: "push"}),
       )
 
       signal.addEventListener("abort", () => {

@@ -15,8 +15,9 @@
   import RoomItemContent from "@app/components/RoomItemContent.svelte"
   import RoomName from "@app/components/RoomName.svelte"
   import {deriveRoomPermissions} from "@app/areas/spaces/rooms"
-  import {deriveRoomPinnedEvents, toggleRoomPin} from "@app/areas/spaces/rooms/pins"
+  import {deriveRoomPinnedEvents} from "@app/areas/spaces/rooms/pins"
   import {goToEvent} from "@app/navigation/locations"
+  import {toggleMessagePin} from "@app/components/flows/pins"
 
   type Props = {
     url: string
@@ -46,7 +47,7 @@
     </ModalHeader>
     <div class="flex flex-col gap-2">
       {#each $pinnedEvents as event (event.id)}
-        {@const onUnpin = () => toggleRoomPin(url, h, event)}
+        {@const onUnpin = () => toggleMessagePin(url, h, event)}
         {@const onJump = () => jumpToMessage(event)}
         <div class="card card-sm flex flex-col gap-3 p-4">
           <div class="flex items-start gap-3">

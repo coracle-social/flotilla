@@ -25,7 +25,7 @@
   import {deriveRoomPermissions, deriveUserAdminDelete} from "@app/areas/spaces/rooms"
   import {shareEvent} from "@app/components/flows/share"
   import {readEventAloud} from "@app/components/flows/readAloud"
-  import {toggleRoomPin} from "@app/areas/spaces/rooms/pins"
+  import {toggleMessagePin} from "@app/components/flows/pins"
   import {pushModal} from "@app/navigation/dialogs"
 
   type Props = {
@@ -88,7 +88,7 @@
 
   const togglePin = () => {
     onClick()
-    toggleRoomPin(url, h, event)
+    toggleMessagePin(url, h, event)
   }
 </script>
 

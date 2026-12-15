@@ -28,7 +28,6 @@
     boolToFlag,
     canonicalRelayHost,
     relayHost,
-    followHostedRelay,
     getHostedRelayUrl,
     hosting,
     hostingErrorMessage,
@@ -41,6 +40,7 @@
     type UpdateRelayInput,
   } from "@app/areas/hosting"
   import {trackSubmit} from "@app/components/flows/submit"
+  import {followRelayUpdate} from "@app/components/flows/hosting"
 
   type Props = {
     relay: HostedRelay
@@ -91,7 +91,7 @@
           : "Not verified yet. DNS changes can take a while to propagate.",
       })
 
-      await followHostedRelay(relay, updated)
+      await followRelayUpdate(relay, updated)
     },
   )
 </script>

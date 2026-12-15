@@ -1,23 +1,19 @@
 import type {Unsubscriber} from "svelte/store"
 import {ellipsize} from "@welshman/lib"
-import type {Maybe} from "@welshman/lib"
 import type {TrustedEvent} from "@welshman/util"
 import {isGranted, toPermission} from "@lib/push/permission"
 import type {PushPermission} from "@lib/push/permission"
-import {app} from "@app/core/app"
 import {PLATFORM_LOGO} from "@app/core/env"
 import {sourceEvent} from "@app/core/sources"
 import {alertSettings} from "@app/tools/alerts/settings"
 import {onAlert} from "@app/tools/alerts/stream"
 import type {PushAdapter} from "@app/tools/push/adapter"
+import {tapNotification} from "@app/tools/push/taps"
+import type {NotificationClick} from "@app/tools/push/taps"
 import {renderEventAsSummary} from "@app/tools/render"
-import {navigate} from "@app/navigation/navigate"
-import {pushToast} from "@app/navigation/toast"
-import {getEventPath, goToEvent} from "@app/navigation/locations"
+import {getEventPath} from "@app/navigation/locations"
 
 export type Notify = (event: TrustedEvent, title: string, body: string) => void
-
-type NotificationClick = {type: string; id: string; path: string}
 
 const getPermission = (): PushPermission =>
   typeof Notification === "undefined" ? "unavailable" : toPermission(Notification.permission)
@@ -25,14 +21,17 @@ const getPermission = (): PushPermission =>
 const notifyInBrowser: Notify = async (event, title, body) => {
   try {
     const options = {body, tag: event.id, icon: PLATFORM_LOGO}
+    const click: NotificationClick = {
+      type: "notificationclick",
+      id: event.id,
+      path: getEventPath(sourceEvent(event)),
+    }
     const registration = await navigator.serviceWorker?.getRegistration()
     let close: () => void
 
     // Chrome for Android throws from the constructor, so a page with an active service worker shows through its registration.
     if (registration?.active) {
-      const data = {id: event.id, path: getEventPath(sourceEvent(event))}
-
-      await registration.showNotification(title, {...options, data})
+      await registration.showNotification(title, {...options, data: click})
 
       close = () => {
         registration
@@ -45,7 +44,7 @@ const notifyInBrowser: Notify = async (event, title, body) => {
 
       notification.onclick = () => {
         window.focus()
-        goToEvent(sourceEvent(event))
+        tapNotification(click)
         notification.close()
       }
 
@@ -63,31 +62,6 @@ const notifyInBrowser: Notify = async (event, title, body) => {
   } catch (e) {
     console.error(e)
   }
-}
-
-const openNotification = async ({id, path}: NotificationClick) => {
-  const event = await app.get().repository.getEvent(id)
-
-  if (event) {
-    goToEvent(sourceEvent(event))
-  } else {
-    navigate(path)
-  }
-}
-
-export const setupNotificationClicks = () => {
-  const onMessage = ({data}: MessageEvent<Maybe<NotificationClick>>) => {
-    if (data?.type === "notificationclick") {
-      openNotification(data).catch(error => {
-        console.error(error)
-        pushToast({message: "Unable to open the notification", theme: "error"})
-      })
-    }
-  }
-
-  navigator.serviceWorker?.addEventListener("message", onMessage)
-
-  return () => navigator.serviceWorker?.removeEventListener("message", onMessage)
 }
 
 export const createWebNotifications = (notify: Notify = notifyInBrowser): PushAdapter => {

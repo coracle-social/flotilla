@@ -6,10 +6,10 @@ import {clearModals, getModal, pushModal} from "@app/navigation/dialogs"
 import {navigate} from "@app/navigation/navigate"
 import {goToHome} from "@app/navigation/history"
 import {pushToast} from "@app/navigation/toast"
-import {onPushNotificationAction} from "@app/tools/push/taps"
 import Search from "@app/components/Search.svelte"
 import {openMessages} from "@app/components/flows/messages"
 import {shareFromNative} from "@app/components/flows/share"
+import {openNotification} from "@app/components/flows/notifications"
 
 const openShortcut = (pathname: string) => {
   switch (pathname) {
@@ -40,7 +40,7 @@ const handleDeepLink = (rawUrl: string) => {
   const id = url.searchParams.get("id")
 
   if (relay && id) {
-    onPushNotificationAction({relay, id})
+    openNotification({type: "push", relay, id})
   } else if (url.protocol === "flotilla:" && url.host === "shortcut") {
     if (app.get().user) {
       openShortcut(url.pathname)

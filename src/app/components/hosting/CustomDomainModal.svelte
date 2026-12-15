@@ -15,14 +15,9 @@
   import ModalSubtitle from "@lib/components/ModalSubtitle.svelte"
   import ModalFooter from "@lib/components/ModalFooter.svelte"
   import {pushToast} from "@app/navigation/toast"
-  import {
-    canonicalRelayHost,
-    flagToBool,
-    followHostedRelay,
-    updateRelay,
-    type HostedRelay,
-  } from "@app/areas/hosting"
+  import {canonicalRelayHost, flagToBool, updateRelay, type HostedRelay} from "@app/areas/hosting"
   import {trackSubmit} from "@app/components/flows/submit"
+  import {followRelayUpdate} from "@app/components/flows/hosting"
 
   type Props = {
     relay: HostedRelay
@@ -45,7 +40,7 @@
       back()
 
       // Removing a verified domain moves the relay back to its subdomain.
-      await followHostedRelay(relay, updated)
+      await followRelayUpdate(relay, updated)
     },
   )
 

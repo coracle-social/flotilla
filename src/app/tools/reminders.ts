@@ -2,6 +2,7 @@ import {MINUTE, formatTimestampRelative, int, now, uniq} from "@welshman/lib"
 import {getIdOrAddress, isSignedEvent} from "@welshman/util"
 import type {TrustedEvent} from "@welshman/util"
 import {merged} from "@welshman/store"
+import {UserError} from "@lib/util"
 import {app} from "@app/core/app"
 import type {NotificationSettings} from "@app/core/settings"
 import {
@@ -12,7 +13,6 @@ import {alertSettings} from "@app/tools/alerts/settings"
 import {deleteReminderSchedule, putReminderSchedule} from "@app/tools/push/server"
 import type {Reminder} from "@app/tools/push/server"
 import {pushRegistration} from "@app/tools/push/registration"
-import {pushToast} from "@app/navigation/toast"
 
 // Something the user can be reminded of: where it is, when it starts, and what to call it.
 export type Upcoming = {
@@ -36,6 +36,8 @@ export const registerReminders = (source: ReminderSource) => {
 // Whether the space or room something is in wants reminders.
 export const isReminded = ({relay, h}: Pick<Upcoming, "relay" | "h">) =>
   getResolvedNotificationPreference(userNotificationSettings.get(), relay, h).reminders
+
+export class ReminderError extends UserError {}
 
 const makeReminders = ({start, title}: Upcoming): Reminder[] =>
   uniq(alertSettings.get().reminder_minutes)
@@ -65,8 +67,7 @@ const putSchedule = async (
         console.warn(`Failed to schedule reminders (status ${res.status})`)
       }
     } catch (e) {
-      console.error(e)
-      pushToast({theme: "error", message: "Your reminders couldn't be set."})
+      throw new ReminderError("Your reminders couldn't be set.", {cause: e})
     }
   }
 }
@@ -92,7 +93,7 @@ const rebuildReminders = async () => {
         const loaded = await source.load(pubkey)
 
         for (const upcoming of loaded.filter(isReminded)) {
-          await scheduleReminders(upcoming)
+          await scheduleReminders(upcoming).catch(console.error)
         }
       }
     }

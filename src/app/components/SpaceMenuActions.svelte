@@ -31,6 +31,7 @@
   import {popModal, pushModal} from "@app/navigation/dialogs"
   import * as pages from "@app/navigation/pages"
   import {openMessages} from "@app/components/flows/messages"
+  import {trackSubmit} from "@app/components/flows/submit"
 
   type Props = {
     url: string
@@ -63,10 +64,13 @@
 
   const contactOwner = () => openMessages([$relay!.pubkey!], {replaceState: sheet})
 
-  const manageMembership = () => {
-    popModal()
-    payForSpace(url)
-  }
+  const {submit: manageMembership} = trackSubmit(
+    () => "Failed to open the payment page.",
+    async () => {
+      popModal()
+      location.href = await payForSpace(url)
+    },
+  )
 
   // The owner is a member by construction and has nothing to manage.
   const canManageMembership = $derived(
