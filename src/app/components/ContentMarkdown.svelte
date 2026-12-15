@@ -21,6 +21,7 @@
     type MarkdownLeaf,
     type MarkdownNode,
   } from "@welshman/content/markdown"
+  import {getLinkEntity} from "@lib/editor"
   import Link from "@app/components/Link.svelte"
   import ContentEmail from "@app/components/ContentEmail.svelte"
   import ContentEmoji from "@app/components/ContentEmoji.svelte"
@@ -73,12 +74,13 @@
       })
       .join("")
 
-  // A nostr: link opens the entity in the app.
   const getEntityPath = (href: string) => {
-    const [, entity] = href.match(/^nostr:(n(?:event|ote|pub|profile|addr)1[a-z\d]+)$/i) || []
+    const entity = getLinkEntity(href)
 
     return entity ? "/" + entity : undefined
   }
+
+  const onError = (error: unknown) => console.error(error)
 </script>
 
 {#snippet children(node: MarkdownNode, isInLink: boolean, isTight: boolean)}
@@ -205,5 +207,10 @@
 {/snippet}
 
 <div class="content-markdown flex flex-col gap-4 overflow-hidden leading-6 {className}">
-  {@render children(tree, false, false)}
+  <svelte:boundary onerror={onError}>
+    {@render children(tree, false, false)}
+    {#snippet failed()}
+      <p class="whitespace-pre-wrap break-words">{event.content}</p>
+    {/snippet}
+  </svelte:boundary>
 </div>

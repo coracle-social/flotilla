@@ -1,4 +1,6 @@
 import {describe, expect, it} from "vitest"
+import {noteEncode, npubEncode} from "nostr-tools/nip19"
+import {ParsedType} from "@welshman/content"
 import type {Patch} from "../change"
 import {mask, type Entity} from "../entities"
 import {
@@ -6,6 +8,7 @@ import {
   continueList,
   highlightMarkdown,
   insertLink,
+  readMarkdown,
   toggleBold,
   toggleBullets,
   toggleCode,
@@ -17,7 +20,7 @@ import {
 } from "../markdown"
 import type {Run} from "../overlay"
 import type {State} from "../state"
-import {profile} from "./fixtures"
+import {ALICE, BOB, NOTE, profile} from "./fixtures"
 
 const state = (text: string, start = text.length, end = start, entities: Entity[] = []): State => ({
   text,
@@ -362,5 +365,22 @@ describe("other formats", () => {
       text: "see []()",
       selection: {start: 5, end: 5},
     })
+  })
+})
+
+describe("readMarkdown", () => {
+  it("reads the mentions a reader sees, and none in an image or a link to several entities", () => {
+    const alice = `nostr:${npubEncode(ALICE)}`
+    const bob = `nostr:${npubEncode(BOB)}`
+    const note = `nostr:${noteEncode(NOTE)}`
+    const content = [
+      `hi ${alice}`,
+      `[a post](${note})`,
+      `![${bob} #hidden](https://x.example/a.png)`,
+      `[more](<${bob} ${noteEncode(NOTE)} #spam>)`,
+    ].join("\n\n")
+    const entities = readMarkdown(content).filter(parsed => parsed.type !== ParsedType.Text)
+
+    expect(entities.map(parsed => parsed.raw)).toEqual([alice, note])
   })
 })

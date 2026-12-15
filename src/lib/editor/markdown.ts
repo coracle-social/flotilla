@@ -558,17 +558,29 @@ export const formatOnKeys =
 export const embedImage = ({mime}: Attachment): [string, string] =>
   mime.startsWith("image/") ? ["![](", ")"] : ["", ""]
 
-// The leaves of markdown as a renderer reads them, with the entity each anchor points at, so tags come from the same grammar.
+// The entity a link opens in the app, which its href names when it's a nostr: uri of exactly one.
+export const getLinkEntity = (href: string) => {
+  const [, entity] = href.match(/^nostr:(n(?:event|ote|pub|profile|addr)1[a-z\d]+)$/i) || []
+
+  return entity
+}
+
+// The leaves of markdown as a renderer reads them, with the entity each link opens, so tags come from the same grammar. An image's alt text gives none, since a reader doesn't see mentions there.
 export const readMarkdown = (content: string): Parsed[] => {
   const read = (node: MarkdownNode): Parsed[] =>
     node.children.flatMap(child => {
-      if (isMarkdownNode(child)) {
-        const isEntityLink = child.type === "anchor" && child.href?.startsWith("nostr:")
+      if (isMarkdownLeaf(child)) {
+        return [child]
+      }
+
+      if (isMarkdownNode(child) && child.type !== "image") {
+        const isEntityLink =
+          child.type === "anchor" && Boolean(child.href && getLinkEntity(child.href))
 
         return isEntityLink ? [...parse({content: child.href}), ...read(child)] : read(child)
       }
 
-      return isMarkdownLeaf(child) ? [child] : []
+      return []
     })
 
   return read(parseMarkdown({content}))

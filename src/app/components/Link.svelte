@@ -36,7 +36,7 @@
   {...restProps}
   onclick={onClick}
   class={cx("cursor-pointer", restProps.class)}
-  rel={external ? "noopener noreferer" : ""}
+  rel={external ? "noopener noreferrer" : ""}
   target={external ? "_blank" : ""}>
   {@render children?.()}
 </a>

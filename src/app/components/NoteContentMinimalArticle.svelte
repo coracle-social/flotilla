@@ -10,11 +10,18 @@
   const article = $derived(reader(Article)(props.event))
   const title = $derived(article.title())
   const summary = $derived(article.summary() || markdownToText(props.event.content))
+
+  const onError = (error: unknown) => console.error(error)
 </script>
 
-{#if title}
-  <span class="text-sm">{title}</span>
-{/if}
-{#if summary}
-  <ContentMinimal {...props} event={{...props.event, content: summary}} />
-{/if}
+<svelte:boundary onerror={onError}>
+  {#if title}
+    <span class="text-sm">{title}</span>
+  {/if}
+  {#if summary}
+    <ContentMinimal {...props} event={{...props.event, content: summary}} />
+  {/if}
+  {#snippet failed()}
+    <span class="text-sm">{title || "Couldn't display this article"}</span>
+  {/snippet}
+</svelte:boundary>
