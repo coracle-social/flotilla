@@ -9,7 +9,7 @@ import {
   isReplaceable,
 } from "@welshman/util"
 import type {TrustedEvent} from "@welshman/util"
-import type {Retention} from "@app/core/database/retention"
+import type {Retention} from "@welshman/store"
 
 // A ttl bounds an event by how long ago it was cached, and a maxAge by its own age.
 type RetentionRule = {
@@ -48,9 +48,6 @@ const getDeadline = ({maxAge, ttl}: RetentionRule, event: TrustedEvent, pubkey: 
   return deadlines.length > 0 ? Math.min(...deadlines) : undefined
 }
 
-// Kept no longer than the next sweep
-export const release = (id: string): Retention => ({id, keepUntil: now(), provenance: false})
-
 // The longest any rule keeps the event, and provenance only if every rule keeping it needs it.
 export const getRetention = (event: TrustedEvent, pubkey: string): Retention => {
   const matching = rules.filter(rule => rule.match(event, pubkey))
@@ -58,14 +55,14 @@ export const getRetention = (event: TrustedEvent, pubkey: string): Retention => 
 
   if (matching.length > 0) {
     return {
-      id: event.id,
       // A rule without a deadline keeps what it matches for good
       keepUntil: deadlines.every(isDefined) ? max(deadlines) : undefined,
       provenance: matching.every(rule => rule.provenance),
     }
   }
 
-  return release(event.id)
+  // Kept no longer than the next sweep
+  return {keepUntil: now()}
 }
 
 // Whether a rule keeps the event past now, which is what earns it a place in sqlite

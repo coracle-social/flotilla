@@ -103,9 +103,9 @@ concepts (`conversation.css`, `room.css`, `role-badge.css`, `space-menu.css`), w
   `relaysPendingTrust` until the user decides
 - `auth.ts`: NIP-42. `shouldAuth` decides which challenges the app answers on its own, and
   `authenticate(url)` authenticates on demand and explains a failure
-- `database.ts`: `EventDatabase`, the signed-in user's events in SQLite, with
-  `registerRetention` for what it keeps; `database.worker.ts` serves it with flotilla's own tables,
-  one module each for retention, wraps and plugin items
+- `database/`: `EventDatabase` (`client.ts`), the signed-in user's events in SQLite, with
+  `registerRetention` (`rules.ts`) for what it keeps; `worker.ts` serves it with flotilla's plugin
+  item table (`plugins.ts`) beside the engine's
 - `storage.ts`: `kv`/`ss` (Capacitor Preferences and SecureStorage), `openRepository`, and the
   per-user cache of everything that isn't an event, in the same database
 - `sync.ts`: `syncApplicationData`, `registerSync`, and the helpers registered syncs are built

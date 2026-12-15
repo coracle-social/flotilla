@@ -164,12 +164,12 @@ Passing `LOCAL_RELAY_URL` to `request()`, `publish()` or a loader sends local re
 
 | Export | Description |
 |--------|-------------|
-| `WrapManager` | Tracks NIP-59 gift wrap ↔ rumor relationships. `new WrapManager({repository})` |
+| `WrapManager` | Tracks NIP-59 gift wrap ↔ rumor relationships. `new WrapManager({repository, storage?})`; a `storage` (`WrapStorage`, e.g. a `SqliteRepository`) is read back on construction and kept in step with `add`/`remove` |
 | `wrapManager.add({wrap, rumor, recipient})` | Copies the wrap's relays onto the rumor in `repository.tracker`, then publishes the rumor to the repository |
 | `wrapManager.getRumor(wrapId)` | Resolves the rumor from the repository (async) |
 | `wrapManager.hasWrap(wrapId)` / `getWraps(rumorId)` | Synchronous lookups in the wrap index |
 | `wrapManager.remove(id)` / `removeByRumorId(id)` / `clear()` | Teardown; `remove` keeps a rumor another wrap still carries, and `clear` emits `"clear"` |
-| `wrapManager.dump()` / `load(wrapItems)` | Persist and restore (`WrapItem[]`); `load` clears existing wraps first |
+| `wrapManager.dump()` / `load(wrapItems)` | Export and import (`WrapItem[]`) in memory; `load` clears existing wraps first |
 
 ---
 

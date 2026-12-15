@@ -270,29 +270,28 @@ A derivation that every row subscribes to, or that joins large sets, is built by
 | `theme`, `flTheme`, `checked`, `shouldUnwrap`, `device`, `notificationSettings`, push state, `forceHealthChecks` | `kv` | no | cleared |
 | drafts, dictations | a module `Map`, lost on reload | no | page reloads |
 
-### The event database (`database.ts`, `database.worker.ts`)
+### The event database (`core/database/`)
 
 `openRepository(pubkey)` in `storage.ts` opens an `EventDatabase` named `flotilla-<pubkey>` before
 `login` builds the app over it. Its worker is `serveSqlite` from `@welshman/store/sqlite-serve`,
-with flotilla's own tables beside the engine's, one module each: `retention`
-(`database.retention.ts`), `wraps`, the `WrapManager`'s index (`database.wraps.ts`), and `plugin`,
-the map-backed caches (`database.plugins.ts`). `database.worker.ts` composes them into the extension
-`serveSqlite` serves. Tabs share one database through welshman's leader election. A database that
+with flotilla's one table beside the engine's: `plugin`, the map-backed caches (`plugins.ts`), which
+`worker.ts` serves as its extension. The engine itself keeps the `retention` table and the
+`WrapManager`'s index (`wraps`). Tabs share one database through welshman's leader election. A database that
 cannot be opened leaves the app on a `MemoryRepository`, running on relay data alone, and no
 `PluginCaches` at all.
 
-`openRepository` waits only for the worker to open the database. Before the app is built, it asks for the wrap index the `WrapManager` is built with, without waiting for the answer. The worker answers calls in order, so the index arrives before the app can read a wrap, and the app doesn't unwrap every stored wrap again.
+`openRepository` waits only for the worker to open the database. The `WrapManager` is built over the SQLite child as its `storage` before the app is, so it asks for its index first, without waiting for the answer, and writes each wrap it adds or removes through to it. The worker answers calls in order, so the index arrives before the app can read a wrap, and the app doesn't unwrap every stored wrap again.
 
 It also records the identity in `kv` first, so `restoreSession` can tell whether the rest of an
 install is still there before it restores a session whose signer needs this device. The keychain
 that `ss` lives in outlives the app container holding everything else, and an install from before
 that marker is recognised by the cache it left in IndexedDB, which its first login replaces.
 
-The app is built over a welshman `MultiplexRepository` with two children that share one tracker. SQLite stores what a retention rule keeps past now, and every replaceable event, since every version of an address has to reach the same child. A `MemoryRepository` holds everything else, which is gone on reload and never written to SQLite. A kind 5 delete goes to both, so a reload can't bring back what it hides. `EventDatabase.sqlite` is the SQLite child, for the calls only it has (`call`, `prune`, `evict`, `close`), and `EventDatabase.of` finds the database from the multiplexer the app holds.
+The app is built over a welshman `MultiplexRepository` with two children that share one tracker. SQLite stores what a retention rule keeps past now, and every replaceable event, since every version of an address has to reach the same child. A `MemoryRepository` holds everything else, which is gone on reload and never written to SQLite. A kind 5 delete goes to both, so a reload can't bring back what it hides. `EventDatabase.sqlite` is the SQLite child, for the calls only it has (`call`, `sweep`, `close`), and `EventDatabase.of` finds the database from the multiplexer the app holds.
 
 A rule is a `match(event, pubkey)` predicate, given the database owner's pubkey, with an optional
 `maxAge` (by `created_at`), `ttl` (by when it was cached, and never for the user's own events) and
-`provenance` (evicted without a relay). `database.ts` keeps profiles and the lists every part of
+`provenance` (evicted without a relay). `rules.ts` keeps profiles and the lists every part of
 the app reads (follows, mutes, relay lists) from any author. Everything else is registered by its
 owner with `registerRetention`:
 
@@ -305,8 +304,8 @@ owner with `registerRetention`:
 - `COMMAND` definitions (`registerCommands`)
 - what was done to the user's notes, and the notes themselves, for a month (`registerActivity`)
 
-- A trigger on `events` gives every stored event a `retention` row. `EventDatabase` judges each event SQLite adds against the rules, which live in the main thread, and records how long to keep it. An event no rule keeps, such as a note from the wider network with no `h` tag, stays in memory. What SQLite stores without a rule, which is a delete or a replaceable event, goes at the first sweep after it was cached, as does anything an update reports deleted, superseded or expired.
-- The sweep prunes expired events, then evicts what retention lets go of. It runs ten seconds after the app is built rather than at startup, because every read waits behind it in the worker. It leaves anything cached in the last day, since another tab may be showing it. It never evicts a delete while an event it names is stored, since that would bring the event back, nor a rumor the wrap index names.
+- The SQLite child is opened with `getRetention`, which judges each event against the rules, which live in the main thread, as it is published, and the engine records how long to keep it in the same transaction. An event no rule keeps, such as a note from the wider network with no `h` tag, stays in memory. What SQLite stores without a rule, which is a delete or a replaceable event, goes at the first sweep after it was cached, as does anything no query returns any more because it was deleted, superseded or expired.
+- The sweep is welshman's `sweep({cachedBefore: ago(1, DAY)})`: it prunes expired events, evicts what retention lets go of, then vacuums, waiting for an idle worker before each step. It runs ten seconds after the app is built rather than at startup, because every read waits behind it in the worker. It leaves anything cached in the last day, since another tab may be showing it. It never evicts a delete while an event it names is stored, since that would bring the event back, nor a rumor the wrap index names.
 - `COMMAND` definitions expire a week after they were cached, and a space's content a month after it was created. Scrolling a room further back than a month keeps what it loads in memory only.
 - Another author's metadata expires a month after it was cached. The user's own never expires. It
   is the rail and the follow list, and a quiet month would otherwise empty both until a relay

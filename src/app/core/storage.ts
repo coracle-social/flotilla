@@ -3,7 +3,7 @@ import type {Unsubscriber} from "svelte/store"
 import {SecureStorage} from "@aparajita/capacitor-secure-storage"
 import {Capacitor, registerPlugin} from "@capacitor/core"
 import {Preferences} from "@capacitor/preferences"
-import {noop, batch, call, makeQueue} from "@welshman/lib"
+import {DAY, ago, noop, batch, call, makeQueue} from "@welshman/lib"
 import type {Maybe} from "@welshman/lib"
 import type {Handle} from "@welshman/util"
 import {MemoryRepository, withGetter} from "@welshman/store"
@@ -134,8 +134,6 @@ export const hasCachedIdentity = async () => {
   return hasLegacyCache()
 }
 
-const onRestoreError = (error: unknown) => console.error("Failed to read the wrap index", error)
-
 const onClearError = (error: unknown) => console.error("Failed to clear the event database", error)
 
 const onCacheError = (error: unknown): [string, string][] => {
@@ -154,9 +152,6 @@ export const openRepository = async (
 
   try {
     const database = await EventDatabase.open(pubkey)
-
-    // The worker answers calls in order, so the index is back before the app can read a wrap
-    database.restoreWraps().catch(onRestoreError)
 
     return {repository: database.repository, wrapManager: database.wrapManager}
   } catch (e) {
@@ -336,7 +331,8 @@ export const sweepPolicy: AppPolicy = $app => {
   if (database) {
     let isStopped = false
 
-    database.sweep().catch(error => {
+    // Nothing cached in the last day goes, since another tab may be showing it
+    database.sqlite.sweep({cachedBefore: ago(1, DAY)}).catch(error => {
       // Closing the database rejects the wait for a quiet spell
       if (!isStopped) {
         console.error("Failed to sweep the event database", error)
