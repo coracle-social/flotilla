@@ -1,15 +1,14 @@
-import {derived, writable} from "svelte/store"
-import {equals, noop, omit, spec} from "@welshman/lib"
-import type {Maybe} from "@welshman/lib"
+import {derived} from "svelte/store"
+import {equals, omit, spec} from "@welshman/lib"
 import {withGetter} from "@welshman/store"
-import type {Publication} from "@welshman/app"
-import {publishSettings, userSettingsValues} from "@app/core/settings"
+import {userSettingsValues} from "@app/core/settings"
 import type {
   LegacySpaceAlerts,
   MessageNotificationLevel,
-  NotificationLevel,
   NotificationPreference,
   NotificationSettings,
+  SettingsChange,
+  SettingsValues,
   SpaceNotificationOverride,
 } from "@app/core/settings"
 import {alertSettings} from "@app/tools/alerts/settings"
@@ -19,9 +18,6 @@ import type {LegacyAlertTypes} from "@app/tools/alerts/settings"
 export type NotificationDefaults = Required<NotificationPreference> & {
   messages: MessageNotificationLevel
 }
-
-// Badges only and Off never alert; Off also hides unread dots.
-export const isSilent = (level: NotificationLevel) => level === "badges" || level === "off"
 
 const isEmpty = (preference: object) => Object.keys(preference).length === 0
 
@@ -104,20 +100,13 @@ const migrateNotificationSettings = (
   })
 }
 
-// Until the settings event has `notifications`, they come from what came before, and the first save writes them.
-const savedNotificationSettings = derived(
-  [userSettingsValues, alertSettings],
-  ([$values, $alertSettings]) =>
-    $values.notifications ?? migrateNotificationSettings($values.alerts, $alertSettings),
-)
-
-// The newest change still being encrypted and published, shown until the saved settings catch up with it.
-const pendingNotificationSettings = withGetter(writable<NotificationSettings | undefined>())
+// Until the settings event has `notifications`, they come from what came before, and the first change writes them.
+const readNotificationSettings = (values: SettingsValues, types: LegacyAlertTypes) =>
+  values.notifications ?? migrateNotificationSettings(values.alerts, types)
 
 export const userNotificationSettings = withGetter(
-  derived(
-    [savedNotificationSettings, pendingNotificationSettings],
-    ([$saved, $pending]) => $pending ?? $saved,
+  derived([userSettingsValues, alertSettings], ([$values, $alertSettings]) =>
+    readNotificationSettings($values, $alertSettings),
   ),
 )
 
@@ -170,7 +159,7 @@ export const withNotificationDefaults = (
     spaces: {...settings.spaces, level, reminders},
   })
 
-// Settings with what a space or room sets for itself replaced, and whatever that makes redundant pruned.
+// Settings with a preference set on a space or room, and whatever that makes redundant pruned.
 export const withNotificationOverride = (
   settings: NotificationSettings,
   url: string,
@@ -179,7 +168,9 @@ export const withNotificationOverride = (
 ): NotificationSettings => {
   const {overrides} = settings.spaces
   const {rooms = {}, ...space} = overrides[url] ?? {}
-  const override = h ? {...space, rooms: {...rooms, [h]: preference}} : {...preference, rooms}
+  const override = h
+    ? {...space, rooms: {...rooms, [h]: {...rooms[h], ...preference}}}
+    : {...space, ...preference, rooms}
 
   return pruneNotificationSettings({
     ...settings,
@@ -187,56 +178,31 @@ export const withNotificationOverride = (
   })
 }
 
-let publishing: Promise<unknown> = Promise.resolve()
+// Changes nothing when the update leaves the notification settings as they were, even before the event has them.
+const changeNotificationSettings =
+  (update: (settings: NotificationSettings) => NotificationSettings): SettingsChange =>
+  values => {
+    const current = readNotificationSettings(values, alertSettings.get())
+    const notifications = pruneNotificationSettings(update(current))
 
-// A change shows at once, starting from any still on its way, and publishes after the one before it is saved.
-const updateNotificationSettings = (
-  update: (settings: NotificationSettings) => NotificationSettings,
-): Promise<Maybe<Publication>> => {
-  const current = userNotificationSettings.get()
-  const notifications = pruneNotificationSettings(update(current))
-
-  // Settings a change leaves as they were aren't encrypted and published again
-  if (equals(notifications, current)) {
-    return Promise.resolve(undefined)
+    return equals(notifications, current) ? {} : {notifications}
   }
 
-  pendingNotificationSettings.set(notifications)
-
-  const result = publishing
-    .then(async () => {
-      const publication = await publishSettings({notifications})
-
-      await publication.written()
-
-      return publication
-    })
-    .finally(() => {
-      if (pendingNotificationSettings.get() === notifications) {
-        pendingNotificationSettings.set(undefined)
-      }
-    })
-
-  publishing = result.catch(noop)
-
-  return result
-}
-
 export const setNotificationDefaults = (defaults: NotificationDefaults) =>
-  updateNotificationSettings(settings => withNotificationDefaults(settings, defaults))
+  changeNotificationSettings(settings => withNotificationDefaults(settings, defaults))
 
 export const setMessageNotifications = (level: MessageNotificationLevel) =>
-  updateNotificationSettings(settings => ({...settings, messages: {level}}))
+  changeNotificationSettings(settings => ({...settings, messages: {level}}))
 
 export const setNotificationOverride = (
   url: string,
   h: string | undefined,
   preference: NotificationPreference,
-) => updateNotificationSettings(settings => withNotificationOverride(settings, url, h, preference))
+) => changeNotificationSettings(settings => withNotificationOverride(settings, url, h, preference))
 
 // Drops what a space and its rooms set for themselves, so joining it again starts from the defaults.
 export const clearNotificationOverride = (url: string) =>
-  updateNotificationSettings(settings => ({
+  changeNotificationSettings(settings => ({
     ...settings,
     spaces: {...settings.spaces, overrides: omit([url], settings.spaces.overrides)},
   }))

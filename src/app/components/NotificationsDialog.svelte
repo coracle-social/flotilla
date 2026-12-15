@@ -14,6 +14,7 @@
   import RelayLabel from "@app/components/RelayLabel.svelte"
   import RoomName from "@app/components/RoomName.svelte"
   import NotificationControls from "@app/components/NotificationControls.svelte"
+  import {updateSettings} from "@app/core/settings"
   import {
     getNotificationOverride,
     setNotificationOverride,
@@ -36,7 +37,9 @@
     () => "Failed to save your notifications.",
     async () => {
       if (isDirty) {
-        const publication = await setNotificationOverride(url, h, $state.snapshot(draft))
+        const publication = await updateSettings(
+          setNotificationOverride(url, h, $state.snapshot(draft)),
+        )
         const error = await publication?.getFatalError()
 
         if (error) {

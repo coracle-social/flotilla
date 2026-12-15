@@ -13,7 +13,7 @@ import {authenticate} from "@app/core/auth"
 import {relayMemberLists, relays, roomLists} from "@app/core/plugins"
 import {command, writer} from "@app/core/domain"
 import {PLATFORM_URL} from "@app/core/env"
-import {addTrustedRelay, removeTrustedRelay} from "@app/core/settings"
+import {addTrustedRelay, removeTrustedRelay, updateSettings} from "@app/core/settings"
 import type {NotificationLevel} from "@app/core/settings"
 import {syncApplicationData} from "@app/core/sync"
 import {userSpaceUrls} from "@app/core/user"
@@ -110,10 +110,9 @@ export const joinSpace = async (
 export const leaveSpace = async (url: string) => {
   await roomLists.get().removeRelay(url).then(publishRoomList)
   await command(writer(RelayLeave).forceRoutes(relay(url))).then(publish)
-  await removeTrustedRelay(url)
+  await updateSettings(removeTrustedRelay(url), clearNotificationOverride(url))
   pendingCheckouts.update(dissoc(url))
   forgetSpace(url)
-  await clearNotificationOverride(url)
 }
 
 export class SpacePaymentError extends UserError {}
@@ -148,14 +147,14 @@ export const reconcileSpace = async (url: string) => {
   return Boolean(members?.isMember(User.require(app.get()).pubkey))
 }
 
-export const trustSpace = (url: string) => addTrustedRelay(url)
+export const trustSpace = (url: string) => updateSettings(addTrustedRelay(url))
 
 // A user who won't trust a space they joined leaves it, so the relay stops listing them too.
 export const distrustSpace = async (url: string) => {
   if (get(userSpaceUrls).includes(url)) {
     await leaveSpace(url)
   } else {
-    await removeTrustedRelay(url)
+    await updateSettings(removeTrustedRelay(url))
   }
 }
 

@@ -1,6 +1,5 @@
 <script lang="ts">
   import {onDestroy} from "svelte"
-  import {poll} from "@welshman/lib"
   import {preventDefault} from "@lib/html"
   import AltArrowLeft from "@assets/icons/alt-arrow-left.svg?dataurl"
   import AltArrowRight from "@assets/icons/alt-arrow-right.svg?dataurl"
@@ -19,7 +18,7 @@
   import Link from "@app/components/Link.svelte"
   import {PLATFORM_NAME} from "@app/core/env"
   import {popModal} from "@app/navigation/dialogs"
-  import {getSetting, publishSettings} from "@app/core/settings"
+  import {updateSettings} from "@app/core/settings"
   import {pushToast} from "@app/navigation/toast"
   import {trackSubmit} from "@app/components/flows/submit"
 
@@ -37,14 +36,9 @@
   const {loading, submit: save} = trackSubmit(
     error => `Failed to save your key: ${errorMessage(error)}`,
     async () => {
-      await publishSettings({openrouter_key: openrouterKey.trim()})
+      const key = openrouterKey.trim()
 
-      // The settings projection lands after the publish, so the key reads back only once it has.
-      await poll({
-        interval: 30,
-        condition: () => Boolean(getSetting("openrouter_key")),
-        signal: AbortSignal.timeout(3000),
-      })
+      await updateSettings(() => ({openrouter_key: key}))
 
       pushToast({message: `${feature} is ready to use!`})
 

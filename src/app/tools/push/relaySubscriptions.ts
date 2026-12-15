@@ -4,11 +4,58 @@ import {merged} from "@welshman/store"
 import {User} from "@welshman/app"
 import {app} from "@app/core/app"
 import {messagingRelayLists, roomLists} from "@app/core/plugins"
-import {userNotificationSettings} from "@app/tools/alerts/preferences"
-import {getMessagePushFilters, getSpacePushFilters} from "@app/tools/alerts/policy"
-import type {PushFilters} from "@app/tools/alerts/policy"
+import {NOTIFICATION_LEVELS} from "@app/core/settings"
+import type {NotificationSettings} from "@app/core/settings"
+import {
+  getResolvedNotificationPreference,
+  userNotificationSettings,
+} from "@app/tools/alerts/preferences"
+import {getAlertWireFilter} from "@app/tools/alerts/policy"
+import {alertsLessThan, getLevelFilter} from "@app/tools/alerts/levels"
+
+type PushFilters = {key: string; filters: Filter[]; ignore: Filter[]}
 
 export type RelaySubscription = PushFilters & {relay: string}
+
+// NIP-9a ignores apply to a whole subscription, so rooms that alert about less than their space need one of their own.
+const getSpacePushFilters = (
+  settings: NotificationSettings,
+  url: string,
+  pubkey: string,
+): PushFilters[] => {
+  const {level} = getResolvedNotificationPreference(settings, url)
+  const spaceFilter = getLevelFilter(level, pubkey)
+  const rooms = Object.entries(settings.spaces.overrides[url]?.rooms ?? {})
+  const filters = spaceFilter ? [spaceFilter] : []
+  const quieterRooms: string[] = []
+  const quieterSubscriptions: PushFilters[] = []
+
+  for (const roomLevel of NOTIFICATION_LEVELS) {
+    const roomsAtLevel = rooms.flatMap(([h, room]) => (room.level === roomLevel ? [h] : []))
+    const roomFilter = getLevelFilter(roomLevel, pubkey)
+
+    if (alertsLessThan(roomLevel, level)) {
+      quieterRooms.push(...roomsAtLevel)
+
+      if (roomFilter && roomsAtLevel.length > 0) {
+        quieterSubscriptions.push({
+          key: roomLevel,
+          filters: [{...roomFilter, "#h": roomsAtLevel}],
+          ignore: [],
+        })
+      }
+    } else if (roomFilter && roomsAtLevel.length > 0 && alertsLessThan(level, roomLevel)) {
+      filters.push({...roomFilter, "#h": roomsAtLevel})
+    }
+  }
+
+  const ignore = quieterRooms.length > 0 ? [{"#h": quieterRooms}] : []
+
+  return [{key: "spaces", filters, ignore}, ...quieterSubscriptions]
+}
+
+const getMessagePushFilters = (settings: NotificationSettings, pubkey: string): Filter[] =>
+  settings.messages.level === "all" ? [getAlertWireFilter("messages", pubkey)] : []
 
 const diffRelaySubscriptions = (
   current: Map<string, RelaySubscription>,

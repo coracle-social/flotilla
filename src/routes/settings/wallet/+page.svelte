@@ -8,6 +8,7 @@
   import AddCircle from "@assets/icons/add-circle.svg?dataurl"
   import TrashBin2 from "@assets/icons/trash-bin-2.svg?dataurl"
   import {preventDefault} from "@lib/html"
+  import {createForm} from "@lib/form"
   import Icon from "@lib/components/Icon.svelte"
   import Button from "@lib/components/Button.svelte"
   import Spinner from "@lib/components/Spinner.svelte"
@@ -23,7 +24,7 @@
   import WalletUpdateReceivingAddress from "@app/components/WalletUpdateReceivingAddress.svelte"
   import {pushModal} from "@app/navigation/dialogs"
   import {displayLnurl, getNwcClient, getWebLn, wallet} from "@app/tools/wallet"
-  import {userSettingsValues, publishSettings, createSettingsForm} from "@app/core/settings"
+  import {userSettingsValues, deriveSettings, updateSettings} from "@app/core/settings"
   import {pushToast} from "@app/navigation/toast"
   import {user} from "@app/core/user"
   import {profiles} from "@app/core/plugins"
@@ -123,8 +124,9 @@
         })
       }
 
-      const publication = await publishSettings({zap_amounts: $settings.zap_amounts})
-      const error = await publication.getFatalError()
+      const {zap_amounts} = $settings
+      const publication = await updateSettings(() => ({zap_amounts}))
+      const error = await publication?.getFatalError()
 
       if (error) {
         return pushToast({theme: "error", message: error})
@@ -136,7 +138,7 @@
 
   const onZapAmountsSubmit = preventDefault(saveZapAmounts)
 
-  const settings = createSettingsForm()
+  const settings = createForm(deriveSettings(["zap_amounts"]))
   const dirty = $derived(!equals($settings.zap_amounts, $userSettingsValues.zap_amounts))
 </script>
 

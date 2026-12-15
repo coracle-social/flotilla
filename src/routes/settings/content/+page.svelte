@@ -1,6 +1,6 @@
 <script lang="ts">
   import cx from "classnames"
-  import {difference, equals, spec, uniq} from "@welshman/lib"
+  import {difference, equals, removeUndefined, spec, uniq} from "@welshman/lib"
   import {BlossomServerLists, publish} from "@welshman/app"
   import NotesMinimalistic from "@assets/icons/notes-minimalistic.svg?dataurl"
   import Accessibility from "@assets/icons/accessibility.svg?dataurl"
@@ -11,12 +11,14 @@
   import Palette from "@assets/icons/palette.svg?dataurl"
   import Sun from "@assets/icons/sun.svg?dataurl"
   import {preventDefault} from "@lib/html"
+  import {createForm} from "@lib/form"
   import Field from "@lib/components/Field.svelte"
   import FieldInline from "@lib/components/FieldInline.svelte"
   import ToggleInput from "@lib/components/ToggleInput.svelte"
   import InputList from "@lib/components/InputList.svelte"
   import Icon from "@lib/components/Icon.svelte"
   import Button from "@lib/components/Button.svelte"
+  import Spinner from "@lib/components/Spinner.svelte"
   import PageContent from "@lib/components/PageContent.svelte"
   import Link from "@app/components/Link.svelte"
   import LocalSttSettings from "@app/components/LocalSttSettings.svelte"
@@ -28,13 +30,20 @@
   import {pushToast} from "@app/navigation/toast"
   import {PLATFORM_NAME, HIDE_NOSTR, ENABLE_LOCAL_STT} from "@app/core/env"
   import {flTheme, flThemes, theme} from "@app/tools/theme"
-  import {userSettingsValues, publishSettings, createSettingsForm} from "@app/core/settings"
+  import {deriveSettings, updateSettings, userSettingsValues} from "@app/core/settings"
   import {trackSubmit} from "@app/components/flows/submit"
 
   const userBlossomServerList = deriveUserItem(BlossomServerLists)
 
+  const savedSettings = deriveSettings([
+    "hide_sensitive",
+    "show_media",
+    "send_delay",
+    "openrouter_key",
+  ])
+
   const reset = () => {
-    settings.set({...$userSettingsValues})
+    settings.set({...$savedSettings})
     mutedPubkeys = $userMuteList?.pubkeys() ?? []
     mutedWords = $userMuteList?.words() ?? []
     blossomServers = $userBlossomServerList?.urls() ?? []
@@ -42,7 +51,37 @@
 
   const setTheme = (value: string) => () => theme.set(value)
 
-  const saveFontSize = () => publishSettings({font_size: $settings.font_size})
+  const onFontSizeInput = (event: Event & {currentTarget: HTMLInputElement}) => {
+    requestedFontSize = Number(event.currentTarget.value)
+  }
+
+  // The slider holds the size asked for, with a spinner, until the settings hold it.
+  const saveFontSize = async (event: Event & {currentTarget: HTMLInputElement}) => {
+    const size = Number(event.currentTarget.value)
+
+    savingFontSize = size
+
+    try {
+      const publication = await updateSettings(() => ({font_size: size}))
+
+      publication?.settled().then(({state}) => {
+        if (state.stage === "failed") {
+          pushToast({theme: "error", message: "Failed to save your font size."})
+        }
+      })
+    } catch (error) {
+      console.error(error)
+      pushToast({theme: "error", message: "Failed to save your font size."})
+    } finally {
+      if (savingFontSize === size) {
+        savingFontSize = undefined
+      }
+
+      if (requestedFontSize === size) {
+        requestedFontSize = undefined
+      }
+    }
+  }
 
   const addServer = () => {
     blossomServers = [...blossomServers, ""]
@@ -51,7 +90,8 @@
   const {loading, submit: save} = trackSubmit(
     () => "Failed to save your settings.",
     async () => {
-      const publications = [await publishSettings($settings)]
+      const values = $settings
+      const publications = removeUndefined([await updateSettings(() => values)])
 
       const previousPubkeys = $userMuteList?.pubkeys() ?? []
       const addedPubkeys = difference(mutedPubkeys, previousPubkeys)
@@ -96,15 +136,19 @@
 
   const onsubmit = preventDefault(save)
 
-  const settings = createSettingsForm()
+  const settings = createForm(savedSettings)
   let mutedPubkeys = $state($userMuteList?.pubkeys() ?? [])
   let mutedWords = $state($userMuteList?.words() ?? [])
   let blossomServers = $state($userBlossomServerList?.urls() ?? [])
   let loadedMutes = Boolean($userMuteList)
   let loadedServers = Boolean($userBlossomServerList)
+  let requestedFontSize = $state<number>()
+  let savingFontSize = $state<number>()
+
+  const fontSize = $derived(requestedFontSize ?? $userSettingsValues.font_size)
 
   const dirty = $derived(
-    !equals($settings, $userSettingsValues) ||
+    !equals($settings, $savedSettings) ||
       !equals(mutedPubkeys, $userMuteList?.pubkeys() ?? []) ||
       !equals(mutedWords, $userMuteList?.words() ?? []) ||
       !equals(blossomServers, $userBlossomServerList?.urls() ?? []),
@@ -241,7 +285,9 @@
           <p>Font size</p>
         {/snippet}
         {#snippet secondary()}
-          <p>{Math.round($settings.font_size * 100)}%</p>
+          <Spinner size="xs" loading={Boolean(savingFontSize)}>
+            <p>{Math.round(fontSize * 100)}%</p>
+          </Spinner>
         {/snippet}
         {#snippet input()}
           <input
@@ -251,7 +297,8 @@
             max="1.3"
             step="0.05"
             aria-label="Font size"
-            bind:value={$settings.font_size}
+            value={fontSize}
+            oninput={onFontSizeInput}
             onchange={saveFontSize} />
         {/snippet}
       </Field>

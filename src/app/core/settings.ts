@@ -1,13 +1,13 @@
 import {derived} from "svelte/store"
-import {append, int, remove, MONTH} from "@welshman/lib"
+import {append, equals, int, pick, remove, MONTH} from "@welshman/lib"
+import type {Maybe} from "@welshman/lib"
 import {APP_DATA, matchFilter} from "@welshman/util"
 import {projectFrom, withGetter} from "@welshman/store"
 import type {Projection} from "@welshman/store"
 import {AppData} from "@welshman/domain"
 import type {AppDataReader} from "@welshman/domain"
-import {DerivedPlugin, Domain, Network, User} from "@welshman/app"
-import type {IApp} from "@welshman/app"
-import {createForm} from "@lib/form"
+import {DerivedPlugin, Domain, Edits, Network, User, publish} from "@welshman/app"
+import type {IApp, Publication} from "@welshman/app"
 import {app, fromApp} from "@app/core/app"
 import {usePlugin} from "@app/core/plugins"
 import {registerRetention} from "@app/core/database"
@@ -21,8 +21,10 @@ export enum RelayAuthMode {
   Conservative = "conservative",
 }
 
-// How loud a space or room is: All and Mentions notify, Badges only keeps unread dots, and Off hides them too
-export type NotificationLevel = "all" | "mentions" | "badges" | "off"
+// How loud a space or room is, loudest first
+export const NOTIFICATION_LEVELS = ["all", "mentions", "badges", "off"] as const
+
+export type NotificationLevel = (typeof NOTIFICATION_LEVELS)[number]
 
 // What a space or room sets for itself; a missing key follows the space, then the defaults
 export type NotificationPreference = {
@@ -80,8 +82,29 @@ export const defaultSettings: SettingsValues = {
   min_dm_wot: 3,
 }
 
+// The values a settings event holds, over the defaults.
+const readValues = (values: Maybe<Partial<SettingsValues>>): SettingsValues => ({
+  ...defaultSettings,
+  ...values,
+})
+
+// Describes a change to the latest values by the fields it sets.
+export type SettingsChange = (values: SettingsValues) => Partial<SettingsValues>
+
+const applyChanges = (values: SettingsValues, changes: SettingsChange[]) => {
+  let changed = values
+
+  for (const change of changes) {
+    changed = {...changed, ...change(changed)}
+  }
+
+  return changed
+}
+
 export class Settings extends DerivedPlugin<AppDataReader> {
   values: Projection<SettingsValues>
+
+  private edits = new Edits(this.app, this, AppData)
 
   constructor(app: IApp) {
     super(app, {
@@ -92,14 +115,37 @@ export class Settings extends DerivedPlugin<AppDataReader> {
       getKey: settings => settings.author(),
     })
 
-    this.values = projectFrom(this.index, $settings => ({
-      ...defaultSettings,
-      ...$settings.get(app.user?.pubkey ?? "")?.values<Partial<SettingsValues>>(),
-    }))
+    this.values = projectFrom(this.index, $settings =>
+      readValues($settings.get(app.user?.pubkey ?? "")?.values<Partial<SettingsValues>>()),
+    )
   }
 
-  fetch(pubkey: string) {
-    return this.app.use(Network).loadUsingOutbox(pubkey, settingsFilter)
+  fetch(pubkey: string, hints: string[] = [], onEose?: (url: string) => void) {
+    return this.app.use(Network).loadUsingOutbox(pubkey, settingsFilter, hints, onEose)
+  }
+
+  // Applies the changes to the latest settings, and resolves once the repository holds them.
+  async update(...changes: SettingsChange[]): Promise<Maybe<Publication>> {
+    const {pubkey} = User.require(this.app)
+    const current = this.values.get()
+
+    // A change that leaves the settings as they are isn't published, unless an edit not yet sent could change them
+    if (this.edits.isEditing(pubkey) || !equals(applyChanges(current, changes), current)) {
+      // The writer holds what any edit rendered with this one has set
+      const command = await this.edits.update(pubkey, writer =>
+        writer
+          .setIdentifier(SETTINGS)
+          .setEncrypted(true)
+          .setValues(
+            applyChanges(readValues(writer.values as Maybe<Partial<SettingsValues>>), changes),
+          ),
+      )
+      const publication = publish(command)
+
+      await publication.written()
+
+      return publication
+    }
   }
 }
 
@@ -107,8 +153,9 @@ export const settings = usePlugin(Settings)
 
 export const userSettingsValues = withGetter(fromApp($app => $app.use(Settings).values.$))
 
-// Settings arrive from an encrypted APP_DATA event, so the form adopts them while it is still pristine.
-export const createSettingsForm = () => createForm(userSettingsValues)
+// Some of the user's settings, for a form that edits just those.
+export const deriveSettings = <K extends keyof SettingsValues>(keys: K[]) =>
+  withGetter(derived(userSettingsValues, ($values): Pick<SettingsValues, K> => pick(keys, $values)))
 
 export const loadSendDelay = async () => {
   const $app = app.get()
@@ -122,26 +169,16 @@ export const zapAmounts = derived(userSettingsValues, $settings => $settings.zap
 
 export const getSetting = <K extends keyof SettingsValues>(key: K) => userSettingsValues.get()[key]
 
-export const publishSettings = async (params: Partial<SettingsValues>) => {
-  const $app = app.get()
-  const reader = await settings.get().forceLoad(User.require($app).pubkey)
-  const writer = $app
-    .use(Domain)
-    .writer(AppData, reader)
-    .setIdentifier(SETTINGS)
-    .setEncrypted(true)
-    .setValues({...userSettingsValues.get(), ...params})
+// Resolves once the repository holds the changes, or with nothing when they leave the settings as they were.
+export const updateSettings = (...changes: SettingsChange[]) => settings.get().update(...changes)
 
-  const command = await $app.use(Domain).command(writer)
+export const addTrustedRelay =
+  (url: string): SettingsChange =>
+  values => ({trusted_relays: append(url, values.trusted_relays)})
 
-  return command.publish()
-}
-
-export const addTrustedRelay = (url: string) =>
-  publishSettings({trusted_relays: append(url, getSetting("trusted_relays"))})
-
-export const removeTrustedRelay = (url: string) =>
-  publishSettings({trusted_relays: remove(url, getSetting("trusted_relays"))})
+export const removeTrustedRelay =
+  (url: string): SettingsChange =>
+  values => ({trusted_relays: remove(url, values.trusted_relays)})
 
 export const registerSettings = () => {
   registerRetention({match: event => matchFilter(settingsFilter, event), ttl: int(1, MONTH)})

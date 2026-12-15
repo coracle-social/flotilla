@@ -21,6 +21,7 @@
   import SettingsFooter from "@app/components/SettingsFooter.svelte"
   import {pushToast} from "@app/navigation/toast"
   import {badgesSupported} from "@app/shell/badges"
+  import {updateSettings} from "@app/core/settings"
   import {alertSettings} from "@app/tools/alerts/settings"
   import {
     getNotificationDefaults,
@@ -76,7 +77,7 @@
 
       // The defaults are synced, so saving them waits for a relay to take them.
       if (defaultsDirty) {
-        const publication = await setNotificationDefaults($defaults)
+        const publication = await updateSettings(setNotificationDefaults($defaults))
         const error = await publication?.getFatalError()
 
         if (error) {

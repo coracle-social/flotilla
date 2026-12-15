@@ -339,10 +339,9 @@ Settings are an encrypted app-data event with d-tag `flotilla/settings`, read th
 
 - `userSettingsValues` is the current user's values merged over `defaultSettings`. `getSetting`
   is its snapshot, and there are derived helpers such as `deriveShouldNotify`.
-- `publishSettings(partial)` calls `forceLoad` first, so a write merges onto the latest event
-  rather than a stale cache.
-- Settings pages bind `createSettingsForm()`. The form adopts the real values when the event
-  finishes decrypting, but only while untouched, so defaults never overwrite real settings.
+- Every write goes through `updateSettings(...changes)`, which is `Settings.update`. A `SettingsChange` is a function from the latest values to the fields it sets, such as `addTrustedRelay(url)` or `setNotificationOverride(url, h, preference)` from `tools/alerts/preferences`, so several compose into one publish, as `leaveSpace` does. It goes through welshman's `Edits`, so writes go out one at a time, each applying its changes to the latest stored event without waiting for relays, changes that queue up meanwhile go out together, and the promise resolves with the publication once the repository holds it, or with nothing when the changes leave the values as they were and no write is still on its way. The values change only once the event is encrypted and published, so a control that writes inline holds the state it asked for locally, with a spinner, until `updateSettings` resolves, as `MessagesMenu` and the font size on the Content page do. The publication is then held until the relays' copy is in, so it can still fail after that, most often with welshman's `RelaysUnreachableError` when there were no settings and no relay answered: an inline control toasts when `publication.settled()` ends `failed`, and a form awaits `getFatalError()`. A change function reads the values it's given rather than `userSettingsValues`, since the change it's folded with may not be stored yet.
+- Settings pages bind `createForm(deriveSettings(keys))` over the fields they edit, and save `updateSettings(() => values)`, so a save never writes back fields the page doesn't show. The form adopts the real values when the event finishes decrypting, but only while untouched, so defaults never overwrite real settings.
+- What each notification level does, whether it alerts about a message and whether it shows unread dots, is in `tools/alerts/levels`. The NIP-9a filters in `push/relaySubscriptions` and the in-app check in `alerts/stream` are both built from its `getLevelFilter`.
 
 A preference that should follow the user across devices goes in `SettingsValues` and
 `defaultSettings`. One that belongs to a device goes in a `kv` store, as push, sound and badge do
@@ -428,11 +427,7 @@ if (error) {
 
 Without `toSpace`, the event goes to the writer's own routes. `toSpace(url)` sends it to the space and marks it protected when the space supports NIP-70, and `toRoom(h)` adds the room. flotilla-model's "Which relays an event goes to" says which one each kind needs.
 
-Plugin mutators already return a `Command`: `roomLists.get().addRelay(url).then(publish)`,
-`rooms.get().addMember(url, room, pubkey)`, `reactions.get().react(event, content, ...)`,
-`deletes.get().deleteEvent(event)`. Their `update`-style methods
-`forceLoad` before writing. A replaceable event you build yourself needs the same, as in
-`publishSettings`.
+Plugin mutators already return a `Command`: `roomLists.get().addRelay(url).then(publish)`, `rooms.get().addMember(url, room, pubkey)`, `reactions.get().react(event, content, ...)`, `deletes.get().deleteEvent(event)`. Their `update`-style methods go through welshman's `Edits`, which waits for the user's previous edit of the same event to be written and applies this one to the latest stored event, or makes it from nothing, without waiting for relays. The plugin's index shows the edit once it's rendered and published, so the control that asked for it shows the requested state itself until `publication.written()`. The publication is held, unsigned and unsent, until `Edits` has loaded the relays' copy: if that's newer than the one the edit was made on, the edit is made again on it and sent in place of the held one, and `command.rebased()` resolves to that publication; an edit made from nothing that no relay answered for fails and leaves the repository, so a list is never wiped by one made from nothing. Publish the command in the same task, as `.then(publish)` does, since an edit left unpublished gives its turn to the next. A replaceable event you edit yourself goes through an `Edits` of its plugin, as in `Settings`.
 
 Some call sites call `publisher.get().publish({event, relays, delay})` directly. Anything that
 honours the `send_delay` window does, because `Command` cannot carry it: room chat

@@ -8,6 +8,7 @@ import {app} from "@app/core/app"
 import type {NotificationSettings} from "@app/core/settings"
 import {getAlertTypes} from "@app/tools/alerts/policy"
 import type {AlertType} from "@app/tools/alerts/policy"
+import {shouldAlert} from "@app/tools/alerts/levels"
 import {
   getResolvedNotificationPreference,
   userNotificationSettings,
@@ -25,7 +26,7 @@ const notify = (alert: Alert) => {
   }
 }
 
-// An event's alert types that its space or room allows, at the loudest level of the spaces it came from.
+// An event's alert types when it alerts, which a space message does at its level in any space it came from.
 const getAllowedTypes = (
   $app: IApp,
   settings: NotificationSettings,
@@ -39,13 +40,12 @@ const getAllowedTypes = (
   }
 
   const h = tagValue(tagSpec("h"), event.tags)
-  const levels = Array.from($app.repository.tracker.getRelays(event.id), url => {
-    return getResolvedNotificationPreference(settings, url, h).level
-  })
-
-  return types.filter(type =>
-    levels.some(level => level === "all" || (level === "mentions" && type === "mentions")),
+  const urls = Array.from($app.repository.tracker.getRelays(event.id))
+  const isAlert = urls.some(url =>
+    shouldAlert(getResolvedNotificationPreference(settings, url, h).level, event, pubkey),
   )
+
+  return isAlert ? types : []
 }
 
 const onUpdate = ($app: IApp, {added}: RepositoryUpdate) => {

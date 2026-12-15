@@ -5,6 +5,7 @@
   import ForbiddenCircle from "@assets/icons/forbidden-circle.svg?dataurl"
   import LetterUnread from "@assets/icons/letter-unread.svg?dataurl"
   import {preventDefault} from "@lib/html"
+  import {createForm} from "@lib/form"
   import Field from "@lib/components/Field.svelte"
   import FieldInline from "@lib/components/FieldInline.svelte"
   import ToggleInput from "@lib/components/ToggleInput.svelte"
@@ -21,16 +22,13 @@
   import {PLATFORM_NAME, HIDE_NOSTR} from "@app/core/env"
   import {analyticsAvailable} from "@app/shell/analytics"
   import {sendLogs} from "@app/core/logger"
-  import {
-    RelayAuthMode,
-    userSettingsValues,
-    publishSettings,
-    createSettingsForm,
-  } from "@app/core/settings"
+  import {RelayAuthMode, deriveSettings, updateSettings} from "@app/core/settings"
   import {trackSubmit} from "@app/components/flows/submit"
 
+  const savedSettings = deriveSettings(["relay_auth", "report_usage", "min_dm_pow", "min_dm_wot"])
+
   const reset = () => {
-    settings.set({...$userSettingsValues})
+    settings.set({...$savedSettings})
   }
 
   const {loading: sendingLogs, submit: send} = trackSubmit(
@@ -63,8 +61,9 @@
   const {loading, submit: save} = trackSubmit(
     () => "Failed to save your settings.",
     async () => {
-      const publication = await publishSettings($settings)
-      const error = await publication.getFatalError()
+      const values = $settings
+      const publication = await updateSettings(() => values)
+      const error = await publication?.getFatalError()
 
       if (error) {
         pushToast({theme: "error", message: error})
@@ -76,9 +75,9 @@
 
   const onsubmit = preventDefault(save)
 
-  const settings = createSettingsForm()
+  const settings = createForm(savedSettings)
 
-  const dirty = $derived(!equals($settings, $userSettingsValues))
+  const dirty = $derived(!equals($settings, $savedSettings))
   const blockedRelayUrls = $blockedRelayLists.urls($user.pubkey).$
 </script>
 

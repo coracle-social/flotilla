@@ -12,9 +12,9 @@
   import {deriveSpaceActionItems} from "@app/areas/spaces/actionItems"
   import {HIDE_NOSTR} from "@app/core/env"
   import {alertSettings} from "@app/tools/alerts/settings"
+  import {isAlerting} from "@app/tools/alerts/levels"
   import {
     getResolvedNotificationPreference,
-    isSilent,
     userNotificationSettings,
   } from "@app/tools/alerts/preferences"
   import {pushModal} from "@app/navigation/dialogs"
@@ -73,7 +73,7 @@
           $actionItems.length > 0 ? "opacity-100" : "opacity-0",
         )}>
       </div>
-      {#if $alertSettings.push && isSilent(level)}
+      {#if $alertSettings.push && !isAlerting(level)}
         <Icon icon={BellOff} size={3} class="opacity-50" />
       {/if}
     </strong>

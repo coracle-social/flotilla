@@ -6,14 +6,18 @@
   import Mailbox from "@assets/icons/mailbox.svg?dataurl"
   import Icon from "@lib/components/Icon.svelte"
   import Button from "@lib/components/Button.svelte"
+  import Spinner from "@lib/components/Spinner.svelte"
   import RelayList from "@app/components/RelayList.svelte"
   import {user} from "@app/core/user"
   import {messagingRelayLists} from "@app/core/plugins"
   import {HIDE_NOSTR} from "@app/core/env"
+  import {updateSettings} from "@app/core/settings"
+  import type {MessageNotificationLevel} from "@app/core/settings"
   import {pushModal} from "@app/navigation/dialogs"
   import {setChecked} from "@app/tools/checked"
   import {setMessageNotifications, userNotificationSettings} from "@app/tools/alerts/preferences"
   import {pushToast} from "@app/navigation/toast"
+  import {trackSubmit} from "@app/components/flows/submit"
 
   type Props = {
     onClick: () => void
@@ -21,30 +25,34 @@
 
   const {onClick}: Props = $props()
 
-  const markAsRead = () => setChecked("/chat/*")
-
-  const isAlerting = $derived($userNotificationSettings.messages.level === "all")
-
-  const showError = () =>
-    pushToast({theme: "error", message: "Failed to change your message alerts."})
-
-  // The label follows the change at once, and a relay failure is reported afterwards.
-  const toggleAlerts = async () => {
-    try {
-      const publication = await setMessageNotifications(isAlerting ? "off" : "all")
-
-      publication?.settled().then(({state}) => {
-        if (state.stage === "failed") {
-          showError()
-        }
-      })
-    } catch (error) {
-      console.error(error)
-      showError()
-    }
+  const markAsRead = () => {
+    onClick()
+    setChecked("/chat/*")
   }
 
-  const showRelays = () =>
+  // The menu stays open on the level asked for until the settings hold it, and a relay failure is reported afterwards.
+  const {loading, submit: toggleAlerts} = trackSubmit(
+    () => "Failed to change your message alerts.",
+    async () => {
+      requestedLevel = isAlerting ? "off" : "all"
+
+      try {
+        const publication = await updateSettings(setMessageNotifications(requestedLevel))
+
+        publication?.settled().then(({state}) => {
+          if (state.stage === "failed") {
+            pushToast({theme: "error", message: "Failed to change your message alerts."})
+          }
+        })
+      } finally {
+        requestedLevel = undefined
+        onClick()
+      }
+    },
+  )
+
+  const showRelays = () => {
+    onClick()
     pushModal(RelayList, {
       title: "Messaging Relays",
       subtitle:
@@ -53,9 +61,16 @@
       addRelay: (url: string) => $messagingRelayLists.addUrl(url).then(publish),
       removeRelay: (url: string) => $messagingRelayLists.removeUrl(url).then(publish),
     })
+  }
+
+  let requestedLevel = $state<MessageNotificationLevel>()
+
+  const isAlerting = $derived(
+    (requestedLevel ?? $userNotificationSettings.messages.level) === "all",
+  )
 </script>
 
-<ul class="menu whitespace-nowrap rounded-2xl bg-surface p-2" onclickcapture={onClick}>
+<ul class="menu whitespace-nowrap rounded-2xl bg-surface p-2">
   <li>
     <Button onclick={markAsRead}>
       <Icon size={4} icon={Check} />
@@ -63,12 +78,17 @@
     </Button>
   </li>
   <li>
-    <Button onclick={toggleAlerts}>
-      {#if isAlerting}
+    <Button disabled={$loading} onclick={toggleAlerts}>
+      {#if $loading}
+        <Spinner size="xs" />
+      {:else if isAlerting}
         <Icon size={4} icon={BellOff} />
-        Disable alerts
       {:else}
         <Icon size={4} icon={Bell} />
+      {/if}
+      {#if isAlerting}
+        Disable alerts
+      {:else}
         Enable alerts
       {/if}
     </Button>

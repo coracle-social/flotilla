@@ -174,7 +174,7 @@ const publication = app.use(Publisher).publish({
 app.use(Publisher).publish({event, relays: ["wss://relay.example"]})
 
 // A Publication is a Svelte store. `state` is a union keyed by `stage`:
-// queued → delayed → wrapping → pow → signing → sending → sent | failed | aborted
+// queued → delayed → held → wrapping → pow → signing → sending → sent | failed | aborted
 publication.subscribe(p => console.log(p.state.stage, p.results))
 publication.abort()                           // unwinds the optimistic write; does nothing once settled
 publication.canAbort()                        // true until any relay has been sent to
@@ -197,7 +197,7 @@ const group = await app.use(Wraps).publish({event: rumor, recipients: [a, b]})
 app.use(Publisher).publish({event, relays, pow: 20})
 ```
 
-`PublishRequest`: `{event, relays, recipient?, delay?, pow?, priority?, timeout?}`. The stages (`STAGES` in `plugins/publisher.ts`) only transform the event. The publisher keeps the repository, tracker and `WrapManager` in step by reacting to state changes. Incoming wraps addressed to the user are auto-unwrapped by the default `appPolicyWraps`. An unwrap that throws is tried again up to `MAX_UNWRAP_ATTEMPTS` times, so a signer that was busy or disconnected doesn't cost the message. Each of its decryptions asks the signer for `priority: -1`, which leaves the user's own requests ahead of a backlog, and the signer bounds the decryption rather than the unwrap bounding the pair of them.
+`PublishRequest`: `{event, relays, recipient?, delay?, hold?, pow?, priority?, timeout?}`. Nothing is signed or sent until `hold` settles, and a `hold` that rejects fails the publication and withdraws its copy, as an abort does. The stages (`STAGES` in `plugins/publisher.ts`) only transform the event. The publisher keeps the repository, tracker and `WrapManager` in step by reacting to state changes. Incoming wraps addressed to the user are auto-unwrapped by the default `appPolicyWraps`. An unwrap that throws is tried again up to `MAX_UNWRAP_ATTEMPTS` times, so a signer that was busy or disconnected doesn't cost the message. Each of its decryptions asks the signer for `priority: -1`, which leaves the user's own requests ahead of a backlog, and the signer bounds the decryption rather than the unwrap bounding the pair of them.
 
 ## Commands (deferred publishing)
 
@@ -378,7 +378,7 @@ Base classes in `plugins/base.ts`:
 Decode events with the app-configured `@welshman/domain` reader (`app.use(Domain).reader(Kind)`) as `eventToItem`, and mutate through `app.use(Domain).writer(Kind, reader?)` + `app.use(Domain).command(writer)`:
 
 ```typescript
-import {DerivedPlugin, Network, Domain, type IApp} from "@welshman/app"
+import {DerivedPlugin, Domain, Edits, Network, User, type IApp} from "@welshman/app"
 import {SOME_KIND} from "@welshman/util"
 import {SomeKind, SomeKindReader, SomeKindWriter} from "@welshman/domain"
 
@@ -391,13 +391,15 @@ export class Somethings extends DerivedPlugin<SomeKindReader> {
     })
   }
 
-  fetch = (pk: string, hints: string[] = []) =>
-    this.app.use(Network).loadUsingOutbox(pk, {kinds: [SOME_KIND]}, hints)
+  fetch = (pk: string, hints: string[] = [], onEose?: (url: string) => void) =>
+    this.app.use(Network).loadUsingOutbox(pk, {kinds: [SOME_KIND]}, hints, onEose)
 
-  // Seeds a writer from the user's own event, hands it to the caller's edit, and wraps
-  // the result in a Command — the caller decides when and how to publish it.
-  update = (fn: (writer: SomeKindWriter) => void) =>
-    this.app.use(Domain).update(SomeKind, this.forceLoad, fn)
+  private edits = new Edits(this.app, this, SomeKind)
+
+  // Waits for the user's previous edit to be written, applies this one to the newest stored
+  // event, and returns the EditCommand that publishes it, held until the relays' copy is in.
+  update = async (fn: (writer: SomeKindWriter) => void) =>
+    this.edits.update(User.require(this.app).pubkey, fn)
 }
 
 const things = app.use(Somethings)   // lazily constructed + memoized
@@ -405,7 +407,14 @@ const things = app.use(Somethings)   // lazily constructed + memoized
 
 Caching/backoff for `load` come from `makeLoadItem` (`@welshman/store`); default staleness window is 1 hour; `forceLoad` bypasses it.
 
-`Domain.update` is a method rather than something a base class hands down because `Domain` reaches `RelayLists` through `Router`, so a base class holding it would be the target of an `extends` inside its own import cycle. `app.use(Domain)` is read at call time, which is late enough to be safe.
+`Edits` is held by each plugin rather than handed down by a base class because it uses `Domain`, which reaches `RelayLists` through `Router`, so a base class holding it would be the target of an `extends` inside its own import cycle. For the same reason `EditCommand` implements `Command` rather than extending it. `Edits` needs the plugin's `index` and a `fetch(key, hints, onEose)` resolving to the newest copy relays hold and reporting each relay's EOSE, as `loadUsingOutbox(pubkey, filter, hints, onEose)` does.
+
+- An edit is made on the stored copy, or from nothing when there's none, and published at once, so the index shows it once rendered. There are no previews: a control that should show the change sooner holds the state it asked for until `publication.written()`.
+- Edits to a key go one at a time, each made on the event the one before produced once the repository holds it, dated a second past it when both would share a second.
+- Edits that queue up while one renders are folded into one render, and their callers share one `EditCommand`, which publishes once: publishing it again returns the same publication.
+- The first edit to a key loads the relays' copy through the plugin's `fetch(key, hints, onEose)`, and holds the key's publications (`PublishRequest.hold`) until it's in. A newer copy that isn't one of the edits gets the edits made again on it, published unheld, and the held ones aborted after it; `command.rebased()` resolves to that publication, to undefined once the key's edits are done without one, and rejects if it couldn't be made, which fails the held ones. Otherwise they're released if a routed relay sent EOSE or they were made on a stored copy, and edits made from nothing with no relay answering fail with `RelaysUnreachableError` and leave the repository.
+- `edits.isEditing(key)` says whether an edit is waiting, not yet written, or held, for a caller that skips changes the stored item already has.
+- Publish the command in the same task, as `.then(publish)` does, since one left unpublished gives the turn to the next edit.
 
 ## Policies & logging
 

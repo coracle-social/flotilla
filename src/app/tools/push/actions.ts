@@ -1,19 +1,15 @@
 import {getPermissionMessage, isGranted} from "@lib/push/permission"
+import {updateSettings} from "@app/core/settings"
 import type {NotificationLevel} from "@app/core/settings"
-import {
-  getNotificationOverride,
-  isSilent,
-  setMessageNotifications,
-  setNotificationOverride,
-  userNotificationSettings,
-} from "@app/tools/alerts/preferences"
+import {isAlerting} from "@app/tools/alerts/levels"
+import {setMessageNotifications, setNotificationOverride} from "@app/tools/alerts/preferences"
 import {alertSettings, updateAlertSettings} from "@app/tools/alerts/settings"
 import type {AlertSettings} from "@app/tools/alerts/settings"
 import {checkPushPermission, requestPushPermission} from "@app/tools/push/push"
 import {pushToast} from "@app/navigation/toast"
 
 export const optInSpaceNotifications = async (url: string, level: NotificationLevel) => {
-  if (!isSilent(level) && alertSettings.get().push) {
+  if (isAlerting(level) && alertSettings.get().push) {
     const permission = await requestPushPermission()
 
     // A refused permission leaves the space's own choice alone, for when notifications are allowed.
@@ -23,10 +19,7 @@ export const optInSpaceNotifications = async (url: string, level: NotificationLe
     }
   }
 
-  await setNotificationOverride(url, undefined, {
-    ...getNotificationOverride(userNotificationSettings.get(), url),
-    level,
-  })
+  await updateSettings(setNotificationOverride(url, undefined, {level}))
 }
 
 export const saveAlertSettings = async (values: AlertSettings) => {
@@ -43,7 +36,7 @@ export const enableMessageNotifications = async () => {
 
   if (isGranted(permission)) {
     updateAlertSettings({push: true})
-    await setMessageNotifications("all")
+    await updateSettings(setMessageNotifications("all"))
   }
 
   return permission

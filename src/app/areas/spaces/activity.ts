@@ -12,6 +12,7 @@ import {CONTENT_KINDS, getActivityTarget} from "@app/core/sources"
 import * as pages from "@app/navigation/pages"
 import type {Activity} from "@app/tools/activity"
 import {hasRooms} from "@app/tools/spaces"
+import {showsDots} from "@app/tools/alerts/levels"
 import {
   getResolvedNotificationPreference,
   userNotificationSettings,
@@ -75,11 +76,13 @@ export const spaceActivity = derived(
     const activity: Activity[] = []
 
     for (const url of $activeSpaceUrls) {
-      // Anything in a space or room that's Off is left out, so it can't light up a dot anywhere
+      // Anything in a space or room that shows no dots is left out, so it can't light up one anywhere
       const events = sortEventsDesc((eventsByIdByUrl.get(url) || new Map()).values()).filter(
-        event =>
-          getResolvedNotificationPreference($settings, url, tagValue(tagSpec("h"), event.tags))
-            .level !== "off",
+        event => {
+          const h = tagValue(tagSpec("h"), event.tags)
+
+          return showsDots(getResolvedNotificationPreference($settings, url, h).level)
+        },
       )
       // A conversation is its own messages; content and its comments carry the room h but belong to the item.
       const messages = events.filter(spec({kind: MESSAGE}))

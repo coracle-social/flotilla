@@ -7,11 +7,8 @@
   import {rooms} from "@app/core/plugins"
   import {RoomType, getRoomType} from "@app/areas/spaces/rooms"
   import {unreadDots} from "@app/tools/activity"
-  import {
-    getNotificationOverride,
-    isSilent,
-    userNotificationSettings,
-  } from "@app/tools/alerts/preferences"
+  import {isAlerting} from "@app/tools/alerts/levels"
+  import {getNotificationOverride, userNotificationSettings} from "@app/tools/alerts/preferences"
   import * as pages from "@app/navigation/pages"
 
   type Props = {
@@ -36,7 +33,7 @@
 {:else}
   <SecondaryNavItem href={path} title={tooltip ? roomName : ""} {notification}>
     <RoomNameWithImage {url} {h} />
-    {#if level && isSilent(level)}
+    {#if level && !isAlerting(level)}
       <Icon icon={BellOff} size={4} class="ml-auto opacity-50" />
     {/if}
   </SecondaryNavItem>

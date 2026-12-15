@@ -9,7 +9,8 @@
     NotificationPreference,
     NotificationSettings,
   } from "@app/core/settings"
-  import {getResolvedNotificationPreference, isSilent} from "@app/tools/alerts/preferences"
+  import {isAlerting, showsDots} from "@app/tools/alerts/levels"
+  import {getResolvedNotificationPreference} from "@app/tools/alerts/preferences"
   import {alertSettings} from "@app/tools/alerts/settings"
 
   type Props = {
@@ -46,7 +47,7 @@
       Every message notifies you.
     {:else if preference.level === "mentions"}
       Only messages that mention you notify you.
-    {:else if preference.level === "badges"}
+    {:else if showsDots(preference.level)}
       Nothing notifies you, but unread messages still show a dot.
     {:else}
       Nothing notifies you, and unread messages show no dot.
@@ -64,7 +65,7 @@
     Reminds you before events you're going to start.
   {/snippet}
 </FieldInline>
-{#if !$alertSettings.push && !isSilent(preference.level)}
+{#if !$alertSettings.push && isAlerting(preference.level)}
   <p class="text-sm text-content-muted">
     Push notifications are off on this device, so these only reach you while the app is open.
     <Link href="/settings/alerts" class="link">Turn them on</Link>
