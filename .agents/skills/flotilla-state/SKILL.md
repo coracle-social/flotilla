@@ -492,8 +492,7 @@ NIP-86 calls (`relayManagement.get().forUrl(url)`) don't go through the `Publish
   `registerActivity` into `latestActivityByPath`, then derives `unreadPaths`, `unreadDots` and the
   counts. The home stream's chat and space rows (`areas/home/activity/stream.ts`) derive from the
   same two, so the stream matches the dots.
-- **Singleton session state.** `spaces/calls` keeps call state in plain writables (`callState`,
-  `currentCallSession`, …).
+- **Singleton session state.** `spaces/calls` keeps the user's call in one writable, `callState`, a union over idle, joining, connected and reconnecting that the engine's current `CallSession` writes, beside the stores its LiveKit room feeds (`participantMediaState`, `speakingParticipants`, …).
 - **UI signals.** `toast` in `navigation/toast.ts`, and `relaysPendingTrust` in `core/ingest.ts`.
 - **A controller per flow.** `Nip46Controller` (`nip46.ts`) is a class a component instantiates.
   It holds the writables and actions for a multi-step flow.

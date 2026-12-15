@@ -16,7 +16,7 @@
   import MicLevelMeter from "@app/components/MicLevelMeter.svelte"
   import RelayLabel from "@app/components/RelayLabel.svelte"
   import {displayRoom} from "@app/areas/spaces/rooms"
-  import {AbortError, TimeoutError, joinVoiceRoom, lastJoinMedia} from "@app/areas/spaces/calls"
+  import {TimeoutError, joinVoiceRoom, lastJoinMedia} from "@app/areas/spaces/calls"
   import {popModal} from "@app/navigation/dialogs"
   import {pushToast} from "@app/navigation/toast"
 
@@ -82,9 +82,6 @@
   }
 
   const handleJoinError = (e: unknown) => {
-    if (e instanceof AbortError) {
-      return
-    }
     console.error("Failed to join voice room", e)
     let message = "Failed to join voice room"
     if (e instanceof TimeoutError) {

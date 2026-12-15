@@ -13,13 +13,13 @@
   import {displayRoom} from "@app/areas/spaces/rooms"
   import * as pages from "@app/navigation/pages"
   import {
-    CallState,
+    CallStatus,
     callState,
-    callTargetRoom,
     callAudioBlocked,
-    callMicMuted,
     deriveIsCallActiveElsewhere,
-    endCall,
+    isCallConnecting,
+    leaveVoiceRoom,
+    localCallMedia,
     startCallAudio,
     toggleMute,
   } from "@app/areas/spaces/calls"
@@ -33,15 +33,14 @@
   )
   const visible = $derived($isCallActiveElsewhere)
 
-  const roomName = $derived(
-    $callTargetRoom ? displayRoom($callTargetRoom.url, $callTargetRoom.h) : "",
-  )
+  const activeCall = $derived($callState.status === CallStatus.Idle ? undefined : $callState)
+
+  const roomName = $derived(activeCall ? displayRoom(activeCall.url, activeCall.h) : "")
 
   const goToRoom = () => {
-    if (!$callTargetRoom) {
-      return
+    if (activeCall) {
+      void navigate(pages.room.path({url: activeCall.url, h: activeCall.h}))
     }
-    void navigate(pages.room.path({url: $callTargetRoom.url, h: $callTargetRoom.h}))
   }
 </script>
 
@@ -53,23 +52,29 @@
       aria-label="Return to call in {roomName}">
       <span
         class={cx("h-2 w-2 shrink-0 rounded-full", {
-          "animate-pulse bg-warning": $callState === CallState.Joining,
-          "bg-success": $callState === CallState.Connected,
+          "animate-pulse bg-warning": isCallConnecting($callState),
+          "bg-success": $callState.status === CallStatus.Connected,
         })}
         aria-hidden="true"></span>
       <span class="min-w-0 truncate text-sm">
         <span class="font-semibold">
-          {$callState === CallState.Joining ? "Joining call…" : "Voice connected"}
+          {#if $callState.status === CallStatus.Joining}
+            Joining call…
+          {:else if $callState.status === CallStatus.Reconnecting}
+            Reconnecting…
+          {:else}
+            Voice connected
+          {/if}
         </span>
-        {#if $callTargetRoom}
+        {#if activeCall}
           <span class="text-content-muted">
-            · {roomName} / <RelayLabel url={$callTargetRoom.url} />
+            · {roomName} / <RelayLabel url={activeCall.url} />
           </span>
         {/if}
       </span>
     </Button>
     <div class="flex shrink-0 items-center gap-2">
-      {#if $callState === CallState.Connected}
+      {#if $callState.status === CallStatus.Connected}
         {#if $callAudioBlocked}
           <Button
             data-tip="Your browser held back the call's audio until you click"
@@ -80,22 +85,22 @@
           </Button>
         {/if}
         <Button
-          aria-label={$callMicMuted ? "Unmute microphone" : "Mute microphone"}
-          aria-pressed={!$callMicMuted}
+          aria-label={$localCallMedia.muted ? "Unmute microphone" : "Mute microphone"}
+          aria-pressed={!$localCallMedia.muted}
           class={cx(
             "button button-circle button-sm",
-            $callMicMuted ? "button-neutral" : "button-primary",
+            $localCallMedia.muted ? "button-neutral" : "button-primary",
           )}
           onclick={toggleMute}>
-          <Icon icon={$callMicMuted ? MicrophoneOff : Microphone} size={4} />
+          <Icon icon={$localCallMedia.muted ? MicrophoneOff : Microphone} size={4} />
         </Button>
       {/if}
       <Button
-        aria-label={$callState === CallState.Joining
+        aria-label={$callState.status === CallStatus.Joining
           ? "Cancel joining voice room"
           : "Leave voice room"}
         class="button button-circle button-sm button-error"
-        onclick={endCall}>
+        onclick={leaveVoiceRoom}>
         <Icon icon={EndCall} size={4} />
       </Button>
     </div>

@@ -5,7 +5,7 @@
   import RoomImage from "@app/components/RoomImage.svelte"
   import RoomName from "@app/components/RoomName.svelte"
   import VoiceRoomJoinDialog from "@app/components/VoiceRoomJoinDialog.svelte"
-  import {CallState, deriveCallParticipants, deriveRoomCallState} from "@app/areas/spaces/calls"
+  import {CallStatus, deriveCallParticipants, deriveRoomCallState} from "@app/areas/spaces/calls"
   import {pushModal} from "@app/navigation/dialogs"
   import {navigate} from "@app/navigation/navigate"
   import * as pages from "@app/navigation/pages"
@@ -24,7 +24,7 @@
   const onClick = async () => {
     // The card unmounts once the page changes, so it reads what it needs first.
     const room = {url, h}
-    const shouldJoin = $roomCallState === CallState.Disconnected
+    const shouldJoin = $roomCallState.status === CallStatus.Idle
 
     await navigate(pages.room.path(room))
 
@@ -46,7 +46,7 @@
   <div class="flex items-center justify-between gap-2">
     <span class="flex shrink-0 items-center gap-1.5 text-xs text-content-muted">
       <span class="h-2 w-2 rounded-full bg-success" aria-hidden="true"></span>
-      {#if $roomCallState === CallState.Connected}
+      {#if $roomCallState.status === CallStatus.Connected}
         You're in this call
       {:else}
         {$participants.length} in call

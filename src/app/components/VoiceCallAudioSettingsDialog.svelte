@@ -1,5 +1,10 @@
 <script lang="ts">
-  import {RoomEvent, Track, supportsAudioOutputSelection} from "livekit-client"
+  import {
+    RoomEvent,
+    Track,
+    supportsAudioOutputSelection,
+    type Room as LiveKitRoom,
+  } from "livekit-client"
   import Button from "@lib/components/Button.svelte"
   import FieldInline from "@lib/components/FieldInline.svelte"
   import Modal from "@lib/components/Modal.svelte"
@@ -10,16 +15,11 @@
   import ModalTitle from "@lib/components/ModalTitle.svelte"
   import {listMediaDevices, requestDevicePermission, selectableDevices} from "@lib/audio/devices"
   import MicLevelMeter from "@app/components/MicLevelMeter.svelte"
-  import {
-    currentCallSession,
-    DeviceKind,
-    switchCallActiveDevice,
-    type CallSession,
-  } from "@app/areas/spaces/calls"
+  import {CallStatus, callState, DeviceKind, switchCallActiveDevice} from "@app/areas/spaces/calls"
   import {popModal} from "@app/navigation/dialogs"
 
-  const selectValueForActiveDevice = (session: CallSession, kind: DeviceKind): string => {
-    const livekitDeviceId = session.livekit.getActiveDevice(kind)
+  const selectValueForActiveDevice = (livekit: LiveKitRoom, kind: DeviceKind): string => {
+    const livekitDeviceId = livekit.getActiveDevice(kind)
     if (livekitDeviceId === undefined || livekitDeviceId === "" || livekitDeviceId === "default") {
       return ""
     }
@@ -34,9 +34,8 @@
   let selectedVideo = $state("")
   let micTrack = $state<MediaStreamTrack | undefined>(undefined)
 
-  const readMicTrack = (session: CallSession): MediaStreamTrack | undefined =>
-    session.livekit.localParticipant.getTrackPublication(Track.Source.Microphone)?.track
-      ?.mediaStreamTrack
+  const readMicTrack = (livekit: LiveKitRoom): MediaStreamTrack | undefined =>
+    livekit.localParticipant.getTrackPublication(Track.Source.Microphone)?.track?.mediaStreamTrack
 
   const loadDevices = async () => {
     let devices = await listMediaDevices()
@@ -60,19 +59,19 @@
   })
 
   $effect(() => {
-    const session = $currentCallSession
-    if (!session) {
+    const state = $callState
+    if (state.status !== CallStatus.Connected) {
       popModal()
       return
     }
-    selectedInput = selectValueForActiveDevice(session, DeviceKind.AudioInput)
-    selectedOutput = selectValueForActiveDevice(session, DeviceKind.AudioOutput)
-    selectedVideo = selectValueForActiveDevice(session, DeviceKind.VideoInput)
+    const {livekit} = state
+    selectedInput = selectValueForActiveDevice(livekit, DeviceKind.AudioInput)
+    selectedOutput = selectValueForActiveDevice(livekit, DeviceKind.AudioOutput)
+    selectedVideo = selectValueForActiveDevice(livekit, DeviceKind.VideoInput)
 
     // Mute and unmute publishes or unpublishes the microphone track.
-    const {livekit} = session
     const refreshMicTrack = () => {
-      micTrack = readMicTrack(session)
+      micTrack = readMicTrack(livekit)
     }
     refreshMicTrack()
     livekit.on(RoomEvent.LocalTrackPublished, refreshMicTrack)
@@ -86,9 +85,8 @@
   const onInputChange = async () => {
     await switchCallActiveDevice(DeviceKind.AudioInput, selectedInput)
     // Switching device restarts the LocalAudioTrack in place rather than emitting a publish event.
-    const session = $currentCallSession
-    if (session) {
-      micTrack = readMicTrack(session)
+    if ($callState.status === CallStatus.Connected) {
+      micTrack = readMicTrack($callState.livekit)
     }
   }
 

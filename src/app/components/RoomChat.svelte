@@ -22,7 +22,7 @@
   import {events, rooms} from "@app/core/plugins"
   import {reader, writer} from "@app/core/domain"
   import {
-    CallState,
+    CallStatus,
     callState,
     deriveRoomCallState,
     VideoCallLayout,
@@ -47,7 +47,7 @@
 
   const roomCallState = deriveRoomCallState(url, h)
 
-  const voiceConnectedHere = $derived(isVoiceRoom && $roomCallState === CallState.Connected)
+  const voiceConnectedHere = $derived(isVoiceRoom && $roomCallState.status === CallStatus.Connected)
 
   // voiceConnectedHere can't stay true for a voice room the call isn't targeting.
   const callChatOpen = $derived(voiceConnectedHere && $videoCallLayout === VideoCallLayout.Split)
@@ -78,7 +78,7 @@
 
   $effect(() => {
     if (!voiceConnectedHere) {
-      if ($callState !== CallState.Connected) {
+      if ($callState.status !== CallStatus.Connected) {
         videoCallLayout.set(VideoCallLayout.Chat)
       }
       wasConnectedHere = false

@@ -7,7 +7,7 @@ import {popModal, pushModal} from "@app/navigation/dialogs"
 import {pushToast} from "@app/navigation/toast"
 import {renderEventAsText} from "@app/tools/render"
 import {readAloud} from "@app/tools/audio/tts"
-import {endCall, isCallActive} from "@app/areas/spaces/calls"
+import {isCallActive, leaveVoiceRoom} from "@app/areas/spaces/calls"
 import {confirmVoiceWarning, setupVoice} from "@app/components/flows/voice"
 
 const read = async (event: TrustedEvent) => {
@@ -35,7 +35,7 @@ export const readEventAloud = async (event: TrustedEvent) => {
         title: "Leave the call?",
         message: "Reading a message out loud would talk over the call you are in.",
         confirm: async () => {
-          await endCall()
+          await leaveVoiceRoom()
           popModal()
           await read(event)
         },

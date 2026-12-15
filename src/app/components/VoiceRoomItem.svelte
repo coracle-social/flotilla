@@ -10,13 +10,14 @@
   import * as pages from "@app/navigation/pages"
   import VoiceParticipantMediaBadges from "@app/components/VoiceParticipantMediaBadges.svelte"
   import {
-    CallState,
+    CallStatus,
     cancelJoinVoiceRoom,
     isParticipantSpeaking,
     mediaStateByIdentity,
     participantKey,
     deriveCallParticipants,
     deriveRoomCallState,
+    isCallConnecting,
     loadCallParticipants,
     type CallParticipant,
   } from "@app/areas/spaces/calls"
@@ -36,8 +37,8 @@
   const participants = deriveCallParticipants(url, h)
   const participantPubkeys = $derived($participants.flatMap(p => (p.pubkey ? [p.pubkey] : [])))
   const roomCallState = deriveRoomCallState(url, h)
-  const isActive = $derived($roomCallState === CallState.Connected)
-  const isJoining = $derived($roomCallState === CallState.Joining)
+  const isActive = $derived($roomCallState.status === CallStatus.Connected)
+  const isJoining = $derived(isCallConnecting($roomCallState))
 
   const onClick = (e: MouseEvent) => {
     if (isJoining) {

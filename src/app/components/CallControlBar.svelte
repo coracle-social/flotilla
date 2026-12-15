@@ -28,11 +28,11 @@
   import {
     VideoCallLayout,
     videoCallLayout,
-    CallState,
-    currentCallSession,
+    CallStatus,
     callAudioBlocked,
-    callMicMuted,
     deriveRoomCallState,
+    isCallConnecting,
+    localCallMedia,
     cancelJoinVoiceRoom,
     leaveVoiceRoom,
     startCallAudio,
@@ -53,10 +53,12 @@
   const isVoiceRoom = $derived(room !== undefined && getRoomType(room) === RoomType.Voice)
 
   const roomCallState = $derived(deriveRoomCallState(url, h))
-  const joiningHere = $derived($roomCallState === CallState.Joining)
-  const connectedHere = $derived($roomCallState === CallState.Connected)
-  // callTargetRoom isn't cleared on cancel or leave, so it can still point at this room.
-  const showJoin = $derived(isVoiceRoom && !joiningHere && !connectedHere)
+  const joiningHere = $derived(isCallConnecting($roomCallState))
+  const connectedHere = $derived($roomCallState.status === CallStatus.Connected)
+  const screenShareOn = $derived(
+    $roomCallState.status === CallStatus.Connected && $roomCallState.screenShareOn,
+  )
+  const showJoin = $derived(isVoiceRoom && $roomCallState.status === CallStatus.Idle)
 
   const openJoinDialog = () => pushModal(VoiceRoomJoinDialog, {url, h})
   const openCallSettings = () => pushModal(VoiceCallAudioSettingsDialog)
@@ -121,42 +123,30 @@
           </Button>
         {/if}
         <Button
-          data-tip={$callMicMuted ? "Unmute" : "Mute"}
-          aria-label={$callMicMuted ? "Unmute microphone" : "Mute microphone"}
-          aria-pressed={!$callMicMuted}
-          class={cx(buttonClass, $callMicMuted ? "button-neutral" : "button-primary")}
+          data-tip={$localCallMedia.muted ? "Unmute" : "Mute"}
+          aria-label={$localCallMedia.muted ? "Unmute microphone" : "Mute microphone"}
+          aria-pressed={!$localCallMedia.muted}
+          class={cx(buttonClass, $localCallMedia.muted ? "button-neutral" : "button-primary")}
           onclick={toggleMute}>
-          <Icon icon={$callMicMuted ? MicrophoneOff : Microphone} size={4.5} />
+          <Icon icon={$localCallMedia.muted ? MicrophoneOff : Microphone} size={4.5} />
         </Button>
-        {#if $currentCallSession}
+        <Button
+          data-tip={$localCallMedia.cameraOn ? "Stop camera" : "Start camera"}
+          aria-label={$localCallMedia.cameraOn ? "Turn off camera" : "Turn on camera"}
+          aria-pressed={$localCallMedia.cameraOn}
+          class={cx(buttonClass, $localCallMedia.cameraOn ? "button-primary" : "button-neutral")}
+          onclick={toggleCamera}>
+          <Icon icon={$localCallMedia.cameraOn ? VideocameraRecord : VideocameraOff} size={4.5} />
+        </Button>
+        {#if canShareScreen}
           <Button
-            data-tip={$currentCallSession.cameraOn ? "Stop camera" : "Start camera"}
-            aria-label={$currentCallSession.cameraOn ? "Turn off camera" : "Turn on camera"}
-            aria-pressed={$currentCallSession.cameraOn}
-            class={cx(
-              buttonClass,
-              $currentCallSession.cameraOn ? "button-primary" : "button-neutral",
-            )}
-            onclick={toggleCamera}>
-            <Icon
-              icon={$currentCallSession.cameraOn ? VideocameraRecord : VideocameraOff}
-              size={4.5} />
+            data-tip={screenShareOn ? "Stop sharing" : "Share screen"}
+            aria-label={screenShareOn ? "Stop sharing screen" : "Share screen"}
+            aria-pressed={screenShareOn}
+            class={cx(buttonClass, screenShareOn ? "button-primary" : "button-neutral")}
+            onclick={onScreenShareClick}>
+            <Icon icon={Monitor} size={4.5} />
           </Button>
-          {#if canShareScreen}
-            <Button
-              data-tip={$currentCallSession.screenShareOn ? "Stop sharing" : "Share screen"}
-              aria-label={$currentCallSession.screenShareOn
-                ? "Stop sharing screen"
-                : "Share screen"}
-              aria-pressed={$currentCallSession.screenShareOn}
-              class={cx(
-                buttonClass,
-                $currentCallSession.screenShareOn ? "button-primary" : "button-neutral",
-              )}
-              onclick={onScreenShareClick}>
-              <Icon icon={Monitor} size={4.5} />
-            </Button>
-          {/if}
         {/if}
         <CallReactionButton class={cx(buttonClass, "button-neutral")} />
         <Button

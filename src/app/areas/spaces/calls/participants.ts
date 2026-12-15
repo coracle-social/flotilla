@@ -2,13 +2,14 @@ import {derived} from "svelte/store"
 import {first, groupBy, uniqBy} from "@welshman/lib"
 import {getIdentifier, sortEventsDesc, tagSpec, tagValues} from "@welshman/util"
 import {deriveDeduplicated} from "@welshman/store"
-import {Events, Rooms, makeRoomKey} from "@welshman/app"
+import {Events, Rooms} from "@welshman/app"
 import {fromApp} from "@app/core/app"
 import {network} from "@app/core/plugins"
 import {activeSpaceUrls} from "@app/core/user"
 import {RoomType, getRoomType} from "@app/areas/spaces/rooms/room"
 import {
-  callTargetRoom,
+  CallStatus,
+  deriveRoomCallState,
   participantMediaState,
   speakingParticipants,
 } from "@app/areas/spaces/calls/state"
@@ -34,7 +35,7 @@ export const deriveCallParticipants = (url: string, h: string) =>
   derived(
     [
       participantMediaState,
-      callTargetRoom,
+      deriveRoomCallState(url, h),
       deriveDeduplicated(
         fromApp(
           $app => $app.use(Events).forUrl(url, [{kinds: [LIVEKIT_PARTICIPANTS], "#d": [h]}]).$,
@@ -42,12 +43,11 @@ export const deriveCallParticipants = (url: string, h: string) =>
         events => first(sortEventsDesc(events)),
       ),
     ],
-    ([$participantMediaState, $callTargetRoom, $publishedParticipantList]) => {
-      const inCall = $participantMediaState.size > 0 && $callTargetRoom?.id === makeRoomKey(url, h)
-
-      const identities = inCall
-        ? [...$participantMediaState.keys()]
-        : tagValues(tagSpec("participant"), $publishedParticipantList?.tags ?? [])
+    ([$participantMediaState, $roomCallState, $publishedParticipantList]) => {
+      const identities =
+        $roomCallState.status === CallStatus.Connected
+          ? [...$participantMediaState.keys()]
+          : tagValues(tagSpec("participant"), $publishedParticipantList?.tags ?? [])
 
       return uniqBy(
         (p: CallParticipant) => participantKey(p),

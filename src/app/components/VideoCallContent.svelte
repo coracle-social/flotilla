@@ -15,8 +15,8 @@
     syncVideoSpotlight,
     toggleVideoPrimaryTile,
     videoPrimaryTileKey,
-    currentCallSession,
-    callTargetRoom,
+    CallStatus,
+    deriveRoomCallState,
     isParticipantSpeaking,
     mediaStateByIdentity,
     participantFromLiveKitIdentity,
@@ -38,14 +38,14 @@
 
   const {url, h, class: className}: Props = $props()
 
+  const roomCallState = $derived(deriveRoomCallState(url, h))
+
   const videoTiles = $derived.by(() => {
     // LiveKit mutates remoteParticipants and tracks in place, so these stores are what change.
     void $participantMediaState
     void $videoTrackRevision
 
-    return $currentCallSession && $callTargetRoom?.url === url && $callTargetRoom?.h === h
-      ? getVideoTiles($currentCallSession)
-      : []
+    return $roomCallState.status === CallStatus.Connected ? getVideoTiles($roomCallState) : []
   })
 
   const primaryTile = $derived(videoTiles.find(t => getVideoTileKey(t) === $videoPrimaryTileKey))

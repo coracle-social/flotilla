@@ -22,12 +22,6 @@ export const cancelJoinVoiceRoom = async () => {
   return engine.cancelJoinVoiceRoom()
 }
 
-export const endCall = async () => {
-  const engine = await loadEngine()
-
-  return engine.endCall()
-}
-
 export const toggleMute = async () => {
   const engine = await loadEngine()
 

@@ -1,22 +1,8 @@
 import {derived, writable} from "svelte/store"
 import {synced} from "@welshman/store"
-import type {Room} from "@welshman/app"
 import type {Room as LiveKitRoom} from "livekit-client"
 import {kv} from "@app/core/storage"
 import type {CallParticipant} from "@app/areas/spaces/calls/participants"
-
-export type CallSession = {
-  url: string
-  h: string
-  livekit: LiveKitRoom
-  cameraOn: boolean
-  screenShareOn: boolean
-  // Going to the background turned the camera off, rather than the user, so coming back turns it on again.
-  cameraOffInBackground: boolean
-}
-
-/** Mic mute state is separate so toggling it does not re-render video tiles. */
-export const callMicMuted = writable(true)
 
 export const callAudioBlocked = writable(false)
 
@@ -38,11 +24,27 @@ export type JoinMedia = ParticipantMediaState & {
   cameraDeviceId?: string
 }
 
-export enum CallState {
+export enum CallStatus {
+  Idle = "idle",
   Joining = "joining",
   Connected = "connected",
-  Disconnected = "disconnected",
+  Reconnecting = "reconnecting",
 }
+
+// The user's call. A native screen share publishes from a second connection, so whether one is on is kept here rather than read from LiveKit.
+export type CallState =
+  | {status: CallStatus.Idle}
+  | {status: CallStatus.Joining; url: string; h: string}
+  | {
+      status: CallStatus.Connected
+      url: string
+      h: string
+      livekit: LiveKitRoom
+      screenShareOn: boolean
+    }
+  | {status: CallStatus.Reconnecting; url: string; h: string; attempt: number; media: JoinMedia}
+
+export type ConnectedCall = Extract<CallState, {status: CallStatus.Connected}>
 
 export enum DeviceKind {
   AudioInput = "audioinput",
@@ -50,45 +52,44 @@ export enum DeviceKind {
   VideoInput = "videoinput",
 }
 
-export const currentCallSession = writable<CallSession | undefined>(undefined)
+const idleCall: CallState = {status: CallStatus.Idle}
 
-export const callState = writable<CallState>(CallState.Disconnected)
+export const callState = writable<CallState>(idleCall)
 
-export const callTargetRoom = writable<Room | undefined>(undefined)
+export const isCallActive = derived(callState, $state => $state.status !== CallStatus.Idle)
 
-export const isCallActive = derived(
-  callState,
-  $state => $state === CallState.Joining || $state === CallState.Connected,
-)
+export const isCallConnecting = (state: CallState) =>
+  state.status === CallStatus.Joining || state.status === CallStatus.Reconnecting
 
+const isCallIn = (state: CallState, url: string | undefined, h: string | undefined) =>
+  state.status !== CallStatus.Idle && state.url === url && state.h === h
+
+// The user's call as one room sees it, which is idle unless the call is in that room.
 export const deriveRoomCallState = (url: string, h?: string) =>
-  derived([callState, callTargetRoom], ([$callState, $targetRoom]) =>
-    $targetRoom?.url === url && $targetRoom.h === h ? $callState : CallState.Disconnected,
-  )
+  derived(callState, $state => (isCallIn($state, url, h) ? $state : idleCall))
 
 export const deriveIsCallActiveElsewhere = (url: string | undefined, h: string | undefined) =>
-  derived(
-    [isCallActive, callTargetRoom],
-    ([$isCallActive, $targetRoom]) =>
-      $isCallActive &&
-      $targetRoom !== undefined &&
-      !($targetRoom.url === url && $targetRoom.h === h),
-  )
+  derived(callState, $state => $state.status !== CallStatus.Idle && !isCallIn($state, url, h))
 
 export const speakingParticipants = writable<CallParticipant[]>([])
 
+// Everyone's mic and camera in the call, the user's own included, as LiveKit reports them.
 export const participantMediaState = writable(new Map<string, ParticipantMediaState>())
 
+const mediaOff: ParticipantMediaState = {muted: true, cameraOn: false}
+
 export const mediaStateByIdentity = derived(
-  [participantMediaState, currentCallSession, callMicMuted],
-  ([$media, $session, $micMuted]) =>
-    (liveKitIdentity: string) => {
-      if ($session?.livekit.localParticipant.identity === liveKitIdentity) {
-        return {muted: $micMuted, cameraOn: $session.cameraOn}
-      }
-      return $media.get(liveKitIdentity) ?? {muted: true, cameraOn: false}
-    },
+  participantMediaState,
+  $media => (liveKitIdentity: string) => $media.get(liveKitIdentity) ?? mediaOff,
 )
+
+export const localCallMedia = derived([callState, participantMediaState], ([$state, $media]) => {
+  if ($state.status === CallStatus.Connected) {
+    return $media.get($state.livekit.localParticipant.identity) ?? mediaOff
+  }
+
+  return mediaOff
+})
 
 export const videoTrackRevision = writable(0)
 
