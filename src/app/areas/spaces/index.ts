@@ -1,5 +1,13 @@
 import {int, spec, MONTH, WEEK} from "@welshman/lib"
-import {COMMENT, DELETE, MESSAGE, POLL_RESPONSE, REPORT, ROOMS} from "@welshman/util"
+import {
+  COMMENT,
+  DELETE,
+  MESSAGE,
+  POLL_RESPONSE,
+  RELAY_DISCOVERY,
+  REPORT,
+  ROOMS,
+} from "@welshman/util"
 import {syncUserList} from "@app/core/user"
 import {roomLists} from "@app/core/plugins"
 import {registerRetention} from "@app/core/database"
@@ -16,7 +24,7 @@ import {
 } from "@app/areas/spaces/sync"
 import {spaceActivity} from "@app/areas/spaces/activity"
 import {calendarReminders} from "@app/areas/spaces/reminders"
-import {RELAY_DISCOVERY, namesSpace} from "@app/areas/spaces/discovery"
+import {namesSpace} from "@app/areas/spaces/discovery"
 
 export * from "@app/areas/spaces/reactions"
 export {syncCurrentSpace} from "@app/areas/spaces/sync"

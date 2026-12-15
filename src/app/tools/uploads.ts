@@ -8,12 +8,6 @@ import {DEFAULT_BLOSSOM_SERVERS} from "@app/core/env"
 
 export const normalizeBlossomUrl = (url: string) => normalizeUrl(url.replace(/^ws/, "http"))
 
-// welshman's blossom probes take no signal, so racing is the only way to put a deadline on one.
-const rejectWhenAborted = (signal: AbortSignal) =>
-  new Promise<never>((_, reject) => {
-    signal.addEventListener("abort", () => reject(signal.reason), {once: true})
-  })
-
 // 20 seconds plus the file's own time at 50 KB/s, a rate slower than any connection that could finish it.
 const uploadDeadline = (file: File) => ms(20) + ms(file.size / 50_000)
 
@@ -33,10 +27,7 @@ export const fetchHasBlossomSupport = async (url: string) => {
 
   try {
     const authEvent = await $signer.sign(makeBlossomAuthEvent({action: "upload", server}))
-    const res = await Promise.race([
-      canUploadBlob(server, {authEvent, headers}),
-      rejectWhenAborted(signal),
-    ])
+    const res = await canUploadBlob(server, {authEvent, headers, signal})
 
     return res.status === 200
   } catch (e) {
@@ -188,17 +179,15 @@ const attemptUpload = async (
     const authEvent = await $signer.sign(authTemplate)
 
     // A 404 or a 405 is a server that doesn't implement BUD-06 rather than one saying no.
-    const check = await Promise.race([
-      canUploadBlob(server, {
-        authEvent,
-        headers: {
-          "X-Content-Type": file.type,
-          "X-Content-Length": String(file.size),
-          "X-SHA-256": hashes[0],
-        },
-      }),
-      rejectWhenAborted(signal),
-    ])
+    const check = await canUploadBlob(server, {
+      authEvent,
+      signal,
+      headers: {
+        "X-Content-Type": file.type,
+        "X-Content-Length": String(file.size),
+        "X-SHA-256": hashes[0],
+      },
+    })
 
     if (![200, 404, 405].includes(check.status)) {
       return {error: check.headers.get("X-Reason") || `${name} was refused (HTTP ${check.status})`}

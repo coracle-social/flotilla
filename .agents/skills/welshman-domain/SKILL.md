@@ -1,6 +1,6 @@
 ---
 name: welshman-domain
-description: "Use this skill when working with @welshman/domain: reading, building, querying, and routing typed nostr events by kind — the Reader/Writer/Query trio (EventReader/EventWriter/EventQuery, ListReader/ListWriter) bound to dependencies through KindFactory.configure → ConfiguredKind, that sits between @welshman/util's raw event types and @welshman/app's data plugins. Covers Profile, NIP-51 lists (follows, mutes, pins, relays, bookmarks, topics, emoji, feeds, blossom), NIP-29 rooms, Flotilla relay/space membership, NIP-89 handlers, NIP-57/75 zaps, notes/deletes/reactions/reposts, NIP-54 wiki, and content kinds (comment, thread, article, classified, poll, calendar, report, label). Use it to parse an event into domain getters, build/edit an event template, build the filters and relays that fetch a kind's events, resolve publish relays via the RelaySelection routing DSL (routes/forceRoutes/requiresRelays/scenario), or handle NIP-44 private-list encryption."
+description: "Use this skill when working with @welshman/domain: reading, building, querying, and routing typed nostr events by kind — the Reader/Writer/Query trio (EventReader/EventWriter/EventQuery, ListReader/ListWriter) bound to dependencies through KindFactory.configure → ConfiguredKind, that sits between @welshman/util's raw event types and @welshman/app's data plugins. Covers Profile, NIP-51 lists (follows, mutes, pins, relays, bookmarks, topics, emoji, feeds, blossom), NIP-29 rooms, Flotilla relay/space membership, NIP-66 relay discovery, NIP-89 handlers, NIP-57/75 zaps, notes/deletes/reactions/reposts, NIP-54 wiki, and content kinds (comment, thread, article, classified, poll, calendar, report, label). Use it to parse an event into domain getters, build/edit an event template, build the filters and relays that fetch a kind's events, resolve publish relays via the RelaySelection routing DSL (routes/forceRoutes/requiresRelays/scenario), or handle NIP-44 private-list encryption."
 ---
 
 # welshman/domain — Typed Readers, Writers & Routing for Nostr Kinds
@@ -60,7 +60,7 @@ const mutes = await MuteList.configure(context).reader(event).parse()
 
 Common base getters available on every reader (all synchronous): `id()`, `author()`, `content()`, `tags()`, `createdAt()`, `identifier()` (d-tag), `address()` (`kind:pubkey:d`), `room()` (NIP-29 h-tag), `protect()` (has `["-"]`), `expiration()`, `contentWarning()` (has a NIP-36 `content-warning` tag), `contentWarningReason()`, `client()` (the NIP-89 `client` tag as `{name, address?, relay?}`), `emojis()`, `imeta()`, `quotes()`, `zapSplits()`. Each kind adds its own — e.g. `profile.name()`, `profile.display()`, `followList.pubkeys()`, `followList.includes(pk)`.
 
-The getters for tags any kind can carry delegate to standalone functions in `src/behaviors/` — `isProtected`, `getExpiration`, `getContentWarning`, `getClient`, `getEmojis`, `getImeta`, `getQuotes`, `getZapSplits` (plus `splitZapAmount`). Use those on a bare event: `reader()` throws on a kind mismatch, so a cross-kind check can't go through a reader.
+The getters for tags any kind can carry delegate to standalone functions in `src/behaviors/` — `isProtected`, `getExpiration`, `getContentWarning`, `getClient`, `getEmojis`, `getImeta`, `getQuotes`, `getZapSplits` (plus `splitZapAmount`). Use those on a bare event: `reader()` throws on a kind mismatch, so a cross-kind check can't go through a reader. The same goes for threads: `getNoteRoot`/`getNoteParent`, `getCommentRoot`/`getCommentParent` and `getZapRequest` back their readers' getters, and `getTargetRef(event)` returns the `EventRef` a note or comment replies to, or a reaction, repost or zap receipt points at (its zap request's tags when the receipt names nothing), cached per event.
 
 ## Building / editing an event
 
@@ -195,7 +195,7 @@ The DSL constructors `relays(urls)` and `inboxes(pubkeys)` return **arrays** (sp
 | 30002 | NIP-51 | `RelaySetReader` / `RelaySetWriter` |
 | 30003 | NIP-51 | `BookmarkSetReader` / `BookmarkSetWriter` |
 
-`ListWriter` mutators (public/private split): `addPublic`/`addPrivate`, `keepPublic`/`keepPrivate`/`keepTags`, `dropPublic`/`dropPrivate`/`dropTags`. Each kind also exposes intent-named helpers, e.g. `FollowListWriter.follow(pubkey, relayHint?, petname?)`/`unfollow` (`follow` replaces any existing `p` tag for that pubkey, and pads NIP-02's relay slot with an empty string when a petname arrives without a hint; its reader has `pubkeys()`, `includes(pk)`, `petnames()`, `petname(pk)`), `MuteListWriter.mutePublicly`/`mutePrivately`/`unmute` (its reader has `pubkeys()`, `words()`, `topics()`, `ids()`, `addresses()` over public and decrypted private tags), `RelayListWriter.addReadUrl`/`addWriteUrl`/`removeReadUrl`/`removeWriteUrl`/`setReadUrls`/`setWriteUrls`/`setTags`, `RoomListWriter.addRoom`/`removeRoom`/`addRelay`/`removeRelay`/`setRelays`/`migrateRelay` (`removeRoom`, `removeRelay` and `migrateRelay` also match legacy `["h", roomId, url]` entries, which the writer keeps in the `h` form). (Note `FollowList` is a plain `EventWriter`, not a `ListWriter` — follows are public.)
+`ListWriter` mutators (public/private split): `addPublic`/`addPrivate`, `keepPublic`/`keepPrivate`/`keepTags`, `dropPublic`/`dropPrivate`/`dropTags`. Each kind also exposes intent-named helpers, e.g. `FollowListWriter.follow(pubkey, relayHint?, petname?)`/`unfollow` (`follow` replaces any existing `p` tag for that pubkey, and pads NIP-02's relay slot with an empty string when a petname arrives without a hint; its reader has `pubkeys()`, `includes(pk)`, `petnames()`, `petname(pk)`), `MuteListWriter.mutePublicly`/`mutePrivately`/`unmute` (its reader has `pubkeys()`, `words()`, `topics()`, `ids()`, `addresses()` over public and decrypted private tags, and `match(event, {targets?, text?, profile?})`, which returns a `MuteReason` — `"person"`, `"event"` (the event or one of the `targets` ids and addresses it responds to), `"topic"`, `"word"` (in `text`) or `"name"` (in `profile`'s display name or nip05) — matching words case-insensitively on Unicode word boundaries), `RelayListWriter.addReadUrl`/`addWriteUrl`/`removeReadUrl`/`removeWriteUrl`/`setReadUrls`/`setWriteUrls`/`setTags`, `RoomListWriter.addRoom`/`removeRoom`/`addRelay`/`removeRelay`/`setRelays`/`migrateRelay` (`removeRoom`, `removeRelay` and `migrateRelay` also match legacy `["h", roomId, url]` entries, which the writer keeps in the `h` form). (Note `FollowList` is a plain `EventWriter`, not a `ListWriter` — follows are public.)
 
 ### Rooms (NIP-29)
 
@@ -235,7 +235,17 @@ Room ops are scoped by the `h` tag and must publish to explicit relays — use `
 | 28935 | NIP-29 | `RelayInviteReader` / `RelayInviteWriter` |
 | 28936 | Flotilla | `RelayLeaveReader` / `RelayLeaveWriter` |
 
+`readJoinRefusal(reason)` reads the message a relay refuses a `RelayJoin` with as a `JoinRefusal`: `muted`, `auth`, `no-membership`, `rejected` (a bad invite code), `claim` (one is required), `payment`, `denied`, or `other`, covering NIP-01's prefixes and the phrases zooid, caravel and pyramid use.
+
 `RelayMembersReader`: `pubkeys()`, `isMember(pk)`, `rolesFor(pk)`, `rolesByPubkey()` over `["member", pubkey, ...roleIds]` tags; writer `addPubkey(pk, roles?)` (omitting `roles` keeps existing ones)/`removePubkey`/`setPubkeys` (keeps retained members' roles) (its constructor calls `setProtected(true)` per NIP-43, as do `RelayJoin`'s and `RelayLeave`'s). `RelayRoleReader`: `label()`, `description()`, `color()`, `order()`; writer `setLabel`/`setDescription`/`setColor(hue)`/`setOrder`. All of these set `requiresRelays` — publish with `forceRoutes(relay(url))` or `setRoom`.
+
+### Relay discovery (NIP-66)
+
+| Kind | NIP | Reader / Writer |
+|---|---|---|
+| 30166 | NIP-66 | `RelayDiscoveryReader` / `RelayDiscoveryWriter` |
+
+A monitor's report on one relay. `RelayDiscoveryReader`: `url()` (the `d` tag, normalized, or `undefined` if it isn't a relay url), `nips()` (`N`), `networks()` (`n`), `types()` (`T`), `rtt()` (a `RelayRtt`, `{open?, read?, write?}` in milliseconds); writer `setUrl`, `setNips`, `setNetworks`, `setTypes`, `setRtt`. The query routes to the monitors' outboxes. The monitor's own kind-10166 announcement is `RELAY_MONITOR` in `@welshman/util`, with no reader.
 
 ### Handlers (NIP-89)
 

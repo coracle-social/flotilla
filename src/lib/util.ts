@@ -1,22 +1,9 @@
-import {tryCatch, hexToBytes, bytesToHex} from "@welshman/lib"
-import {COMMENT, DIRECT_MESSAGE, DIRECT_MESSAGE_FILE, fromNostrURI, Pubkey} from "@welshman/util"
+import {tryCatch} from "@welshman/lib"
+import {COMMENT, fromNostrURI, Pubkey} from "@welshman/util"
 import type {Filter} from "@welshman/util"
-import * as nip19 from "nostr-tools/nip19"
 
 export const decodePubkey = (entity: string) =>
   tryCatch(() => Pubkey.from(fromNostrURI(entity).toLowerCase()).pubkey)
-
-export const nsecEncode = (secret: string) => nip19.nsecEncode(hexToBytes(secret))
-
-export const nsecDecode = (nsec: string) => {
-  const {type, data} = nip19.decode(nsec)
-
-  if (type !== "nsec") {
-    throw new Error(`Invalid nsec: ${nsec}`)
-  }
-
-  return bytesToHex(data)
-}
 
 export const ucFirst = (s: string) => s.slice(0, 1).toUpperCase() + s.slice(1)
 
@@ -34,8 +21,6 @@ export const buildUrl = (base: string | URL, ...pathname: string[]) => {
 }
 
 export const normalizeTopic = (topic: string) => topic.trim().replace(/^#+/, "").toLowerCase()
-
-export const stripPrefix = (m: string) => m.replace(/^\w+: /, "")
 
 export const formatDuration = (seconds: number) => {
   const whole = Math.floor(seconds)
@@ -61,5 +46,3 @@ export const makeCommentFilter = (kinds: number[], extra: Filter = {}) => ({
   "#K": kinds.map(String),
   ...extra,
 })
-
-export const DM_KINDS = [DIRECT_MESSAGE, DIRECT_MESSAGE_FILE]

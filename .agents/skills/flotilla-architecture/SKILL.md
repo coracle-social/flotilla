@@ -341,24 +341,34 @@ rather than a persisted store.
 
 ## Placement guide
 
-- **Parsing or building a nostr kind** → upstream in `@welshman/domain`, used through `reader` and
-  `writer` from `@app/core/domain`. See `flotilla-model` ("Adding a kind") and `welshman-domain`.
-- **A space section for a kind** → a route under `src/routes/spaces/[relay]/`, with the kind in
-  `CONTENT_KINDS`. The walkthrough below names every file involved, and `flotilla-model` ("Adding
-  a kind") and `flotilla-views` ("Adding a space content page") have the checklists. Add the
-  section to the regexes in `server.js`, or its link previews are titled as a room.
+Code that works for any nostr client starts in welshman, linked in with `scripts/link-deps.mjs`.
+`src/app` is the fallback for code that names a flotilla concept, such as spaces, the platform or
+settings.
+
+- **Parsing or building a nostr kind, or reading what a relay says about one** →
+  `@welshman/domain` (`MuteListReader.match`, `readJoinRefusal`, `getTargetRef`), used through
+  `reader` and `writer` from `@app/core/domain`. See `flotilla-model` ("Adding a kind") and
+  `welshman-domain`.
+- **A kind number, a tag spec, a key or NIP-19 encoding** → `@welshman/util`.
+- **A signer's requests, timeouts and errors** → `@welshman/signer`.
+- **A keyed collection of one kind** → a plugin in `@welshman/app`; a `DerivedPlugin` in
+  `src/app`, exposed with `usePlugin`, only for a flotilla kind. See `flotilla-state`.
+- **A relay or network policy** (what to ingest, when to AUTH, which sockets may open) →
+  `@welshman/net` or `@welshman/app` when any client would want it; an `AppPolicy` registered by
+  the module that owns the concern when it turns on spaces, platform relays or settings, using
+  `pool.addSocketPolicy` for a socket policy. See `flotilla-state` and `welshman-net`.
 - **Non-UI logic** (scoring, filtering, stores keyed by URL), with no component imports →
+  `@welshman/app` or `@welshman/store` when it knows only relays, pubkeys and events. Otherwise
   `src/app/areas/<area>` when one section of the app owns it, `src/app/tools` when several areas
   build on it, `src/app/shell` when it spans areas or serves the whole app from the root layout,
   and `src/lib` when it needs nothing from the app once its dependencies are passed in.
-- **A keyed collection of one kind** → a plugin. A generic kind's plugin goes upstream in
-  `@welshman/app`; a flotilla-specific one is a `DerivedPlugin` in `src/app`, exposed with
-  `usePlugin`. See `flotilla-state`.
+- **A space section for a kind** → the kind in `@welshman/domain`, then a route under
+  `src/routes/spaces/[relay]/`, with the kind in `CONTENT_KINDS`. The walkthrough below names every
+  file involved, and `flotilla-model` ("Adding a kind") and `flotilla-views` ("Adding a space
+  content page") have the checklists. Add the section to the regexes in `server.js`, or its link
+  previews are titled as a room.
 - **A preference** → a `SettingsValues` field in `settings.ts` if it follows the user, or a
   `kv`/`ss` store if it belongs to the device. See `flotilla-state`.
-- **A relay or network policy** (what to ingest, when to AUTH, which sockets may open) → an
-  `AppPolicy` registered by the module that owns the concern, using `pool.addSocketPolicy` for a
-  socket policy. See `flotilla-state` and `welshman-net`.
 - **Data every joined space needs locally** → a `registerSync` from the sub-feature's `registerX`,
   usually `syncEach(syncedSpaceUrls, …)` or `syncEach(currentSpaceUrls, …)`. Data that
   one page needs is loaded by that page. See `flotilla-state` and `flotilla-views`.

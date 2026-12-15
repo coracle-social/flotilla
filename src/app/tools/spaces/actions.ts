@@ -4,6 +4,7 @@ import {assoc, dissoc} from "@welshman/lib"
 import type {Maybe} from "@welshman/lib"
 import {relay, FOLLOWS, MESSAGING_RELAYS, RELAYS} from "@welshman/util"
 import {AuthStatus} from "@welshman/net"
+import {SignerAbortedError} from "@welshman/signer"
 import {RelayJoin, RelayLeave} from "@welshman/domain"
 import {Sync, User, publish} from "@welshman/app"
 import {UserError} from "@lib/util"
@@ -45,6 +46,11 @@ const publishJoin = async (url: string, claim: string): Promise<Maybe<JoinRefusa
 
   const publication = await command(eventWriter).then(publish)
   const error = await publication.getFatalError()
+  const {state} = publication
+
+  if (state.stage === "failed" && state.cause instanceof SignerAbortedError) {
+    return {kind: "cancelled"}
+  }
 
   if (error) {
     return parseRefusal(error)

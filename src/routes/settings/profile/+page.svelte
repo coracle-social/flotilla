@@ -1,8 +1,7 @@
 <script lang="ts">
   import * as nip19 from "nostr-tools/nip19"
   import {Client} from "@pomade/core"
-  import {hexToBytes} from "@welshman/lib"
-  import {displayNip05} from "@welshman/util"
+  import {displayNip05, nsecEncode} from "@welshman/util"
   import {displayPubkey} from "@welshman/domain"
   import {slideAndFade} from "@lib/transition"
   import UserRounded from "@assets/icons/user-rounded.svg?dataurl"
@@ -47,7 +46,7 @@
 
   const copyNpub = () => clip(npub)
 
-  const copyNsec = () => clip(nip19.nsecEncode(hexToBytes(nip01Secret!)))
+  const copyNsec = () => clip(nsecEncode(nip01Secret!))
 
   const startDelete = () => pushModal(ProfileDelete)
 

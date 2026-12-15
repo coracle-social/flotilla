@@ -1,8 +1,8 @@
 <script lang="ts">
   import cx from "classnames"
-  import {nsecEncode} from "nostr-tools/nip19"
   import {encrypt} from "nostr-tools/nip49"
   import {hexToBytes} from "@welshman/lib"
+  import {nsecEncode} from "@welshman/util"
   import {preventDefault, downloadText} from "@lib/html"
   import {errorMessage} from "@lib/util"
   import Key from "@assets/icons/key-minimalistic.svg?dataurl"
@@ -70,7 +70,7 @@
       To log in with it, choose "Log in with Key" in ${PLATFORM_NAME} and enter it with your password.
       `
     } else {
-      const nsec = nsecEncode(hexToBytes(secret))
+      const nsec = nsecEncode(secret)
       instructions = `
       This file contains a backup of your secret key, downloaded from ${PLATFORM_NAME}.
 

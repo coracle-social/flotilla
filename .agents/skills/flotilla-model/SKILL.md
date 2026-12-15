@@ -156,8 +156,9 @@ Joining a space (`attemptRelayAccess` and `completeSpaceJoin` in `src/app/areas/
 
 1. `authenticate(url)` (`src/app/core/auth.ts`) opens the socket and answers its NIP-42 challenge.
 2. `requestMembership` publishes `RelayJoin` with the claim. The writer protects the event and requires a forced relay.
-3. Translate refusals: a `mute:` reply (`matchReason`) is ignored, and the free-text "invite code"
-   means rejected and "claim" means the space needs an invite.
+3. Translate refusals with `readJoinRefusal` from `@welshman/domain`: a `mute:` reply is ignored,
+   "invite code" means rejected and "claim" means the space needs an invite. `parseRefusal` adds
+   flotilla's "unreachable", and a `SignerAbortedError` on the failed publication means "cancelled".
 4. `completeSpaceJoin`: opt into the space's notifications (`optInSpaceNotifications` in
    `src/app/tools/push`, which asks for push permission first when push is on), `roomLists.addRelay(url)`,
    restart sync, and `Sync.push` the user's `RELAYS`,

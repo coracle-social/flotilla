@@ -1,9 +1,9 @@
 <script lang="ts">
   import {decrypt} from "nostr-tools/nip49"
   import {bytesToHex} from "@welshman/lib"
+  import {nsecDecode} from "@welshman/util"
   import {nip01, toSession} from "@welshman/app"
   import {preventDefault} from "@lib/html"
-  import {nsecDecode} from "@lib/util"
   import Spinner from "@lib/components/Spinner.svelte"
   import Button from "@lib/components/Button.svelte"
   import FieldInline from "@lib/components/FieldInline.svelte"

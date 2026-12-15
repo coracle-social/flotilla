@@ -1,9 +1,8 @@
 import {derived} from "svelte/store"
 import type {Readable} from "svelte/store"
-import {addToMapKey, dec, identity, indexBy, nth, removeUndefined, uniq} from "@welshman/lib"
+import {addToMapKey, dec, identity, indexBy, removeUndefined} from "@welshman/lib"
 import {Relay} from "@welshman/domain"
-import type {RoomListReader} from "@welshman/domain"
-import {isRelayUrl, normalizeRelayUrl} from "@welshman/util"
+import {normalizeRelayUrl} from "@welshman/util"
 import {throttled} from "@welshman/store"
 import {RoomLists, Rooms, Relays, createSearch} from "@welshman/app"
 import {fromApp} from "@app/core/app"
@@ -13,14 +12,6 @@ import * as pages from "@app/navigation/pages"
 import {userRoomList, userSpaceUrls} from "@app/core/user"
 import {hasRooms} from "@app/tools/spaces"
 import {displayRoom} from "@app/areas/spaces/rooms/room"
-
-// `RoomList.urls()` throws on a room tag with no relay hint, so skip those tags rather than the list.
-const listUrls = (list: RoomListReader) =>
-  uniq(
-    [...list.relays(), ...list.roomTags().map(nth(2))]
-      .filter(url => url && isRelayUrl(url))
-      .map(normalizeRelayUrl),
-  )
 
 // Who lists each space, rebuilt once a second while room lists stream in by the hundred.
 export const spacePubkeysByUrl = derived(
@@ -32,7 +23,7 @@ export const spacePubkeysByUrl = derived(
     const result = new Map<string, Set<string>>()
 
     for (const roomList of $roomLists) {
-      for (const url of listUrls(roomList)) {
+      for (const url of roomList.urls()) {
         addToMapKey(result, url, roomList.author())
       }
     }

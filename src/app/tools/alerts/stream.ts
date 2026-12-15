@@ -1,10 +1,9 @@
 import {noop, now} from "@welshman/lib"
 import type {Maybe} from "@welshman/lib"
-import {MESSAGE, tagSpec, tagValue} from "@welshman/util"
+import {MESSAGE, WRAPPED_KINDS, tagSpec, tagValue} from "@welshman/util"
 import type {TrustedEvent} from "@welshman/util"
 import type {IApp} from "@welshman/app"
 import type {RepositoryUpdate, Unsubscriber} from "@welshman/store"
-import {DM_KINDS} from "@lib/util"
 import {app} from "@app/core/app"
 import type {NotificationSettings} from "@app/core/settings"
 import {getAlertTypes} from "@app/tools/alerts/policy"
@@ -75,7 +74,7 @@ const start = (): Unsubscriber => {
 
     stopObserving = $app.repository.observe({
       // `since` is taken here and `onLoad` is ignored, so only events arriving from now on alert.
-      filters: [{kinds: [MESSAGE, ...DM_KINDS], since: now()}],
+      filters: [{kinds: [MESSAGE, ...WRAPPED_KINDS], since: now()}],
       onLoad: noop,
       onUpdate: update => onUpdate($app, update),
     })

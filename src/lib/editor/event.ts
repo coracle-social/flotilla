@@ -1,7 +1,7 @@
 import {nth, spec, uniqBy} from "@welshman/lib"
 import {isAddress, isEvent, isProfile, isTopic, parse, ParsedType} from "@welshman/content"
-import {Address, renderCommandInvocation, type EventContent} from "@welshman/util"
-import {naddrEncode, neventEncode, nprofileEncode, npubEncode} from "nostr-tools/nip19"
+import {Address, Pubkey, renderCommandInvocation, type EventContent} from "@welshman/util"
+import {neventEncode} from "nostr-tools/nip19"
 import type {Attachment, Draft} from "./draft"
 import type {Entity} from "./entities"
 
@@ -12,15 +12,17 @@ const getField = (imeta: string[], key: string) =>
 const encode = (entity: Entity, label: string, attachments: Attachment[]) => {
   switch (entity.type) {
     case "profile": {
-      const {pubkey, relays} = entity.value
-      const bech32 = relays?.length ? nprofileEncode(entity.value) : npubEncode(pubkey)
+      const profile = new Pubkey(entity.value.pubkey, entity.value.relays)
 
-      return "nostr:" + bech32
+      return "nostr:" + (profile.relays.length ? profile.toNprofile() : profile.toNpub())
     }
     case "event":
       return "nostr:" + neventEncode(entity.value)
-    case "address":
-      return "nostr:" + naddrEncode(entity.value)
+    case "address": {
+      const {kind, pubkey, identifier, relays} = entity.value
+
+      return "nostr:" + new Address(kind, pubkey, identifier, relays).toNaddr()
+    }
     case "room":
       return `${entity.value.url}'${entity.value.room}`
     case "command":

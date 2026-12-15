@@ -1,15 +1,22 @@
 import {derived} from "svelte/store"
-import {WEEK, ago, uniq} from "@welshman/lib"
-import {ROOMS, getRelayHints, matchTags, relayTags, tagSpec, tagValues} from "@welshman/util"
+import {WEEK, ago, removeUndefined, uniq} from "@welshman/lib"
+import {
+  RELAY_DISCOVERY,
+  ROOMS,
+  getRelayHints,
+  matchTags,
+  relayTags,
+  tagSpec,
+  tagValues,
+} from "@welshman/util"
 import type {Filter, TrustedEvent} from "@welshman/util"
+import {RelayDiscovery} from "@welshman/domain"
 import {Events, Network, Sync} from "@welshman/app"
 import {app, fromApp} from "@app/core/app"
+import {reader} from "@app/core/domain"
 import {DEFAULT_RELAYS, INDEXER_RELAYS, RELAY_MONITOR_PUBKEYS} from "@app/core/env"
 import {bootstrapPubkeys} from "@app/tools/people/people"
 import {spacePubkeysByUrl} from "@app/areas/spaces/rooms/search"
-
-// NIP-66 relay discovery, which a monitor publishes for each relay it finds online.
-export const RELAY_DISCOVERY = 30166
 
 const getGroupRelayFilter = (): Filter => ({
   kinds: [RELAY_DISCOVERY],
@@ -18,7 +25,7 @@ const getGroupRelayFilter = (): Filter => ({
 })
 
 const getReportedUrls = (reports: TrustedEvent[]) =>
-  uniq(reports.flatMap(report => tagValues(relayTags("d"), report.tags)))
+  uniq(removeUndefined(reports.map(report => reader(RelayDiscovery)(report).url())))
 
 // Only public tags count, since nobody but a list's author can read the rest.
 export const namesSpace = (roomList: TrustedEvent) =>

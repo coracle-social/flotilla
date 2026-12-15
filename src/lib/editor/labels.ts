@@ -1,6 +1,7 @@
 import {spec} from "@welshman/lib"
 import type {ParsedRoomValue} from "@welshman/content"
-import {naddrEncode, neventEncode, npubEncode} from "nostr-tools/nip19"
+import {Address, Pubkey} from "@welshman/util"
+import {neventEncode} from "nostr-tools/nip19"
 import type {Attachment} from "./draft"
 import type {Entity} from "./entities"
 
@@ -44,12 +45,15 @@ export const labelEntities = (entities: Entity[], attachments: Attachment[], nam
       case "profile": {
         const {pubkey} = entity.value
 
-        return "@" + (names.profile(pubkey) ?? npubEncode(pubkey).slice(0, 10) + "…")
+        return "@" + (names.profile(pubkey) ?? new Pubkey(pubkey).toNpub().slice(0, 10) + "…")
       }
       case "event":
         return shortenNip19(neventEncode(entity.value))
-      case "address":
-        return shortenNip19(naddrEncode(entity.value))
+      case "address": {
+        const {kind, pubkey, identifier, relays} = entity.value
+
+        return shortenNip19(new Address(kind, pubkey, identifier, relays).toNaddr())
+      }
       case "room":
         return "~" + (names.room(entity.value) ?? entity.value.room)
       case "command":

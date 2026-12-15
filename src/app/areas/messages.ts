@@ -2,7 +2,16 @@ import {derived, readable} from "svelte/store"
 import type {Readable} from "svelte/store"
 import {append, identity, noop, partition, remove, sortBy, uniqBy} from "@welshman/lib"
 import type {Maybe} from "@welshman/lib"
-import {DELETE, REACTION, WRAP, getPow, hexTags, isSignedEvent, tagValues} from "@welshman/util"
+import {
+  DELETE,
+  REACTION,
+  WRAP,
+  WRAPPED_KINDS,
+  getPow,
+  hexTags,
+  isSignedEvent,
+  tagValues,
+} from "@welshman/util"
 import type {EventContent, TrustedEvent} from "@welshman/util"
 import type {WrapItem} from "@welshman/net"
 import {makeDeriveItem, projection, synced, throttled, withGetter} from "@welshman/store"
@@ -16,7 +25,6 @@ import {
   createSearch,
 } from "@welshman/app"
 import type {IApp, Search} from "@welshman/app"
-import {DM_KINDS} from "@lib/util"
 import {app, fromApp} from "@app/core/app"
 import {deriveUserItem, user, userFollowList} from "@app/core/user"
 import {
@@ -64,7 +72,7 @@ export class Messages {
     this.index = projection(
       readable(this.conversationsById, set =>
         app.repository.observe({
-          filters: [{kinds: DM_KINDS}],
+          filters: [{kinds: WRAPPED_KINDS}],
           onLoad: events => {
             this.conversationsById.clear()
             this.addEvents(events)
@@ -110,7 +118,7 @@ export class Messages {
     let dirty = false
 
     for (const event of events) {
-      if (DM_KINDS.includes(event.kind) && isUserMessage(event)) {
+      if (WRAPPED_KINDS.includes(event.kind) && isUserMessage(event)) {
         const pubkeys = getConversationPubkeysFromEvent(event)
         const id = pages.makeConversationId(pubkeys)
         const conversation = this.conversationsById.get(id)
@@ -317,7 +325,7 @@ export const registerMessages = () => {
   // A deletion or reaction inside a gift wrap is unsigned, which is what sets it apart from a public one.
   registerRetention({
     match: event =>
-      DM_KINDS.includes(event.kind) ||
+      WRAPPED_KINDS.includes(event.kind) ||
       ([DELETE, REACTION].includes(event.kind) && !isSignedEvent(event)),
   })
 }

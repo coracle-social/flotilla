@@ -36,12 +36,14 @@ app/navigation/            (routes, dialogs, overlays, toasts, history)
   ↓
 app/core/                  (the App, plugins, session, storage, sync, settings, env)
   ↓
-lib/                       (stateless and configurable; can only depend on external libraries)
+lib/                       (stateless and configurable; can only depend on welshman and external libraries)
   ↓
-external libraries         (bottom layer)
+welshman                   (bottom layer, edited alongside flotilla through scripts/link-deps.mjs)
 ```
 
 Each layer imports only its own layer and the layers below it. Lib code takes what it needs from the app as options, and a tool is usually the app's binding of a lib module to app state.
+
+Welshman is flotilla's own bottom layer, not a third-party library. Code that names no flotilla concept (spaces, the platform, settings), such as a kind, a tag, a relay's reply or a signer's behavior, goes there first and is linked in with `scripts/link-deps.mjs`.
 
 `lib/editor`, the textarea composer, is written as a third-party library that will become `@welshman/editor`. It imports only its own files and the packages listed in `scripts/layers.mjs`, the app reaches it only through its index, and its tests run on their own with `pnpm test:editor`.
 
@@ -256,6 +258,7 @@ To check that a refactor keeps behavior, run the old and new modules side by sid
 - Clone welshman to parent directory
 - Use `./scripts/link-deps.mjs` to link local welshman packages
 - Avoid committing `pnpm.overrides` changes
+- A comment about a gap in welshman names the version it was written against (`// welshman 0.15.3: …`), and a commit that bumps welshman greps for those comments and removes the workarounds the new version makes stale
 
 **Git Workflow:**
 

@@ -181,6 +181,7 @@ publication.canAbort()                        // true until any relay has been s
 await publication.settled()                   // resolves on a terminal stage
 await publication.getAnyError()               // once settled: a refusal, else a timeout, even if another relay accepted
 await publication.getFatalError()             // the same, but only when no relay accepted the event
+// A failed state also carries `cause`, what the pipeline threw, such as a SignerAbortedError
 publication.event                             // current event (mined/signed as it goes); the rumor for a wrap
 app.use(Publisher).history                    // writable<Publication[]> — optimistic log
 app.use(Publisher).retry(publication)         // re-sends publication.event, same id

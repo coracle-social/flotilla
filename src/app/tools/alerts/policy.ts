@@ -1,6 +1,5 @@
-import {matchFilter, MESSAGE, WRAP} from "@welshman/util"
+import {matchFilter, MESSAGE, WRAP, WRAPPED_KINDS} from "@welshman/util"
 import type {Filter, TrustedEvent} from "@welshman/util"
-import {DM_KINDS} from "@lib/util"
 import type {NotificationLevel, NotificationSettings} from "@app/core/settings"
 import {getResolvedNotificationPreference, isSilent} from "@app/tools/alerts/preferences"
 
@@ -17,7 +16,7 @@ const getAlertTypeFilter = (type: AlertType, pubkey: string): Filter => {
     case "mentions":
       return {kinds: [MESSAGE], "#p": [pubkey]}
     case "messages":
-      return {kinds: DM_KINDS, "#p": [pubkey]}
+      return {kinds: WRAPPED_KINDS, "#p": [pubkey]}
   }
 }
 

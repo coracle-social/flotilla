@@ -65,6 +65,7 @@ NIP-10 and NIP-22 threading lives on the `Note` and `Comment` classes in `@welsh
 |--------|-------------|
 | `makeSecret()` | Cryptographically secure random hex private key |
 | `getPubkey(secret)` | Derive the hex pubkey from a hex secret |
+| `nsecEncode(secret)` / `nsecDecode(nsec)` | Hex secret ↔ `nsec1…`; `nsecDecode` throws on any other NIP-19 type |
 | `stamp(event, created_at?)` | `EventTemplate` → `StampedEvent` |
 | `own(event, pubkey)` | `StampedEvent` → `OwnedEvent` |
 | `hash(event)` / `getHash(event)` | `OwnedEvent` → `HashedEvent` / the id alone |
@@ -245,6 +246,12 @@ OTS = 1040
 ```
 CLIENT_AUTH = 22242    BLOSSOM_AUTH = 24242  HTTP_AUTH = 27235
 NOSTR_CONNECT = 24133
+```
+
+**Relay monitoring (NIP-66)**
+
+```
+RELAY_MONITOR = 10166  RELAY_DISCOVERY = 30166
 ```
 
 **Follow packs**

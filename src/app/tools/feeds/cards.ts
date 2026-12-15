@@ -4,9 +4,10 @@ import {addToMapKey, last, removeUndefined, sortBy, spec, uniq} from "@welshman/
 import type {Maybe} from "@welshman/lib"
 import {EventRef} from "@welshman/util"
 import type {IEventRef, TrustedEvent} from "@welshman/util"
+import {getTargetRef} from "@welshman/domain"
 import {isNetworkEvent} from "@app/core/sources"
 import type {Sourced} from "@app/core/sources"
-import {getTargetRef, isReplyKind} from "@app/tools/targets"
+import {isReplyKind} from "@app/tools/targets"
 import type {NoteFacet} from "@app/tools/feeds/facets"
 
 // What the feed knows about one note, and which facets put it there.

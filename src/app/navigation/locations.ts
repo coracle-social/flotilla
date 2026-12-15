@@ -10,12 +10,12 @@ import {
   Address,
   EventRef,
   POLL,
+  WRAPPED_KINDS,
   hexTags,
   tagSpec,
   tagValue,
   tagValues,
 } from "@welshman/util"
-import {DM_KINDS} from "@lib/util"
 import {PLATFORM_URL} from "@app/core/env"
 import {getActivityTarget, getSourceRelays} from "@app/core/sources"
 import type {Sourced} from "@app/core/sources"
@@ -35,7 +35,7 @@ const getMessagePath = (url: string, event: TrustedEvent) => {
 export const getEventPage = (sourced: Sourced): Maybe<string> => {
   const {event, url} = sourced
 
-  if (DM_KINDS.includes(event.kind)) {
+  if (WRAPPED_KINDS.includes(event.kind)) {
     return pages.conversation.path({
       pubkeys: [event.pubkey, ...tagValues(hexTags("p"), event.tags)],
     })

@@ -1,62 +1,21 @@
 import type {Maybe} from "@welshman/lib"
-import {RelayReasonPrefix, matchReason} from "@welshman/net"
-import {stripPrefix} from "@lib/util"
+import {readJoinRefusal} from "@welshman/domain"
+import type {JoinRefusal as RelayJoinRefusal} from "@welshman/domain"
 
-// How a space answered a request to join it, read once from the relay's words.
+// How a space answered a request to join it, or why the request never reached it.
 export type JoinRefusal =
-  | {kind: "claim"}
-  | {kind: "rejected"}
-  | {kind: "payment"}
-  | {kind: "denied"; message: string}
-  | {kind: "muted"}
-  | {kind: "auth"; message: string}
-  | {kind: "no-membership"}
+  | RelayJoinRefusal
   | {kind: "unreachable"; message: string}
   | {kind: "cancelled"}
-  | {kind: "other"; message: string}
 
-// Beyond NIP-01's prefixes, these are the phrases zooid, caravel and pyramid use.
 export const parseRefusal = (error: string): JoinRefusal => {
-  const message = stripPrefix(error)
+  const refusal = readJoinRefusal(error)
 
-  if (error.includes("Signing was aborted")) {
-    return {kind: "cancelled"}
+  if (refusal.kind === "other" && /failed to connect|timed out|timeout|network/i.test(error)) {
+    return {kind: "unreachable", message: refusal.message}
   }
 
-  if (matchReason(RelayReasonPrefix.Mute, error)) {
-    return {kind: "muted"}
-  }
-
-  if (matchReason(RelayReasonPrefix.AuthRequired, error)) {
-    return {kind: "auth", message}
-  }
-
-  if (error.includes("missing group (`h`) tag")) {
-    return {kind: "no-membership"}
-  }
-
-  if (error.includes("invite code")) {
-    return {kind: "rejected"}
-  }
-
-  // Pyramid asks for a member to vouch when there's no claim, which flotilla doesn't offer yet.
-  if (error.includes("claim") || error.includes("pubkey target")) {
-    return {kind: "claim"}
-  }
-
-  if (error.includes("paid membership")) {
-    return {kind: "payment"}
-  }
-
-  if (matchReason(RelayReasonPrefix.Blocked, error)) {
-    return {kind: "denied", message}
-  }
-
-  if (/failed to connect|timed out|timeout|network/i.test(error)) {
-    return {kind: "unreachable", message}
-  }
-
-  return {kind: "other", message}
+  return refusal
 }
 
 export const isInviteRefusal = (refusal: Maybe<JoinRefusal>) =>
