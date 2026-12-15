@@ -4,7 +4,7 @@ import type {Maybe} from "@welshman/lib"
 import {APP_DATA, matchFilter} from "@welshman/util"
 import {projectFrom, withGetter} from "@welshman/store"
 import type {Projection} from "@welshman/store"
-import {AppData} from "@welshman/domain"
+import {makeAppData} from "@welshman/domain"
 import type {AppDataReader} from "@welshman/domain"
 import {DerivedPlugin, Domain, Edits, Network, User, publish} from "@welshman/app"
 import type {IApp, Publication} from "@welshman/app"
@@ -82,6 +82,8 @@ export const defaultSettings: SettingsValues = {
   min_dm_wot: 3,
 }
 
+const SettingsData = makeAppData<Partial<SettingsValues>>()
+
 // The values a settings event holds, over the defaults.
 const readValues = (values: Maybe<Partial<SettingsValues>>): SettingsValues => ({
   ...defaultSettings,
@@ -101,22 +103,22 @@ const applyChanges = (values: SettingsValues, changes: SettingsChange[]) => {
   return changed
 }
 
-export class Settings extends DerivedPlugin<AppDataReader> {
+export class Settings extends DerivedPlugin<AppDataReader<Partial<SettingsValues>>> {
   values: Projection<SettingsValues>
 
-  private edits = new Edits(this.app, this, AppData)
+  private edits = new Edits(this.app, this, SettingsData)
 
   constructor(app: IApp) {
     super(app, {
       name: "settings",
       filters: [settingsFilter],
       getFilters: authors => [{...settingsFilter, authors}],
-      eventToItem: app.use(Domain).reader(AppData),
+      eventToItem: app.use(Domain).reader(SettingsData),
       getKey: settings => settings.author(),
     })
 
     this.values = projectFrom(this.index, $settings =>
-      readValues($settings.get(app.user?.pubkey ?? "")?.values<Partial<SettingsValues>>()),
+      readValues($settings.get(app.user?.pubkey ?? "")?.values()),
     )
   }
 
@@ -136,9 +138,7 @@ export class Settings extends DerivedPlugin<AppDataReader> {
         writer
           .setIdentifier(SETTINGS)
           .setEncrypted(true)
-          .setValues(
-            applyChanges(readValues(writer.values as Maybe<Partial<SettingsValues>>), changes),
-          ),
+          .setValues(applyChanges(readValues(writer.values), changes)),
       )
       const publication = publish(command)
 

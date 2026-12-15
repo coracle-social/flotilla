@@ -304,6 +304,8 @@ The payer signs the zap itself, so there is no zapper to validate it against. `B
 
 `ArticleReader` (long-form, 30023): `title`, `summary`, `image`, `publishedAt`, `topics()`; writer `setTitle`/`setSummary`/`setImage`/`setPublishedAt`/`setTopics`.
 
+`AppDataReader<T>` (30078): `values()` (the parsed JSON as a `T`, or undefined), `encrypted`, `decrypted`; writer `setValues(values: T)`/`setEncrypted`. `AppData` holds `unknown` values, and `makeAppData<T>()` makes a factory typed for one app's values, unvalidated. Each call makes a new factory, so define it once.
+
 `CommandReader` (31992): `command`, `title`, `description`, `args()`, `scopes()`, plus `matches(target: CommandScopeTarget)`; writer `setCommand`/`setTitle`/`setDescription`/`setArgs`/`setScopes`. The invocation grammar itself (parsing/rendering `/command arg…`) lives in `@welshman/util`'s `Command.ts`, so non-domain callers can use it.
 
 `PinboardReader` (30067): `title`, `description`, `image`, `topics()`, `collaborative()`; writer `setTitle`/`setDescription`/`setImage`/`setTopics`/`setCollaborative`. `PinReader` (39067): `boards()`, `isProfilePin()`, `reference()` (a `PinReference`: an `EventRef`, or an `ExternalRef` `{external, kind?}`), `title`, `topics()`; writer `addBoard`/`removeBoard`, `setEvent`/`setAddress`/`setExternal`, `setTitle`/`setTopics`.
