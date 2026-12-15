@@ -1,20 +1,13 @@
-import {writable} from "svelte/store"
-import type {Unsubscriber} from "svelte/store"
 import {SecureStorage} from "@aparajita/capacitor-secure-storage"
 import {Capacitor, registerPlugin} from "@capacitor/core"
 import {Preferences} from "@capacitor/preferences"
-import {DAY, ago, noop, batch, call, makeQueue} from "@welshman/lib"
+import {DAY, ago, noop, call, makeQueue} from "@welshman/lib"
 import type {Maybe} from "@welshman/lib"
-import type {Handle} from "@welshman/util"
-import {MemoryRepository, withGetter} from "@welshman/store"
-import type {RelayStatsItem} from "@welshman/net"
-import {Relay, Zapper} from "@welshman/domain"
-import type {RelayInfo, ZapperValues} from "@welshman/domain"
-import {Handles, Plaintext, Relays, RelayStats, Zappers} from "@welshman/app"
-import type {AppOptions, AppPolicy, IApp, MapPlugin} from "@welshman/app"
-import {appPolicies} from "@app/core/app"
+import {MemoryRepository} from "@welshman/store"
+import {Handles, Plaintext, Relays, RelayStats, Zappers, makeAppPolicyPersist} from "@welshman/app"
+import type {AppOptions, AppPolicy} from "@welshman/app"
+import {app, appPolicies} from "@app/core/app"
 import {EventDatabase} from "@app/core/database"
-import type {PluginItems} from "@app/core/database"
 
 type StringStorage = {
   get: (key: string) => Promise<Maybe<string>>
@@ -97,18 +90,6 @@ const secretStorage: StringStorage =
 
 export const ss = makeJsonStore(secretStorage)
 
-const FLUSH_INTERVAL = 3000
-
-const idleWrite = <T>(f: (xs: T[]) => void): ((xs: T[]) => void) => {
-  if (typeof requestIdleCallback !== "undefined") {
-    return (xs: T[]) => requestIdleCallback(() => f(xs))
-  }
-
-  return f
-}
-
-type PlaintextItem = {key: string; value: string}
-
 const IDENTITY = "identity"
 
 // The cache an install kept before the marker existed, which is the only sign of it left
@@ -136,13 +117,6 @@ export const hasCachedIdentity = async () => {
 
 const onClearError = (error: unknown) => console.error("Failed to clear the event database", error)
 
-const onCacheError = (error: unknown): [string, string][] => {
-  console.error("Failed to read or write a cached collection", error)
-
-  // Anything missing here comes back from the relays
-  return []
-}
-
 /** The user's events in sqlite once it's open, or memory alone if it can't be. */
 export const openRepository = async (
   pubkey: string,
@@ -161,168 +135,20 @@ export const openRepository = async (
   }
 }
 
-/** Caches the app's collections outside the repository, in the database its events are in. */
-class PluginCaches {
-  ready: Promise<void>
-
-  private unsubscribers: Unsubscriber[] = []
-  private timeouts: ReturnType<typeof setTimeout>[] = []
-  private stopped = false
-
-  constructor(
-    private readonly app: IApp,
-    private readonly database: EventDatabase,
-  ) {
-    this.ready = this.start()
-  }
-
-  clear = () => this.database.reset().catch(onClearError)
-
-  cleanup = () => {
-    this.stopped = true
-    this.timeouts.forEach(clearTimeout)
-    this.unsubscribers.forEach(call)
-    this.database.close()
-  }
-
-  private start = async () => {
-    this.addUnsubscriber(await this.initRelays())
-
-    const defer = (init: () => Promise<Unsubscriber>) => {
-      this.timeouts.push(
-        setTimeout(async () => {
-          if (!this.stopped) {
-            this.addUnsubscriber(await init())
-          }
-        }, 0),
-      )
-    }
-
-    defer(this.initRelayStats)
-    defer(this.initHandles)
-    defer(this.initZappers)
-    defer(this.initPlaintext)
-  }
-
-  private addUnsubscriber = (unsubscriber: Unsubscriber) => {
-    if (this.stopped) {
-      unsubscriber()
-    } else {
-      this.unsubscribers.push(unsubscriber)
-    }
-  }
-
-  private persistMapPlugin = async <T, Row>(
-    name: string,
-    plugin: MapPlugin<T>,
-    fromRow: (row: Row) => Maybe<[string, T]>,
-    toRow: (key: string, item: T) => Row,
-  ) => {
-    const {sqlite} = this.database
-    const rows = await sqlite.call("getPluginItems", name).catch(onCacheError)
-    const enqueue = batch(
-      FLUSH_INTERVAL,
-      idleWrite((items: PluginItems) =>
-        sqlite.call("putPluginItems", name, items).catch(onCacheError),
-      ),
-    )
-
-    // A removed item has to go, or it comes back on the next load
-    const persist = (key: string, item: Maybe<T>) =>
-      enqueue([key, item ? JSON.stringify(toRow(key, item)) : undefined])
-
-    // The app runs before the caches are read, and nothing listened to what it set meanwhile
-    for (const [key, item] of plugin.index.get()) {
-      persist(key, item)
-    }
-
-    for (const [, json] of rows) {
-      const entry = fromRow(JSON.parse(json))
-
-      if (entry) {
-        plugin.set(...entry)
-      }
-    }
-
-    return plugin.onItem(persist)
-  }
-
-  // The app renders before this read, so a document it fetched meanwhile is newer than the cached one
-  private initRelays = () => {
-    const relays = this.app.use(Relays)
-
-    return this.persistMapPlugin(
-      "relays",
-      relays,
-      (row: RelayInfo & {url: string}) =>
-        relays.get(row.url) ? undefined : [row.url, new Relay(row.url, row)],
-      (_url, relay) => ({...relay}),
-    )
-  }
-
-  private initRelayStats = () =>
-    this.persistMapPlugin(
-      "relayStats",
-      this.app.use(RelayStats),
-      (row: RelayStatsItem) => [row.url, row],
-      (_url, stats) => stats,
-    )
-
-  private initHandles = () => {
-    const handles = this.app.use(Handles)
-
-    return this.persistMapPlugin(
-      "handles",
-      handles,
-      (row: Handle) => (handles.get(row.nip05) ? undefined : [row.nip05, row]),
-      (_nip05, handle) => handle,
-    )
-  }
-
-  // Validation is meaningless without pubkey and nostrPubkey, and rows cached before they were required lack them.
-  private initZappers = () => {
-    const zappers = this.app.use(Zappers)
-
-    return this.persistMapPlugin(
-      "zappers",
-      zappers,
-      (row: ZapperValues) =>
-        row.pubkey && row.nostrPubkey && !zappers.get(row.lnurl)
-          ? [row.lnurl, new Zapper(row)]
-          : undefined,
-      (_lnurl, zapper) => ({...zapper}),
-    )
-  }
-
-  private initPlaintext = () =>
-    this.persistMapPlugin(
-      "plaintext",
-      this.app.use(Plaintext),
-      (row: PlaintextItem) => [row.key, row.value],
-      (key, value) => ({key, value}),
-    )
+// The file goes rather than its rows, so nothing the identity kept outlives a logout
+export const clearDatabase = async () => {
+  await EventDatabase.of(app.get().repository)?.reset().catch(onClearError)
 }
 
-// The caches of the current app, which only exist once there's an identity and a database to keep them in.
-export const pluginCaches = withGetter(writable<Maybe<PluginCaches>>(undefined))
-
-// The caches are scoped to one app, so they are built and torn down with it.
-export const pluginCachesPolicy: AppPolicy = $app => {
+// The database is opened for the app built over it, so it closes with that app
+const databasePolicy: AppPolicy = $app => {
   const database = EventDatabase.of($app.repository)
 
-  if ($app.user && database) {
-    const caches = new PluginCaches($app, database)
-
-    pluginCaches.set(caches)
-
-    return () => {
-      caches.cleanup()
-      pluginCaches.set(undefined)
-    }
-  }
-
-  return noop
+  return database ? database.close : noop
 }
+
+// Decrypted plaintext is kept too, so messages don't ask the signer again each session
+const persistPolicy = makeAppPolicyPersist([Relays, RelayStats, Handles, Zappers, Plaintext])
 
 // The sweep waits for the worker to go quiet, so it starts with the app and runs once startup's reads settle
 export const sweepPolicy: AppPolicy = $app => {
@@ -348,5 +174,5 @@ export const sweepPolicy: AppPolicy = $app => {
 }
 
 export const registerStorage = () => {
-  appPolicies.push(pluginCachesPolicy, sweepPolicy)
+  appPolicies.push(databasePolicy, persistPolicy, sweepPolicy)
 }

@@ -104,19 +104,19 @@ concepts (`conversation.css`, `room.css`, `role-badge.css`, `space-menu.css`), w
 - `auth.ts`: NIP-42. `shouldAuth` decides which challenges the app answers on its own, and
   `authenticate(url)` authenticates on demand and explains a failure
 - `database/`: `EventDatabase` (`client.ts`), the signed-in user's events in SQLite, with
-  `registerRetention` (`rules.ts`) for what it keeps; `worker.ts` serves it with flotilla's plugin
-  item table (`plugins.ts`) beside the engine's
+  `registerRetention` (`rules.ts`) for what it keeps; `worker.ts` serves it, upgrading a database
+  from before welshman kept retention and plugin items (`legacy.ts`)
 - `storage.ts`: `kv`/`ss` (Capacitor Preferences and SecureStorage), `openRepository`, and the
   per-user cache of everything that isn't an event, in the same database
 - `sync.ts`: `syncApplicationData`, `registerSync`, and the helpers registered syncs are built
-  from (`pullAndListen`, `syncEach`)
+  from (`syncEach`)
 - `settings.ts`: the `Settings` plugin over encrypted app data, plus notification settings
 - `sources.ts`: `Sourced`, an event and the space a view read it from (none for the network), built from a read with `fromSpace` and `fromNetwork`; `sourceEvent`, the one rule for which space an event is in once its read is lost: a room event is a space's, and an event outside a room is one only when the space has a page for it (`MESSAGE`, `CONTENT_KINDS` and comments on either, by `getActivityTarget`), since a space relay may also be an outbox; `getSourceRelays`, the relays to point at a sourced event; `isNetworkEvent`; `CONTENT_KINDS`, the kinds with a section of their own in a space; and `deriveEventsFrom`/`deriveEventFrom`, what a view reads from a space or the network
 - `relays.ts`: `deriveRelayAccess(url)`, the one answer to whether the app can use a relay and why
   not, built from the socket, its auth, whether the relay keeps refusing requests, and pending trust; plus the
   policy that keeps blocked relays closed
-- `publications.ts` (publish status by event id), `signer.ts` (signer request tracking and
-  `signerHealth`), `notify.ts`
+- `publications.ts` (publish status by event id), `signer.ts` (`signerRequests` and
+  `signerHealth`, bound to welshman's `SignerRequests`), `notify.ts`
 - `env.ts`: every `VITE_` value, parsed
 - `nip46.ts`
 - `pomade.ts`: email login through pomade, the pomade session type, and deactivating the session on
@@ -171,7 +171,7 @@ hosting (`areas/hosting/`, with its own auth) and bookmarks (`areas/bookmarks.ts
   (`PublishBuilder`, which publishes a writer with optional scheduling, space and room addressing, a send delay, modifiers and a chat quote; `prependParent`, `publishComment` and `publishRoomQuote`; `publishRoomList`, which adds the indexers the space browser reads room lists from; and `ScheduleError`, what a scheduled chat message throws when the relay refuses it), `quotes.ts`, `share.ts` (the `Share` type,
   `pendingShare`, and `shareTo`, which hands a share to a room or conversation), and `people/`
   (`people.ts` has display names for any list of pubkeys and `bootstrapPubkeys`, and `muting.ts`
-  has `isEventMuted` and `derivePubkeyMuted`, `statuses.ts` has the NIP-38 `Statuses` plugin, and `pins.ts` has a person's pinned notes), and `checked.ts` (what has been read, per path, synced
+  has `isEventMuted` and `derivePubkeyMuted`, and `pins.ts` has a person's pinned notes), and `checked.ts` (what has been read, per path, synced
   to dufflepud, with `isChecked`, the rule for reading it, and `holdChecked`, which keeps a path
   unread while it's on screen), and `audio/` (speech to text and text to speech: `providers.ts`
   builds the voice providers with the user's settings, `stt.ts` holds a composer's dictation, kept

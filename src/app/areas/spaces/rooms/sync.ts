@@ -17,8 +17,7 @@ import type {TrustedEvent} from "@welshman/util"
 import type {RepositoryUpdate} from "@welshman/store"
 import {throttled} from "@welshman/store"
 import {app} from "@app/core/app"
-import {network, rooms} from "@app/core/plugins"
-import {pullAndListen} from "@app/core/sync"
+import {network, rooms, sync} from "@app/core/plugins"
 
 export const syncSpaceRooms = (url: string) => {
   const $pubkey = app.get().user?.pubkey
@@ -31,15 +30,18 @@ export const syncSpaceRooms = (url: string) => {
     filters: [{kinds: [MESSAGE], limit: 1}],
   })
 
-  const unsubscribeState = pullAndListen(url, [
-    {kinds: [ROOM_META, ROOM_DELETE]},
-    ...($pubkey
-      ? [
-          {kinds: [ROOM_CREATE_PERMISSION], "#p": [$pubkey], limit: 1},
-          {kinds: [ROOM_ADD_MEMBER, ROOM_REMOVE_MEMBER], "#p": [$pubkey]},
-        ]
-      : []),
-  ])
+  const unsubscribeState = sync.get().pullAndListen({
+    relays: [url],
+    filters: [
+      {kinds: [ROOM_META, ROOM_DELETE]},
+      ...($pubkey
+        ? [
+            {kinds: [ROOM_CREATE_PERMISSION], "#p": [$pubkey], limit: 1},
+            {kinds: [ROOM_ADD_MEMBER, ROOM_REMOVE_MEMBER], "#p": [$pubkey]},
+          ]
+        : []),
+    ],
+  })
 
   // An edit republishes a message with its old timestamp, which the live subscription is too new to catch.
   const reloadRecent = throttle(1000, () =>
@@ -89,7 +91,10 @@ export const syncSpaceRooms = (url: string) => {
 }
 
 export const syncCurrentSpaceRooms = (url: string) =>
-  pullAndListen(url, [
-    {kinds: [ROOM_ADMINS, ROOM_MEMBERS, ROOM_PINS]},
-    {kinds: [ROOM_JOIN, ROOM_LEAVE], since: ago(MONTH)},
-  ])
+  sync.get().pullAndListen({
+    relays: [url],
+    filters: [
+      {kinds: [ROOM_ADMINS, ROOM_MEMBERS, ROOM_PINS]},
+      {kinds: [ROOM_JOIN, ROOM_LEAVE], since: ago(MONTH)},
+    ],
+  })

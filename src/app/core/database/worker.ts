@@ -1,8 +1,8 @@
 import {serveSqlite} from "@welshman/store/sqlite-serve"
 import type {SqliteDatabase} from "@welshman/store"
-import {plugins} from "@app/core/database/plugins"
+import {migrateLegacy} from "@app/core/database/legacy"
 
-/** The tables and methods flotilla keeps beside the engine's, served by the same worker. */
+/** Upgrades a database written before welshman kept retention and plugin items, as the worker opens it. */
 export const extend = (db: SqliteDatabase) => {
   // The engine records retention as it stores an event, so the triggers flotilla filled it with go
   db.exec(`
@@ -10,7 +10,9 @@ export const extend = (db: SqliteDatabase) => {
     DROP TRIGGER IF EXISTS retention_events_delete;
   `)
 
-  return plugins(db)
+  migrateLegacy(db)
+
+  return {}
 }
 
 serveSqlite(extend)

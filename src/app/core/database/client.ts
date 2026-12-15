@@ -16,7 +16,7 @@ type DatabaseMethods = ReturnType<typeof extend>
 // The app only holds the repository, so logout finds the database through it
 const databases = new WeakMap<Repository, EventDatabase>()
 
-/** One identity's events in sqlite, with the tables flotilla keeps beside them. */
+/** One identity's events in sqlite. */
 export class EventDatabase {
   // Made before the app, so its index is back before the app can unwrap a stored wrap again
   wrapManager: WrapManager

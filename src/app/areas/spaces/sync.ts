@@ -3,10 +3,10 @@ import {ago, WEEK} from "@welshman/lib"
 import {DELETE, POLL_RESPONSE, REPORT} from "@welshman/util"
 import type {Filter} from "@welshman/util"
 import {makeCommentFilter} from "@lib/util"
-import {network, relays} from "@app/core/plugins"
+import {network, relays, sync} from "@app/core/plugins"
 import {REACTION_KINDS} from "@app/core/env"
 import {servedRelays} from "@app/core/relays"
-import {pullAndListen, syncEach} from "@app/core/sync"
+import {syncEach} from "@app/core/sync"
 import {CONTENT_KINDS} from "@app/core/sources"
 import {currentSpaceUrls, syncedSpaceUrls} from "@app/navigation/history"
 import {activeSpaceUrls, userSpaceUrls} from "@app/core/user"
@@ -15,7 +15,7 @@ import {activeSpaceUrls, userSpaceUrls} from "@app/core/user"
 export const servedSpaceUrls = derived(
   [syncedSpaceUrls, activeSpaceUrls, servedRelays],
   ([$syncedSpaceUrls, $activeSpaceUrls, $servedRelays]) =>
-    $syncedSpaceUrls.filter(url => $activeSpaceUrls.includes(url) || $servedRelays.has(url)),
+    $syncedSpaceUrls.filter(url => $activeSpaceUrls.includes(url) || $servedRelays.includes(url)),
 )
 
 export const servedCurrentSpaceUrls = derived(
@@ -25,7 +25,7 @@ export const servedCurrentSpaceUrls = derived(
 )
 
 export const syncCurrentSpace = (filters: Filter[]) =>
-  syncEach(servedCurrentSpaceUrls, url => pullAndListen(url, filters))
+  syncEach(servedCurrentSpaceUrls, url => sync.get().pullAndListen({relays: [url], filters}))
 
 export const syncSpaceRelays = () => {
   const unsubscribeCurrent = currentSpaceUrls.subscribe($currentSpaceUrls => {
@@ -64,7 +64,9 @@ export const syncSpaceContent = (url: string) => {
 
 export const syncCurrentSpaceContent = (url: string) => {
   const controller = new AbortController()
-  const unsubscribe = pullAndListen(url, [{kinds: REACTION_KINDS, since: ago(WEEK)}])
+  const unsubscribe = sync
+    .get()
+    .pullAndListen({relays: [url], filters: [{kinds: REACTION_KINDS, since: ago(WEEK)}]})
 
   // Which sections a space offers is a question about its whole history, and one event per kind answers it.
   network.get().load({

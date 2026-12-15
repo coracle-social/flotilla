@@ -32,13 +32,14 @@ import {
   messagingRelayLists,
   reactions,
   relayLists,
+  sync,
   usePlugin,
   wraps,
 } from "@app/core/plugins"
 import {userSettingsValues} from "@app/core/settings"
 import {registerRetention} from "@app/core/database"
 import {kv} from "@app/core/storage"
-import {makeKeyedSyncs, pullAndListen, registerSync} from "@app/core/sync"
+import {makeKeyedSyncs, registerSync} from "@app/core/sync"
 import {userRoomList} from "@app/core/user"
 import * as pages from "@app/navigation/pages"
 import {registerActivity} from "@app/tools/activity"
@@ -255,7 +256,9 @@ const syncMessages = () => {
   const $pubkey = app.get().user?.pubkey
 
   if ($pubkey) {
-    const relaySyncs = makeKeyedSyncs(url => pullAndListen(url, [{kinds: [WRAP], "#p": [$pubkey]}]))
+    const relaySyncs = makeKeyedSyncs(url =>
+      sync.get().pullAndListen({relays: [url], filters: [{kinds: [WRAP], "#p": [$pubkey]}]}),
+    )
 
     const syncList = () => {
       if (shouldUnwrap.get()) {

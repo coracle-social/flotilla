@@ -1,4 +1,5 @@
-import {pullAndListen, registerSync, syncEach} from "@app/core/sync"
+import {sync} from "@app/core/plugins"
+import {registerSync, syncEach} from "@app/core/sync"
 import {servedSpaceUrls} from "@app/areas/spaces/sync"
 import {LIVEKIT_PARTICIPANTS} from "@app/areas/spaces/calls/participants"
 
@@ -14,6 +15,8 @@ export * from "@app/areas/spaces/calls/reactions"
 export const registerCalls = () => {
   // Every space, not only the one on screen, since the home page lists the calls going on in each.
   registerSync(() =>
-    syncEach(servedSpaceUrls, url => pullAndListen(url, [{kinds: [LIVEKIT_PARTICIPANTS]}])),
+    syncEach(servedSpaceUrls, url =>
+      sync.get().pullAndListen({relays: [url], filters: [{kinds: [LIVEKIT_PARTICIPANTS]}]}),
+    ),
   )
 }

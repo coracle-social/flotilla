@@ -1,10 +1,5 @@
 import type {Readable, Unsubscriber} from "svelte/store"
-import {assoc, call} from "@welshman/lib"
-import {unionFilters} from "@welshman/util"
-import type {Filter} from "@welshman/util"
-import {Sync} from "@welshman/app"
-import {app} from "@app/core/app"
-import {network} from "@app/core/plugins"
+import {call} from "@welshman/lib"
 
 // Registry
 
@@ -15,23 +10,6 @@ export const registerSync = (sync: () => Unsubscriber) => {
 }
 
 // Utils
-
-export const pullAndListen = (url: string, filters: Filter[]) => {
-  const controller = new AbortController()
-
-  app
-    .get()
-    .use(Sync)
-    .pull({relays: [url], filters})
-
-  network.get().request({
-    relays: [url],
-    signal: controller.signal,
-    filters: unionFilters(filters.map(assoc("limit", 0))),
-  })
-
-  return () => controller.abort()
-}
 
 // Runs one sync per key, starting it when the key appears and stopping it when the key goes away.
 export const makeKeyedSyncs = (start: (key: string) => Unsubscriber) => {

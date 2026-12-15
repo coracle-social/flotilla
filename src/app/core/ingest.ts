@@ -1,10 +1,7 @@
 import {writable} from "svelte/store"
 import {call, pushToMapKey, uniq} from "@welshman/lib"
-import {verifyEvent} from "@welshman/util"
 import type {TrustedEvent} from "@welshman/util"
-import type {RelayMessage} from "@welshman/net"
-import {SocketEvent, isRelayEvent} from "@welshman/net"
-import {Logger} from "@welshman/app"
+import {Logger, makeAppPolicyIngest} from "@welshman/app"
 import type {AppPolicy} from "@welshman/app"
 import {appPolicies} from "@app/core/app"
 import {Settings} from "@app/core/settings"
@@ -17,30 +14,23 @@ const ingestPolicy: AppPolicy = app => {
   const settings = app.use(Settings).values
   const held = new Map<string, TrustedEvent[]>()
 
-  const unsubscribers = [
-    app.pool.subscribe(socket => {
-      const onReceive = (message: RelayMessage) => {
-        if (isRelayEvent(message)) {
-          const event = message[2]
+  const hold = (event: TrustedEvent, url: string) => {
+    if (!event.sig) {
+      app.use(Logger).log("ingestPolicy", {url, event})
 
-          if (settings.get().trusted_relays.includes(socket.url) || verifyEvent(event)) {
-            app.ingestEvent(event, socket.url)
-          } else if (!event.sig) {
-            app.use(Logger).log("ingestPolicy", {url: socket.url, event})
-
-            if (!held.has(socket.url)) {
-              relaysPendingTrust.update($urls => uniq([...$urls, socket.url]))
-            }
-
-            pushToMapKey(held, socket.url, event)
-          }
-        }
+      if (!held.has(url)) {
+        relaysPendingTrust.update($urls => uniq([...$urls, url]))
       }
 
-      socket.on(SocketEvent.Receive, onReceive)
+      pushToMapKey(held, url, event)
+    }
+  }
 
-      return () => socket.off(SocketEvent.Receive, onReceive)
-    }),
+  const unsubscribers = [
+    makeAppPolicyIngest({
+      isTrusted: url => settings.get().trusted_relays.includes(url),
+      onUnverified: hold,
+    })(app),
     settings.$.subscribe($settings => {
       for (const url of $settings.trusted_relays) {
         for (const event of held.get(url) ?? []) {

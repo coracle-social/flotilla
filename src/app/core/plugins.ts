@@ -27,6 +27,8 @@ import {
   Rooms,
   Router,
   SearchRelayLists,
+  Statuses,
+  Sync,
   Wot,
   Wraps,
 } from "@welshman/app"
@@ -62,5 +64,7 @@ export const roomPinLists = usePlugin(RoomPinLists)
 export const rooms = usePlugin(Rooms)
 export const router = usePlugin(Router)
 export const searchRelayLists = usePlugin(SearchRelayLists)
+export const statuses = usePlugin(Statuses)
+export const sync = usePlugin(Sync)
 export const wot = usePlugin(Wot)
 export const wraps = usePlugin(Wraps)

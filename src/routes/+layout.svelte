@@ -30,7 +30,6 @@
   import * as coreSession from "@app/core/session"
   import {restoreSession, syncLogout} from "@app/core/session"
   import {wallet} from "@app/tools/wallet"
-  import {pluginCaches} from "@app/core/storage"
   import {EventDatabase} from "@app/core/database"
   import {device} from "@app/core/device"
   import {forceHealthChecks} from "@app/areas/home/healthChecks"
@@ -170,29 +169,17 @@
     // Initialize background notifications
     unsubscribers.push(syncPush(), syncReminders())
 
-    // Sync reconciles against the plugin caches, so it waits for them while the app renders, and for a new app's.
+    // Loading a relay's document waits for the saved copy rather than fetching it, so sync starts now, and again for each new app.
     let currentApp = app.get()
-    let isStopped = false
 
-    const resync = async () => {
-      await pluginCaches.get()?.ready
-
-      if (!isStopped) {
-        syncApplicationData()
-      }
-    }
-
-    resync()
+    syncApplicationData()
 
     unsubscribers.push(
-      () => {
-        isStopped = true
-        stopApplicationData()
-      },
+      stopApplicationData,
       app.subscribe(nextApp => {
         if (nextApp !== currentApp) {
           currentApp = nextApp
-          resync()
+          syncApplicationData()
         }
       }),
     )

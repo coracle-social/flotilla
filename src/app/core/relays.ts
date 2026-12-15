@@ -1,26 +1,18 @@
 import {derived, readable, writable} from "svelte/store"
-import {ago, assoc, call, dissoc, noop, now, on} from "@welshman/lib"
+import {ago, assoc, call, dissoc, now, on} from "@welshman/lib"
 import type {Maybe} from "@welshman/lib"
-import type {RelayMessage, RelayStatsItem, Socket} from "@welshman/net"
+import type {ClientMessage, RelayStatsItem, Socket} from "@welshman/net"
 import {
   AuthStateEvent,
   AuthStatus,
-  RelayReasonPrefix,
   SocketEvent,
   SocketStatus,
-  isRelayClosed,
-  isRelayEose,
-  isRelayEvent,
-  isRelayNegErr,
-  isRelayNegMsg,
-  isRelayOk,
-  matchReason,
+  isClientEvent,
+  makeSocketPolicyRefusals,
 } from "@welshman/net"
-import {withGetter} from "@welshman/store"
-import {BlockedRelayLists, RelayStats} from "@welshman/app"
-import type {IApp} from "@welshman/app"
+import {deriveDeduplicatedByValue} from "@welshman/store"
+import {RelayStats, appPolicyBlockRelays} from "@welshman/app"
 import {appPolicies, fromApp} from "@app/core/app"
-import {isStaleAuth} from "@app/core/auth"
 import {BLOCKED_RELAYS, PLATFORM_RELAYS} from "@app/core/env"
 import {relaysPendingTrust} from "@app/core/ingest"
 
@@ -46,8 +38,13 @@ export type RelayAccess =
 // Relays that refused several requests in a row, with the reason they gave last.
 const deniedRelays = writable<Record<string, string>>({})
 
-// Relays that have served a read this session, which a relay turning the session away never does.
-export const servedRelays = withGetter(writable(new Set<string>()))
+const loadedAt = now()
+
+// Relays that have served a read since the page loaded, which a relay turning the session away never does.
+export const servedRelays = deriveDeduplicatedByValue(
+  fromApp($app => $app.use(RelayStats).all.$),
+  $stats => $stats.filter(stats => stats.last_served >= loadedAt).map(stats => stats.url),
+)
 
 // A socket open for five seconds that was asked something and has heard nothing since it opened isn't answering.
 const isUnresponsive = (socket: Socket, stats: Maybe<RelayStatsItem>) =>
@@ -85,11 +82,9 @@ const getRelayAccess = (
     return {status: RelayAccessStatus.AwaitingSignature}
   }
 
-  // A refusal of a stale auth event is answered with a fresh one, so the handshake is still running.
   if (
     socket.auth.status === AuthStatus.Requested ||
-    socket.auth.status === AuthStatus.PendingResponse ||
-    isStaleAuth(socket)
+    socket.auth.status === AuthStatus.PendingResponse
   ) {
     return {status: RelayAccessStatus.Authenticating}
   }
@@ -154,45 +149,11 @@ export const deriveRelayAccess = (url: string) =>
 
 // Policies
 
-// A relay outside the platform or blocked is never connected to, and is dropped once blocked.
-const makeBlockPolicy = ($app: IApp) => (socket: Socket) => {
-  const blockedUrls = $app.user ? $app.use(BlockedRelayLists).urls($app.user.pubkey) : undefined
-  const outsidePlatform = PLATFORM_RELAYS.length > 0 && !PLATFORM_RELAYS.includes(socket.url)
-  const previousOpen = socket.open
+// A relay outside the platform, or on the deployment's blocklist, is never connected to.
+const isOffLimits = (url: string) =>
+  (PLATFORM_RELAYS.length > 0 && !PLATFORM_RELAYS.includes(url)) || BLOCKED_RELAYS.includes(url)
 
-  socket.open = () => {
-    if (
-      !outsidePlatform &&
-      !BLOCKED_RELAYS.includes(socket.url) &&
-      !blockedUrls?.get().includes(socket.url)
-    ) {
-      previousOpen()
-    }
-  }
-
-  const unsubscribe =
-    blockedUrls?.$.subscribe($urls => {
-      if ($urls.includes(socket.url)) {
-        socket.close()
-      }
-    }) ?? noop
-
-  return () => {
-    socket.open = previousOpen
-    unsubscribe()
-  }
-}
-
-const isRead = (message: RelayMessage) =>
-  isRelayEvent(message) || isRelayEose(message) || isRelayNegMsg(message)
-
-const isServed = (message: RelayMessage) => isRead(message) || (isRelayOk(message) && message[2])
-
-// A read refused for access is about the session, since a REQ carries nothing to object to.
-const isAccessRefusal = (message: RelayMessage) =>
-  (isRelayClosed(message) || isRelayNegErr(message)) &&
-  (matchReason(RelayReasonPrefix.Restricted, message[2]) ||
-    matchReason(RelayReasonPrefix.Blocked, message[2]))
+const offLimitsPolicy = (socket: Socket) => socket.vetoOpen(() => isOffLimits(socket.url))
 
 // A relay refusing reads and serving nothing has turned the session away, not the request.
 const denialPolicy = (socket: Socket) => {
@@ -214,21 +175,15 @@ const denialPolicy = (socket: Socket) => {
     }
   }
 
-  const onReceive = (message: RelayMessage) => {
-    // An accepted sign-in or write says nothing about whether the relay will serve reads
-    if (isRead(message) && !servedRelays.get().has(socket.url)) {
-      servedRelays.update($served => new Set([...$served, socket.url]))
-    }
-
-    if (isServed(message)) {
-      allow()
-    } else if (isAccessRefusal(message)) {
-      refuse(message[2])
+  // Only a read refused for access is about the session, since a REQ carries nothing to object to.
+  const onRefused = (_socket: Socket, reason: string, message: ClientMessage) => {
+    if (!isClientEvent(message)) {
+      refuse(reason)
     }
   }
 
   const unsubscribers = [
-    on(socket, SocketEvent.Receive, onReceive),
+    makeSocketPolicyRefusals({onAllowed: allow, onRefused})(socket),
     // Authenticating changes who the relay is judging.
     on(socket.auth, AuthStateEvent.Status, (status: AuthStatus) => {
       if (status === AuthStatus.Ok) {
@@ -245,7 +200,8 @@ const denialPolicy = (socket: Socket) => {
 
 export const registerRelays = () => {
   appPolicies.push(
-    $app => $app.pool.addSocketPolicy(makeBlockPolicy($app)),
+    appPolicyBlockRelays,
+    $app => $app.pool.addSocketPolicy(offLimitsPolicy),
     $app => {
       const removePolicy = $app.pool.addSocketPolicy(denialPolicy)
 

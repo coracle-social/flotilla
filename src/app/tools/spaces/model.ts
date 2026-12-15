@@ -12,11 +12,10 @@ import {Relays, RelayMemberLists, User} from "@welshman/app"
 import {synced, withGetter} from "@welshman/store"
 import {app, fromApp} from "@app/core/app"
 import {authenticate, visitRelay} from "@app/core/auth"
-import {relayMemberLists, relays, roomLists} from "@app/core/plugins"
+import {relayMemberLists, relays, roomLists, sync} from "@app/core/plugins"
 import {RelayAccessStatus, deriveRelayAccess} from "@app/core/relays"
 import type {RelayAccess} from "@app/core/relays"
 import {kv} from "@app/core/storage"
-import {pullAndListen} from "@app/core/sync"
 import {userSpaceUrls} from "@app/core/user"
 import {getRelayFee} from "@app/tools/spaces/fees"
 import {isInviteRefusal} from "@app/tools/spaces/refusal"
@@ -148,15 +147,18 @@ export const clearSpaceModel = () => {
 export const syncSpaceMembership = (url: string) => {
   const $pubkey = app.get().user?.pubkey
 
-  return pullAndListen(url, [
-    {kinds: [RELAY_MEMBERS]},
-    ...($pubkey
-      ? [
-          {kinds: [RELAY_ADD_MEMBER], "#p": [$pubkey], limit: 1},
-          {kinds: [RELAY_REMOVE_MEMBER], "#p": [$pubkey], limit: 1},
-        ]
-      : []),
-  ])
+  return sync.get().pullAndListen({
+    relays: [url],
+    filters: [
+      {kinds: [RELAY_MEMBERS]},
+      ...($pubkey
+        ? [
+            {kinds: [RELAY_ADD_MEMBER], "#p": [$pubkey], limit: 1},
+            {kinds: [RELAY_REMOVE_MEMBER], "#p": [$pubkey], limit: 1},
+          ]
+        : []),
+    ],
+  })
 }
 
 export const derivePubkeyIsSpaceMember = (url: string, pubkey: string) =>

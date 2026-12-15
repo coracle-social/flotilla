@@ -121,7 +121,6 @@ stores with `simpleCache`.
 | Plugin | Base | What it is |
 |---|---|---|
 | `Settings` (`settings.ts`) | `DerivedPlugin` | encrypted app-data settings, plus a `values` projection |
-| `Statuses` (`tools/people/statuses.ts`) | `DerivedPlugin` | NIP-38 general status, keyed by pubkey |
 | `Commands` (`spaces/rooms/commands.ts`) | `RelayScopedDerivedPlugin` | slash-command definitions, keyed per relay |
 | `HealthChecks` (`areas/home/healthChecks.ts`) | none | a plain class over `IApp` exposing `Projection`s |
 | `SpaceManagement` (`spaces/management`) | none | NIP-86 supported methods (5-minute TTL), admins and bans per URL |
@@ -129,21 +128,7 @@ stores with `simpleCache`.
 | `GoalProgresses` (`goals.ts`) | none | one memoized NIP-75 progress store per goal and relay, behind `deriveGoalProgress` |
 | `Hosting` (`hosting.ts`) | none | the hosting backend's plans, the tenant's relays and billing, shared by every hosting view |
 
-Each is exposed with `usePlugin`. `Statuses` is the minimal shape:
-
-```typescript
-export class Statuses extends DerivedPlugin<TrustedEvent> {
-  constructor(app: IApp) {
-    super(app, {filters: [filter], eventToItem: event => event, getKey: event => event.pubkey})
-  }
-
-  fetch(pubkey: string, hints: string[] = []) {
-    return this.app.use(Network).loadUsingOutbox(pubkey, filter, hints)
-  }
-}
-
-export const statuses = usePlugin(Statuses)
-```
+Each is exposed with `usePlugin`, as welshman's own are in `core/plugins.ts` (`statuses` is welshman's NIP-38 `Statuses`, and `sync` its `Sync`).
 
 A plugin fits a keyed collection of an event kind that needs `index`, `one` and `load`, or
 per-identity logic with its own caches. Expose derived views as projections with
@@ -151,7 +136,7 @@ per-identity logic with its own caches. Expose derived views as projections with
 
 A generic nostr kind belongs upstream in `@welshman/app`, with its reader in `@welshman/domain`
 (see flotilla-model), because the maintainer prefers fixing welshman to working around it here.
-`Statuses` could move. `Settings`, keyed on the `flotilla/settings` d-tag, stays.
+`Statuses` moved there. `Settings`, keyed on the `flotilla/settings` d-tag, stays.
 
 ## App policies
 
@@ -264,7 +249,7 @@ A derivation that every row subscribes to, or that joins large sets, is built by
 | State | Where | Per user | On logout |
 |---|---|---|---|
 | repository, tracker, wrap index | SQLite (`EventDatabase`) | yes | cleared |
-| relays, relay stats, handles, zappers, plaintext | the `plugin` table in SQLite | yes | the file is wiped |
+| relays, relay stats, handles, zappers, plaintext | the event database's kv, under `plugin:<name>:<key>` | yes | the file is wiped |
 | settings (`SettingsValues`) | an encrypted app-data event, stored with the other events | yes | local copy deleted |
 | `session`, `wallet` | `ss` | no | cleared |
 | `theme`, `flTheme`, `checked`, `shouldUnwrap`, `device`, `notificationSettings`, push state, `forceHealthChecks` | `kv` | no | cleared |
@@ -274,9 +259,10 @@ A derivation that every row subscribes to, or that joins large sets, is built by
 
 `openRepository(pubkey)` in `storage.ts` opens an `EventDatabase` named `flotilla-<pubkey>` before
 `login` builds the app over it. Its worker is `serveSqlite` from `@welshman/store/sqlite-serve`,
-with flotilla's one table beside the engine's: `plugin`, the map-backed caches (`plugins.ts`), which
-`worker.ts` serves as its extension. The engine itself keeps the `retention` table and the
-`WrapManager`'s index (`wraps`). Tabs share one database through welshman's leader election. A database that
+whose extension in `worker.ts` adds no tables of flotilla's own: it only upgrades a database written
+before welshman kept retention and plugin items, dropping the old retention triggers and moving the
+`plugin` table into kv (`legacy.ts`). The engine itself keeps the `retention` table, the
+`WrapManager`'s index (`wraps`) and the plugin items. Tabs share one database through welshman's leader election. A database that
 cannot be opened leaves the app on a `MemoryRepository`, running on relay data alone, and no
 `PluginCaches` at all.
 
@@ -315,25 +301,13 @@ To persist another kind, register a retention rule from the feature that owns it
 
 ### The plugin caches (`src/app/core/storage.ts`)
 
-`pluginCachesPolicy` builds `PluginCaches` only for an app with a user and an open event database.
-It caches the map-backed plugins, which hold no events (relays, relay stats, handles, zappers and
-decrypted plaintext), in the `plugin` table of that database, one row per key holding the item as
-json, and deletes the row of an item the plugin drops. `persistMapPlugin` is handed the `fromRow`
-that both judges a row and rebuilds the item, so a row no longer worth keeping is dropped as it's
-read and the plugin fills the gap from relays. A browser that cannot open SQLite gets no
-`PluginCaches`: the plugins start empty on every load.
+`persistPolicy` is welshman's `makeAppPolicyPersist` over the map-backed plugins, which hold no events (relays, relay stats, handles, zappers and decrypted plaintext). Welshman keeps their items in the repository's kv under `plugin:<name>:<key>`, through each plugin's `toRow` and `fromRow`, and drops a row `fromRow` rejects so the plugin fills the gap from relays. Which plugins are kept is flotilla's choice, since plaintext is what the user decrypted. A browser that cannot open SQLite keeps them in memory only. `database/legacy.ts` moves the rows of flotilla's old `plugin` table into kv when the worker opens the database.
 
-- Boot waits only for relays (`pluginCaches.get()?.ready`). The other tables load on the next tick.
-  Plugin indexes read the event database when first used, so the user's lists arrive a worker
-  round trip after the first screen, and an encrypted one once the signer decrypts it.
-- Writes accumulate for three seconds and go out in an idle callback, since relay stats change
-  constantly and each flush is a call to the worker.
-- A failed read or write is logged and swallowed. The database holds nothing that isn't on the
-  network, so the app recovers on the next load that succeeds.
+- Nothing waits for the restore. A plugin's `load` of a key it doesn't hold waits for its saved rows instead, so a relay's document comes from the cache rather than a fetch.
+- A restored item never replaces one set this session, and `RelayStats` merges the saved history under a socket's live counts.
+- Writes accumulate for three seconds and go out in an idle callback. A failed read or write is logged and the app recovers from the network.
 
-To persist a new map-backed plugin, add an `init*` method that calls `persistMapPlugin` with the name
-its rows go under, the plugin, and how to turn a row into a key and item and back. It loads the rows,
-subscribes to `onItem`, and batches the writes and deletions.
+To persist another map-backed plugin, give it `name`, `toRow` and `fromRow` in welshman and add it to the list in `storage.ts`.
 
 ### kv, ss and synced stores
 
@@ -413,8 +387,8 @@ is joined. Each call tears down the previous run.
   user's own notes, polled from their inbox relays every two minutes at a priority under the
   default, so the home stream and its badge read the repository rather than loading for themselves
 
-The helpers these are built from live in `sync.ts`, except `syncUserList`, which is in `user.ts`. `pullAndListen(url, filters)` is a negentropy
-`Sync.pull` plus a live `limit: 0` request, and returns the function that stops it.
+The helpers these are built from live in `sync.ts`, except `syncUserList`, which is in `user.ts`, and `pullAndListen({relays, filters})`, which is welshman's `Sync` method: a negentropy
+`Sync.pull` plus a live `limit: 0` request, returning the function that stops it.
 `syncEach(store, start)` keeps one sync per key in a store, starting the new ones and stopping the
 dropped ones. `syncUserList(load)` reloads one of the user's lists whenever their relay list
 changes. A sync reads the pubkey once when it starts, since login triggers a fresh
@@ -518,7 +492,7 @@ Take the first answer that fits:
    writable.
 2. **It is a keyed collection of one kind, loaded by key.** Write a plugin. A generic kind goes
    upstream in `@welshman/app`. A flotilla-specific one is a `DerivedPlugin` here, exposed with
-   `usePlugin` (`Settings`, `Statuses`, `Commands`).
+   `usePlugin` (`Settings`, `Commands`).
 3. **It is bookkeeping for one identity.** Put it on a plugin instance (`Commands.pulled`) or in
    a policy, never in a module-level map that outlives login. Retry or resume logic around
    welshman behaviour is a fix for welshman instead.
