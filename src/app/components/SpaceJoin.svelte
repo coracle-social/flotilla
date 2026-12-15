@@ -23,6 +23,7 @@
   import {userNotificationSettings} from "@app/tools/alerts/preferences"
   import {clearModals, pushModal} from "@app/navigation/dialogs"
   import {pushToast} from "@app/navigation/toast"
+  import {saveSpaceNotifications} from "@app/components/flows/notifications"
   import {trackSubmit} from "@app/components/flows/submit"
 
   type Props = {
@@ -43,12 +44,14 @@
       if (needsInvite) {
         pushModal(SpaceAccessRequest, {url, callback: back})
       } else if (add) {
-        await addSpace(url, level)
+        await addSpace(url)
+        await saveSpaceNotifications(url, level)
         welcome()
       } else {
-        const joinRefusal = await joinSpace(url, {level})
+        const joinRefusal = await joinSpace(url)
 
         if (!joinRefusal) {
+          await saveSpaceNotifications(url, level)
           welcome()
         }
       }

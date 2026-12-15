@@ -19,11 +19,13 @@ import type {SpaceStep} from "@app/tools/spaces"
 import {pushModal} from "@app/navigation/dialogs"
 import type {ModalOptions} from "@app/navigation/dialogs"
 import {pushToast} from "@app/navigation/toast"
+import {saveSpaceNotifications} from "@app/components/flows/notifications"
 
 // Paying for a space is consent to add it, so a payment that lands adds the space without asking.
 const addPaidSpace = async (url: string) => {
   try {
-    await addSpace(url, userNotificationSettings.get().spaces.level)
+    await addSpace(url)
+    await saveSpaceNotifications(url, userNotificationSettings.get().spaces.level)
     pushToast({message: "Welcome to the space!"})
   } catch (e) {
     console.error(e)

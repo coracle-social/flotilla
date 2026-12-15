@@ -363,7 +363,7 @@ its composer has gone.
 ## Background sync (`src/app/core/sync.ts`)
 
 The root layout calls `syncApplicationData()` once the session is restored and storage is ready,
-and again after every app swap. `completeSpaceJoin` in `spaces/membership` calls it after a space
+and again after every app swap. `addSpace` in `tools/spaces` calls it after a space
 is joined. Each call tears down the previous run.
 
 `sync.ts` itself holds no syncs. Each is a function its owner hands to `registerSync` from its

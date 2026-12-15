@@ -14,11 +14,9 @@ import {relayMemberLists, relays, roomLists} from "@app/core/plugins"
 import {command, writer} from "@app/core/domain"
 import {PLATFORM_URL} from "@app/core/env"
 import {addTrustedRelay, removeTrustedRelay, updateSettings} from "@app/core/settings"
-import type {NotificationLevel} from "@app/core/settings"
 import {syncApplicationData} from "@app/core/sync"
 import {userSpaceUrls} from "@app/core/user"
 import {clearNotificationOverride} from "@app/tools/alerts/preferences"
-import {optInSpaceNotifications} from "@app/tools/push/actions"
 import {publishRoomList} from "@app/tools/publish"
 import * as pages from "@app/navigation/pages"
 import {
@@ -69,8 +67,7 @@ export const requestMembership = async (url: string, claim = "") => {
 }
 
 // Adds a space that lists the user to their own spaces.
-export const addSpace = async (url: string, level: NotificationLevel) => {
-  await optInSpaceNotifications(url, level)
+export const addSpace = async (url: string) => {
   await roomLists.get().addRelay(url).then(publishRoomList)
   syncApplicationData()
   app
@@ -90,10 +87,7 @@ export const addSpace = async (url: string, level: NotificationLevel) => {
 }
 
 // A relay that challenges only after refusing the join is answered, and asked once more.
-export const joinSpace = async (
-  url: string,
-  {claim = "", level}: {claim?: string; level: NotificationLevel},
-) => {
+export const joinSpace = async (url: string, claim = "") => {
   const first = await requestMembership(url, claim)
   const refusal = first?.kind === "auth" ? await requestMembership(url, claim) : first
 
@@ -104,7 +98,7 @@ export const joinSpace = async (
     return refusal
   }
 
-  await addSpace(url, level)
+  await addSpace(url)
 }
 
 export const leaveSpace = async (url: string) => {

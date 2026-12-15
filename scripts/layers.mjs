@@ -55,6 +55,25 @@ const EDITOR_TEST_PACKAGES = new Set(["vitest", "@playwright/test", "vite"])
 const isEditorTest = file =>
   file.startsWith(EDITOR + "__tests__/") || file === EDITOR + "vitest.config.ts"
 
+// Code below components returns its result and leaves dialogs, toasts and navigation to its caller.
+const HEADLESS_LAYERS = new Set(["shell", "areas", "tools", "core"])
+
+const UI = new Set([
+  "$app/navigation",
+  "src/app/navigation/dialogs.ts",
+  "src/app/navigation/navigate.ts",
+  "src/app/navigation/overlays.ts",
+  "src/app/navigation/toast.ts",
+])
+
+const checkUi = (from, to) => {
+  const [fromName] = LAYERS[getLayer(from)] ?? []
+
+  if (HEADLESS_LAYERS.has(fromName) && UI.has(to)) {
+    return `${fromName} imports UI, which AGENTS.md leaves to components and flows`
+  }
+}
+
 // The resolver only finds files in the repository, so a package is checked by its name.
 const checkPackage = (from, specifier) => {
   const parts = specifier.split("/")
@@ -65,6 +84,8 @@ const checkPackage = (from, specifier) => {
   if (from.startsWith(EDITOR) && !specifier.startsWith(".") && !isAllowed) {
     return `lib/editor imports ${name}, which isn't on its list of packages`
   }
+
+  return checkUi(from, specifier)
 }
 
 const checkImport = (from, to) => {
@@ -97,6 +118,8 @@ const checkImport = (from, to) => {
   if (toName === "components" && fromName !== "components" && fromName !== "routes") {
     return `${fromName} imports a component`
   }
+
+  return checkUi(from, to)
 }
 
 const violations = []

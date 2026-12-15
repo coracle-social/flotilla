@@ -22,10 +22,15 @@
   import RelaySummary from "@app/components/RelaySummary.svelte"
   import SpaceJoinNotifications from "@app/components/SpaceJoinNotifications.svelte"
   import SpaceJoinStatus from "@app/components/SpaceJoinStatus.svelte"
+  import {userSpaceUrls} from "@app/core/user"
   import {pushToast} from "@app/navigation/toast"
   import * as pages from "@app/navigation/pages"
-  import {acceptInvite, parseInviteLink} from "@app/areas/spaces/invites"
+  import {displayRefusal, joinSpace} from "@app/tools/spaces"
   import {userNotificationSettings} from "@app/tools/alerts/preferences"
+  import {parseInviteLink} from "@app/areas/spaces/invites"
+  import type {InviteData} from "@app/areas/spaces/invites"
+  import {joinRoom} from "@app/areas/spaces/rooms/membership"
+  import {saveSpaceNotifications} from "@app/components/flows/notifications"
   import {trackSubmit} from "@app/components/flows/submit"
 
   type Props = {
@@ -45,9 +50,26 @@
     invite = data
   })
 
+  // Joins the space unless the user is in it already, then the room the invite names.
+  const acceptInvite = async (data: InviteData) => {
+    if (!$userSpaceUrls.includes(data.url)) {
+      const refusal = await joinSpace(data.url, data.claim)
+
+      if (refusal) {
+        return displayRefusal(refusal)
+      }
+
+      await saveSpaceNotifications(data.url, level)
+    }
+
+    if (data.h && data.code) {
+      return joinRoom(data.url, data.h, data.code)
+    }
+  }
+
   const joinRelay = async () => {
     const data = inviteData!
-    error = await acceptInvite(data, level)
+    error = await acceptInvite(data)
 
     if (error) {
       return

@@ -1,12 +1,6 @@
 import {fromPairs, tryCatch} from "@welshman/lib"
 import {displayRelayUrl, isRelayUrl, normalizeRelayUrl} from "@welshman/util"
-import {User} from "@welshman/app"
-import {app} from "@app/core/app"
-import {roomLists} from "@app/core/plugins"
 import {PLATFORM_URL} from "@app/core/env"
-import type {NotificationLevel} from "@app/core/settings"
-import {displayRefusal, joinSpace} from "@app/tools/spaces"
-import {joinRoom} from "@app/areas/spaces/rooms/membership"
 
 export type InviteData = {
   url: string
@@ -55,20 +49,4 @@ export const makeInviteLink = (data: InviteData) => {
   }
 
   return PLATFORM_URL + "/join?" + params.toString()
-}
-
-export const acceptInvite = async (data: InviteData, level: NotificationLevel) => {
-  const spaceUrls = roomLists.get().urls(User.require(app.get()).pubkey).get()
-
-  if (!spaceUrls.includes(data.url)) {
-    const refusal = await joinSpace(data.url, {claim: data.claim, level})
-
-    if (refusal) {
-      return displayRefusal(refusal)
-    }
-  }
-
-  if (data.h && data.code) {
-    return joinRoom(data.url, data.h, data.code)
-  }
 }

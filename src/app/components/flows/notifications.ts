@@ -1,8 +1,11 @@
+import {getPermissionMessage} from "@lib/push/permission"
 import {app} from "@app/core/app"
+import type {NotificationLevel} from "@app/core/settings"
 import {sourceEvent} from "@app/core/sources"
 import {navigate} from "@app/navigation/navigate"
 import {pushToast} from "@app/navigation/toast"
 import {goToEvent} from "@app/navigation/overlays"
+import {requestSpacePush} from "@app/tools/push/actions"
 import {onNotificationTap, resolveNotificationPath} from "@app/tools/push/taps"
 import type {NotificationTap} from "@app/tools/push/taps"
 
@@ -28,3 +31,11 @@ export const openNotification = async (tap: NotificationTap) => {
 }
 
 export const setupNotificationTaps = () => onNotificationTap(openNotification)
+
+export const saveSpaceNotifications = async (url: string, level: NotificationLevel) => {
+  const refusedPermission = await requestSpacePush(url, level)
+
+  if (refusedPermission) {
+    pushToast({theme: "error", message: getPermissionMessage(refusedPermission)})
+  }
+}

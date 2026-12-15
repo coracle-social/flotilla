@@ -152,21 +152,23 @@ has no getter for them yet. Roles are only ever changed over
 NIP-86 (`createRole`, `editRole`, `deleteRole`, `assignRole`, `unassignRole`), never by publishing
 33534.
 
-Joining a space (`attemptRelayAccess` and `completeSpaceJoin` in `src/app/areas/spaces/membership.ts`):
+Joining a space (`joinSpace` and `addSpace` in `src/app/tools/spaces/actions.ts`):
 
 1. `authenticate(url)` (`src/app/core/auth.ts`) opens the socket and answers its NIP-42 challenge.
 2. `requestMembership` publishes `RelayJoin` with the claim. The writer protects the event and requires a forced relay.
 3. Translate refusals with `readJoinRefusal` from `@welshman/domain`: a `mute:` reply is ignored,
    "invite code" means rejected and "claim" means the space needs an invite. `parseRefusal` adds
    flotilla's "unreachable", and a `SignerAbortedError` on the failed publication means "cancelled".
-4. `completeSpaceJoin`: opt into the space's notifications (`optInSpaceNotifications` in
-   `src/app/tools/push`, which asks for push permission first when push is on), `roomLists.addRelay(url)`,
-   restart sync, and `Sync.push` the user's `RELAYS`,
-   `MESSAGING_RELAYS`, `FOLLOWS` and `PROFILE` to the space so other members can see them.
+4. `addSpace`: `roomLists.addRelay(url)`, restart sync, and `Sync.push` the user's `RELAYS`,
+   `MESSAGING_RELAYS` and `FOLLOWS` to the space so other members can see them.
+5. The component that joined saves the level the user chose with `saveSpaceNotifications`
+   (`components/flows/notifications.ts`). It calls `requestSpacePush` in `src/app/tools/push/actions.ts`,
+   which asks for push permission first when the level alerts and push is on, and toasts the
+   permission's message when the platform refused it.
 
 Invite links are `${PLATFORM_URL}/join?r=<relay>&c=<claim>`, plus `h` and `code` for a room
 (`makeInviteLink`; `parseInviteLink` also accepts a bare relay URL). `src/routes/join` renders
-`SpaceInviteAccept`, which calls `acceptInvite` to join the space (skipped if already joined) and
+`SpaceInviteAccept`, which joins the space (skipped if already joined) and
 then the room. `InviteLink`, rendered by both `SpaceInvite` and `RoomInvite`, gets a claim over
 NIP-86 (`supportedmethods`, then `listclaims`, then `createclaim`), publishes a room invite code
 for a room, and holds that state itself; this replaced reading `RELAY_INVITE` events. Leaving (`SpaceExit`,

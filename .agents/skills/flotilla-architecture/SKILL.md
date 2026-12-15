@@ -52,7 +52,8 @@ unrelated to flotilla's `@app/*`. App modules use it freely, for example `naviga
 
 - an import points to a higher layer;
 - an area imports another area;
-- code below components imports a component.
+- code below components imports a component;
+- core, tools, areas or shell imports `navigation/dialogs`, `navigation/toast`, `navigation/overlays`, `navigation/navigate` or `$app/navigation`, since code below components leaves the UI to its caller.
 
 `src/app/index.ts` is exempt because `registerAll` calls into every layer.
 
@@ -152,7 +153,7 @@ hosting (`areas/hosting/`, with its own auth) and bookmarks (`areas/bookmarks.ts
   `membership.ts` (joining and leaving a room, room invite codes), `pins.ts`, `commands.ts`
   (NIP-CD slash commands)
 - `spaces/membership.ts`: joining and leaving a space, and whether someone is a member
-- `spaces/invites.ts`: invite links, and accepting one
+- `spaces/invites.ts`: making and parsing invite links
 - `spaces/payments.ts`: relay fees, checkout, and the paid-space gate
 - `spaces/management.ts`: NIP-86 admin checks and bans; `roles.ts` and `actionItems.ts` (the admin
   review queue)
