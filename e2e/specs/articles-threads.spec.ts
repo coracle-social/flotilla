@@ -192,7 +192,7 @@ test("US-038 browse, filter, and read articles", async ({seed, as}) => {
   const markdown = page.locator(".content-markdown")
 
   await expect(markdown.getByRole("heading", {name: "Why gardens matter"})).toBeVisible()
-  await expect(markdown.getByRole("link", {name: "@Carol Chen"})).toBeVisible()
+  await expect(markdown.getByRole("button", {name: "@Carol Chen"})).toBeVisible()
 })
 
 test("US-039 comment on an article", async ({seed, as}) => {

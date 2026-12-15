@@ -37,14 +37,18 @@
     error => `Failed to save your key: ${errorMessage(error)}`,
     async () => {
       const key = openrouterKey.trim()
+      const publication = await updateSettings(() => ({openrouter_key: key}))
+      const error = await publication?.getFatalError()
 
-      await updateSettings(() => ({openrouter_key: key}))
+      if (error) {
+        pushToast({theme: "error", message: `Your key wasn't saved: ${error}`})
+      } else {
+        pushToast({message: `${feature} is ready to use!`})
 
-      pushToast({message: `${feature} is ready to use!`})
-
-      pending = false
-      popModal()
-      onReady?.()
+        pending = false
+        popModal()
+        onReady?.()
+      }
     },
   )
 

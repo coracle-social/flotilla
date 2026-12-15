@@ -15,6 +15,7 @@
   import {distrustSpace, trustSpace as trust} from "@app/tools/spaces"
   import {navigate} from "@app/navigation/navigate"
   import {popModal} from "@app/navigation/dialogs"
+  import {pushToast} from "@app/navigation/toast"
   import {trackSubmit} from "@app/components/flows/submit"
 
   type Props = {
@@ -34,9 +35,14 @@
   const {loading: trusting, submit: trustSpace} = trackSubmit(
     () => "Failed to trust this space.",
     async () => {
-      await trust(url)
+      const publication = await trust(url)
+      const error = await publication?.getFatalError()
 
-      popModal()
+      if (error) {
+        pushToast({theme: "error", message: `This space wasn't trusted: ${error}`})
+      } else {
+        popModal()
+      }
     },
   )
 

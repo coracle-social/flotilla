@@ -150,25 +150,14 @@ const databasePolicy: AppPolicy = $app => {
 // Decrypted plaintext is kept too, so messages don't ask the signer again each session
 const persistPolicy = makeAppPolicyPersist([Relays, RelayStats, Handles, Zappers, Plaintext])
 
-// The sweep waits for the worker to go quiet, so it starts with the app and runs once startup's reads settle
+// The sweep waits for the worker to go quiet, so it starts with the app, and ends when the database closes
 export const sweepPolicy: AppPolicy = $app => {
   const database = EventDatabase.of($app.repository)
 
-  if (database) {
-    let isStopped = false
-
-    // Nothing cached in the last day goes, since another tab may be showing it
-    database.sqlite.sweep({cachedBefore: ago(1, DAY)}).catch(error => {
-      // Closing the database rejects the wait for a quiet spell
-      if (!isStopped) {
-        console.error("Failed to sweep the event database", error)
-      }
-    })
-
-    return () => {
-      isStopped = true
-    }
-  }
+  // Nothing cached in the last day goes, since another tab may be showing it
+  database?.sqlite.sweep({cachedBefore: ago(1, DAY)}).catch(error => {
+    console.error("Failed to sweep the event database", error)
+  })
 
   return noop
 }
