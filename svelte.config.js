@@ -24,6 +24,8 @@ export default {
       name: process.env.VITE_BUILD_HASH,
     },
     adapter: adapter({
+      // scripts/compat.mjs builds somewhere else, leaving build/ to the app
+      pages: process.env.FLOTILLA_BUILD_DIR ?? "build",
       fallback: "index.html",
     }),
     alias: {

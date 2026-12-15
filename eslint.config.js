@@ -2,7 +2,37 @@ import js from "@eslint/js"
 import ts from "typescript-eslint"
 import svelte from "eslint-plugin-svelte"
 import prettier from "eslint-config-prettier"
+import esx from "eslint-plugin-es-x"
 import globals from "globals"
+
+// What the browsers in package.json's browserslist lack, which scripts/compat.mjs looks for in the bundle too
+export const browserSupport = {
+  plugins: {"es-x": esx},
+  rules: {
+    ...esx.configs["flat/restrict-to-es2023"].rules,
+    ...esx.configs["flat/restrict-to-es2023-intl-api"].rules,
+    ...esx.configs["flat/no-new-in-esnext"].rules,
+    // Every browser in the list has these
+    "es-x/no-resizable-and-growable-arraybuffers": "off",
+    "es-x/no-string-prototype-iswellformed": "off",
+    "es-x/no-string-prototype-towellformed": "off",
+    "no-restricted-properties": [
+      "error",
+      {
+        object: "AbortSignal",
+        property: "any",
+        message:
+          "It's newer than package.json's browserslist. Abort a controller of your own from each signal instead.",
+      },
+      {
+        object: "URL",
+        property: "canParse",
+        message:
+          "It's newer than package.json's browserslist. Construct the URL in a try block instead.",
+      },
+    ],
+  },
+}
 
 /** @type {import('eslint').Linter.Config[]} */
 export default [
@@ -73,5 +103,9 @@ export default [
         {args: "none", destructuredArrayIgnorePattern: "^_d?$", caughtErrors: "none"},
       ],
     },
+  },
+  {
+    files: ["src/**"],
+    ...browserSupport,
   },
 ]

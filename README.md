@@ -218,6 +218,7 @@ the Release workflow by hand from a branch with the fix, naming the steps; it re
 
 | step          | run by | what it does                                                                                                                                |
 | ------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `compat`      | local  | `scripts/compat.mjs`: builds the client with source maps and fails if it uses anything the browsers in `package.json`'s `browserslist` lack |
 | `web`         | local  | `scripts/build/app.sh`: web bundle, `cap sync`, generated icons and splash screens                                                          |
 | `apk`         | local  | `assembleRelease` signed with the distribution key, renamed to the path in `zapstore.yaml`                                                  |
 | `play`        | local  | `bundleRelease` signed with the upload key, uploaded to a Play track as a draft (or `PLAY_STATUS`)                                          |

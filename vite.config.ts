@@ -1,5 +1,6 @@
 import {config} from "dotenv"
 import {defineConfig} from "vite"
+import browserslistToEsbuild from "browserslist-to-esbuild"
 import {SvelteKitPWA} from "@vite-pwa/sveltekit"
 import {sveltekit} from "@sveltejs/kit/vite"
 import svg from "@poppanator/sveltekit-svg"
@@ -29,6 +30,7 @@ export default defineConfig({
     exclude: ["@sqlite.org/sqlite-wasm"],
   },
   build: {
+    target: browserslistToEsbuild(),
     sourcemap: false,
   },
   worker: {format: "es"},

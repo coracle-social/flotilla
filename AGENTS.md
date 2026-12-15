@@ -249,7 +249,10 @@ pnpm run lint             # Check formatting and linting
 pnpm run check            # Type check
 pnpm run check:layers     # Check imports against the dependency graph
 pnpm run check:startup    # Check that the root layout doesn't import deferred modules statically
+pnpm run check:compat     # Build the client and check what ships, dependencies included, against browserslist
 ```
+
+The oldest supported browsers are package.json's `browserslist`, which sets the build target and the iOS deployment target `check:compat` holds Xcode to; `browserSupport` in `eslint.config.js` lists what they lack, so change the two together.
 
 To check that a refactor keeps behavior, run the old and new modules side by side with Node 24, which runs TypeScript directly. Get the old module from `git show HEAD:path`. Replace the app modules they import with stubs that record calls. Import welshman packages by absolute path, because pnpm links them through symlinks that `readlink -f node_modules/@welshman/lib` resolves. Run both modules with the same inputs and diff the recordings.
 
