@@ -41,6 +41,7 @@ export type CallState =
       h: string
       livekit: LiveKitRoom
       screenShareOn: boolean
+      canPublishData: boolean
     }
   | {status: CallStatus.Reconnecting; url: string; h: string; attempt: number; media: JoinMedia}
 

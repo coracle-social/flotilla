@@ -13,9 +13,7 @@
       out:fly={{y: -24, duration: 200}}
       class="col-start-1 row-start-1 flex items-center gap-2 rounded-full border border-line bg-surface/95 px-3 py-1.5 shadow-xl backdrop-blur-md">
       <span class="text-xl leading-none">{reaction.emoji}</span>
-      {#if reaction.pubkeys.length > 0}
-        <ProfileCircles pubkeys={reaction.pubkeys} size={5} limit={5} />
-      {/if}
+      <ProfileCircles pubkeys={reaction.pubkeys} size={5} limit={5} />
     </div>
   {/each}
 </div>

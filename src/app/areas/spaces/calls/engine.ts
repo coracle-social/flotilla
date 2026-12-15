@@ -9,17 +9,18 @@ import {
   type LocalParticipant,
   type LocalTrackPublication,
   type Participant,
-  type TextStreamHandler,
+  type RoomEventCallbacks,
   type TrackPublication,
 } from "livekit-client"
 import {App} from "@capacitor/app"
 import {Capacitor, type PluginListenerHandle} from "@capacitor/core"
 import {get} from "svelte/store"
-import {noop, nthEq, reject, sleep, spec} from "@welshman/lib"
+import {noop, nthEq, reject, sleep, spec, textDecoder, textEncoder} from "@welshman/lib"
 import {makeSpeechDetector} from "@lib/audio/speech"
 import {ScreenShare, ScreenShareDenied} from "@app/areas/spaces/calls/screenShare"
 import type {PickSource} from "@app/areas/spaces/calls/screenShare"
 import {pushToast} from "@app/navigation/toast"
+import {derivePubkeyMuted} from "@app/tools/people/muting"
 import {fetchLivekitToken} from "@app/areas/spaces/calls/endpoint"
 import {AbortError, TimeoutError} from "@app/areas/spaces/calls/errors"
 import {
@@ -35,15 +36,24 @@ import {
   type JoinMedia,
   type ParticipantMediaState,
 } from "@app/areas/spaces/calls/state"
-import {participantFromLiveKitIdentity} from "@app/areas/spaces/calls/participants"
-import {addCallReaction, clearCallReactions} from "@app/areas/spaces/calls/reactions"
+import {
+  participantFromLiveKitIdentity,
+  pubkeyFromLiveKitIdentity,
+} from "@app/areas/spaces/calls/participants"
+import {
+  addCallReaction,
+  allowCallReaction,
+  clearCallReactions,
+} from "@app/areas/spaces/calls/reactions"
+import {
+  CALL_REACTION_TOPIC,
+  encodeCallReaction,
+  parseCallReaction,
+} from "@app/areas/spaces/calls/payload"
 import {resetVideoCallLayout, resetVideoSpotlight} from "@app/areas/spaces/calls/layout"
 
 const LIVEKIT_DEFAULT_DEVICE_ID = "default"
 const RECONNECT_DELAYS = [1000, 2000, 4000, 8000, 16000]
-
-// Reactions travel as text streams on this topic, which reach only the call and carry the sender the server stamped.
-const REACTION_TOPIC = "reaction"
 
 const isMobilePlatform = ["android", "ios"].includes(Capacitor.getPlatform())
 
@@ -401,15 +411,22 @@ class CallSession {
 
     if (call) {
       const {localParticipant} = call.livekit
+      const pubkey = pubkeyFromLiveKitIdentity(localParticipant.identity)
 
-      // LiveKit doesn't echo a stream back to its sender.
-      addCallReaction(localParticipant.identity, emoji)
+      // Receivers drop reactions over the limit, so the sender doesn't show them either
+      if (pubkey && allowCallReaction(pubkey)) {
+        // LiveKit doesn't echo data back to its sender.
+        addCallReaction(pubkey, emoji)
 
-      try {
-        await localParticipant.sendText(emoji, {topic: REACTION_TOPIC})
-      } catch (error) {
-        console.error(error)
-        pushToast({theme: "error", message: "Could not send your reaction"})
+        try {
+          await localParticipant.publishData(textEncoder.encode(encodeCallReaction(emoji)), {
+            reliable: true,
+            topic: CALL_REACTION_TOPIC,
+          })
+        } catch (error) {
+          console.error(error)
+          pushToast({theme: "error", message: "Could not send your reaction"})
+        }
       }
     }
   }
@@ -455,6 +472,7 @@ class CallSession {
       h: this.h,
       livekit,
       screenShareOn: false,
+      canPublishData: livekit.localParticipant.permissions?.canPublishData ?? false,
     })
     this.appStateListener = App.addListener("appStateChange", this.onAppStateChange)
     playJoinSound()
@@ -477,7 +495,8 @@ class CallSession {
     livekit.on(RoomEvent.TrackPublished, onParticipantMediaChanged)
     livekit.on(RoomEvent.TrackUnpublished, onParticipantMediaChanged)
     livekit.on(RoomEvent.LocalTrackPublished, onParticipantMediaChanged)
-    livekit.registerTextStreamHandler(REACTION_TOPIC, onReactionStream)
+    livekit.on(RoomEvent.ParticipantPermissionsChanged, this.onParticipantPermissionsChanged)
+    livekit.on(RoomEvent.DataReceived, onDataReceived)
   }
 
   // Takes the room out of the session, and what it showed out of the call's stores.
@@ -536,6 +555,17 @@ class CallSession {
       void this.end()
       current = successor
       void successor.rejoin(media)
+    }
+  }
+
+  private onParticipantPermissionsChanged: RoomEventCallbacks["participantPermissionsChanged"] = (
+    _prevPermissions,
+    participant,
+  ) => {
+    const call = this.getConnectedCall()
+
+    if (call?.livekit.localParticipant === participant) {
+      callState.set({...call, canPublishData: participant.permissions?.canPublishData ?? false})
     }
   }
 
@@ -715,18 +745,15 @@ const onAudioPlaybackStatusChanged = (playing: boolean) => {
   callAudioBlocked.set(!playing)
 }
 
-// The identity is the one the server stamped, so it holds even for a sender this client hasn't heard about yet.
-const onReactionStream: TextStreamHandler = async (reader, {identity}) => {
-  try {
-    const emoji = await reader.readAll()
+// The server announces a participant who isn't publishing up to 3s late, and until then their data has no participant
+const onDataReceived: RoomEventCallbacks["dataReceived"] = (payload, participant, _kind, topic) => {
+  if (participant && topic === CALL_REACTION_TOPIC) {
+    const pubkey = pubkeyFromLiveKitIdentity(participant.identity)
+    const emoji = parseCallReaction(textDecoder.decode(payload))
 
-    // A reaction is one emoji, however many code points it takes
-    if (Array.from(new Intl.Segmenter().segment(emoji)).length === 1) {
-      addCallReaction(identity, emoji)
+    if (pubkey && emoji && !get(derivePubkeyMuted(pubkey)) && allowCallReaction(pubkey)) {
+      addCallReaction(pubkey, emoji)
     }
-  } catch (error) {
-    // A stream breaks off when its sender leaves partway through
-    console.warn("Dropped a call reaction", error)
   }
 }
 

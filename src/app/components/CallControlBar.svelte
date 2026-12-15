@@ -58,6 +58,9 @@
   const screenShareOn = $derived(
     $roomCallState.status === CallStatus.Connected && $roomCallState.screenShareOn,
   )
+  const canReact = $derived(
+    $roomCallState.status === CallStatus.Connected && $roomCallState.canPublishData,
+  )
   const showJoin = $derived(isVoiceRoom && $roomCallState.status === CallStatus.Idle)
 
   const openJoinDialog = () => pushModal(VoiceRoomJoinDialog, {url, h})
@@ -148,7 +151,9 @@
             <Icon icon={Monitor} size={4.5} />
           </Button>
         {/if}
-        <CallReactionButton class={cx(buttonClass, "button-neutral")} />
+        {#if canReact}
+          <CallReactionButton class={cx(buttonClass, "button-neutral")} />
+        {/if}
         <Button
           data-tip="Call settings"
           aria-label="Call settings"
