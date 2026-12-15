@@ -1,4 +1,13 @@
-import {chunk, last} from "@welshman/lib"
+import {groupBy, last} from "@welshman/lib"
+import {parse, ParsedType, type Parsed} from "@welshman/content"
+import {
+  isMarkdownLeaf,
+  isMarkdownMark,
+  isMarkdownNode,
+  parseMarkdown,
+  type MarkdownLeaf,
+  type MarkdownNode,
+} from "@welshman/content/markdown"
 import type {Change, Patch} from "./change"
 import type {Composer} from "./composer"
 import type {Attachment} from "./draft"
@@ -7,11 +16,11 @@ import {isMac} from "./keys"
 import {markEntities, type Renderer, type Run} from "./overlay"
 import type {State} from "./state"
 
-// A styled range of a line, in the line's offsets, with the ranges styled inside it.
+// A styled range of the text, with the ranges styled inside it.
 export type Token = {style: string; start: number; end: number; tokens: Token[]}
 
-// A line of a text: where it starts and ends, the style of the whole line, and its tokens.
-export type Line = {start: number; end: number; style: string; tokens: Token[]}
+// A line of a text: where it starts and ends, the style of the whole line, its tokens, and where the code block it's in starts.
+export type Line = {start: number; end: number; style: string; tokens: Token[]; fence?: number}
 
 // An edit the toolbar makes to the text at the selection.
 export type Format = (state: State) => Patch
@@ -25,260 +34,204 @@ const token = (style: string, start: number, end: number, tokens: Token[] = []):
 
 const marker = (start: number, end: number) => token("md-mark", start, end)
 
-// The prototype's inline syntax, from the most binding. Earlier alternatives win at the same offset.
-const INLINE = new RegExp(
-  [
-    String.raw`(?<escape>\\[!-/:-@[-\x60{-~])`,
-    String.raw`(?<code>(?<ticks>\x60+)[^\x60]+?\k<ticks>)`,
-    String.raw`(?<image>!\[(?<alt>[^\]\n]*)\]\([^)\s]*\))`,
-    String.raw`(?<link>\[(?<label>[^[\]\n]+)\]\((?:[^()\s]|\([^()\s]*\))*\))`,
-    String.raw`(?<url>https?:\/\/[^\s<>()]*[^\s<>().,:;!?"'])`,
-    String.raw`(?<topic>#[^\s!"#$%&'()*+,\-./:;<=>?@[\\\]^_\x60{|}~]+)`,
-    String.raw`(?<strong>(?<strongMarker>\*\*|__)\S(?:.*?\S)??\k<strongMarker>)`,
-    String.raw`(?<strike>~~\S(?:.*?\S)??~~)`,
-    String.raw`(?<em>(?<emMarker>[*_])[^\s*_](?:.*?[^\s*_])??\k<emMarker>)`,
-  ].join("|"),
-  "g",
-)
-
-const isWordChar = (char = "") => /\w/.test(char)
-
-// The tokens of text that starts at offset in its line.
-const tokenizeInline = (text: string, offset: number): Token[] => {
-  const pattern = new RegExp(INLINE)
-  const tokens: Token[] = []
-
-  for (let match = pattern.exec(text); match; match = pattern.exec(text)) {
-    const {groups = {}, index} = match
-    const raw = match[0]
-    const start = offset + index
-    const end = start + raw.length
-
-    // snake_case_words aren't emphasis, and a number isn't a topic, as the content parser has it. Nor is a # after a word character, checked here because lookbehind needs iOS 16.4.
-    if (
-      (groups.emMarker === "_" &&
-        (isWordChar(text[index - 1]) || isWordChar(text[index + raw.length]))) ||
-      (groups.topic && (isWordChar(text[index - 1]) || /^#\d+$/.test(groups.topic)))
-    ) {
-      pattern.lastIndex = index + 1
-    } else if (groups.escape) {
-      tokens.push(marker(start, start + 1))
-    } else if (groups.code) {
-      const ticks = groups.ticks.length
-
-      tokens.push(
-        token("md-code", start, end, [marker(start, start + ticks), marker(end - ticks, end)]),
-      )
-    } else if (groups.image) {
-      const altEnd = start + 2 + groups.alt.length
-
-      tokens.push(
-        token("md-image", start, end, [
-          marker(start, start + 2),
-          marker(altEnd, altEnd + 2),
-          token("md-url", altEnd + 2, end - 1),
-          marker(end - 1, end),
-        ]),
-      )
-    } else if (groups.link) {
-      const labelEnd = start + 1 + groups.label.length
-
-      tokens.push(
-        token("md-link", start, end, [
-          marker(start, start + 1),
-          ...tokenizeInline(groups.label, start + 1),
-          marker(labelEnd, labelEnd + 2),
-          token("md-url", labelEnd + 2, end - 1),
-          marker(end - 1, end),
-        ]),
-      )
-    } else if (groups.url) {
-      tokens.push(token("md-url", start, end))
-    } else if (groups.topic) {
-      tokens.push(token("md-topic", start, end))
-    } else {
-      const size = groups.strong || groups.strike ? 2 : 1
-      const style = groups.strong ? "md-strong" : groups.strike ? "md-strike" : "md-em"
-
-      tokens.push(
-        token(style, start, end, [
-          marker(start, start + size),
-          ...tokenizeInline(raw.slice(size, -size), start + size),
-          marker(end - size, end),
-        ]),
-      )
-    }
-  }
-
-  return tokens
+const LINE_STYLES: Partial<Record<MarkdownNode["type"], string>> = {
+  quote: "md-quote",
+  heading: "md-heading",
+  rule: "md-rule",
+  table: "md-table",
 }
 
-const FENCE = /^( {0,3})(`{3,}|~{3,})(.*)$/
-const HEADING = /^( {0,3}#{1,6})((?:[ \t].*)?)$/
-const SETEXT = /^ {0,3}(=+|-+)[ \t]*$/
-const RULE = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/
-const QUOTE = /^((?: {0,3}>[ \t]?)+)(.*)$/
-const ITEM = /^([ \t]*)([-*+]|\d{1,9}[.)])([ \t]+)(\[[ xX]\][ \t])?(.*)$/
-const TABLE = /^[ \t]*\|.*\|[ \t]*$/
-
-// The style and tokens of a line outside a code block, which starts at offset in its line. They don't depend on the lines around it.
-const parseLine = (text: string, offset: number): Pick<Line, "style" | "tokens"> => {
-  const quote = text.match(QUOTE)
-  const heading = text.match(HEADING)
-  const item = text.match(ITEM)
-
-  if (quote) {
-    const [, prefix, rest] = quote
-    const inner = parseLine(rest, offset + prefix.length)
-
-    return {
-      style: `md-quote ${inner.style}`.trim(),
-      tokens: [marker(offset, offset + prefix.length), ...inner.tokens],
-    }
-  }
-
-  if (heading) {
-    const [, hashes, rest] = heading
-
-    return {
-      style: "md-heading",
-      tokens: [
-        marker(offset, offset + hashes.length),
-        ...tokenizeInline(rest, offset + hashes.length),
-      ],
-    }
-  }
-
-  if (RULE.test(text)) {
-    return {style: "md-rule", tokens: [marker(offset, offset + text.length)]}
-  }
-
-  if (item) {
-    const [, indent, bullet, space, task = "", rest] = item
-    const bulletStart = offset + indent.length
-    const taskStart = bulletStart + bullet.length + space.length
-    const restStart = taskStart + task.length
-    const tokens = [token("md-list-mark", bulletStart, bulletStart + bullet.length)]
-
-    if (task) {
-      tokens.push(token("md-task", taskStart, restStart))
-    }
-
-    return {style: "md-item", tokens: [...tokens, ...tokenizeInline(rest, restStart)]}
-  }
-
-  if (TABLE.test(text)) {
-    const tokens: Token[] = []
-
-    let start = offset
-
-    for (const cell of text.split("|")) {
-      tokens.push(...tokenizeInline(cell, start))
-      start += cell.length
-
-      if (start < offset + text.length) {
-        tokens.push(marker(start, start + 1))
-        start += 1
-      }
-    }
-
-    return {style: "md-table", tokens}
-  }
-
-  return {style: "", tokens: tokenizeInline(text, offset)}
+const INLINE_STYLES: Partial<Record<MarkdownNode["type"], string>> = {
+  strong: "md-strong",
+  em: "md-em",
+  strike: "md-strike",
+  anchor: "md-link",
+  image: "md-image",
 }
 
-// Most lines don't change between keys, so each is parsed once.
-const cache = new Map<string, Pick<Line, "style" | "tokens">>()
+const hasStyle = (line: Line, style: string) => line.style.split(" ").includes(style)
 
-const getLine = (text: string) => {
-  let line = cache.get(text)
-
-  if (!line) {
-    if (cache.size > 20000) {
-      cache.clear()
-    }
-
-    line = parseLine(text, 0)
-    cache.set(text, line)
+// The marker that opens an item, a task's box and a fence's info string stand out from other syntax.
+const getMarkStyle = (parent: MarkdownNode, index: number, isTask: boolean) => {
+  if (parent.type === "item" && index === 0) {
+    return "md-list-mark"
   }
 
-  return line
+  if (isTask && index === 0) {
+    return "md-task"
+  }
+
+  if (parent.type === "fence" && parent.lang && index === 1) {
+    return "md-info"
+  }
+
+  return "md-mark"
 }
 
-// The lines of a text, styled for what they are. A fence carries from line to line, and a paragraph line above === or --- is a heading.
-export const tokenize = (text: string): Line[] => {
-  const texts = text.split("\n")
+const getLeafTokens = (leaf: MarkdownLeaf) => {
+  const {from, to} = leaf
+
+  switch (leaf.type) {
+    case ParsedType.Code: {
+      const ticks = leaf.raw.length - leaf.raw.replace(/^`+/, "").length
+
+      return [token("md-code", from, to, [marker(from, from + ticks), marker(to - ticks, to)])]
+    }
+    case ParsedType.Topic:
+      return [token("md-topic", from, to)]
+    case ParsedType.Link:
+      return [token("md-url", from, to)]
+    default:
+      return []
+  }
+}
+
+// The tokens a text's lines hold between two offsets, cut at those offsets.
+const clip = (tokens: Token[], from: number, to: number): Token[] =>
+  tokens
+    .filter(({start, end}) => start < to && end > from)
+    .map(({style, start, end, tokens: inner}) =>
+      token(style, Math.max(start, from), Math.min(end, to), clip(inner, from, to)),
+    )
+
+const parseLines = (text: string): Line[] => {
   const lines: Line[] = []
+  const styles: string[][] = []
 
   let start = 0
-  let fence: string | undefined
-  let isUnderline = false
 
-  for (const [i, line] of texts.entries()) {
-    const end = start + line.length
-    const opening = line.match(FENCE)
-    const push = ({style, tokens}: Pick<Line, "style" | "tokens">) =>
-      lines.push({start, end, style, tokens})
+  for (const line of text.split("\n")) {
+    lines.push({start, end: start + line.length, style: "", tokens: []})
+    styles.push([])
+    start += line.length + 1
+  }
 
-    if (fence) {
-      const trimmed = line.trim()
-      const isClosing = trimmed.startsWith(fence) && /^[`~]+$/.test(trimmed)
+  // The index of the line an offset is on.
+  const find = (offset: number) => {
+    let low = 0
+    let high = lines.length - 1
 
-      if (isClosing) {
-        fence = undefined
-        push({style: "md-fence", tokens: [marker(0, line.length)]})
+    while (low < high) {
+      const middle = Math.ceil((low + high) / 2)
+
+      if (lines[middle].start <= offset) {
+        low = middle
       } else {
-        push({style: "md-codeblock", tokens: []})
-      }
-    } else if (opening) {
-      const [, indent, ticks, info] = opening
-      const tokens = [marker(0, indent.length + ticks.length)]
-
-      if (info) {
-        tokens.push(token("md-info", indent.length + ticks.length, line.length))
-      }
-
-      fence = ticks
-      push({style: "md-fence", tokens})
-    } else if (isUnderline) {
-      isUnderline = false
-      push({style: "md-heading", tokens: [marker(0, line.length)]})
-    } else {
-      const parsed = getLine(line)
-
-      if (!parsed.style && line.trim() && SETEXT.test(texts[i + 1] ?? "")) {
-        isUnderline = true
-        push({style: "md-heading", tokens: parsed.tokens})
-      } else {
-        push(parsed)
+        high = middle - 1
       }
     }
 
-    start = end + 1
+    return low
   }
 
-  return lines
+  // The indexes of the lines a range is on, which ends on the line of its last character.
+  const findAll = (from: number, to: number) => {
+    const indexes: number[] = []
+
+    for (let i = find(from); i <= find(Math.max(from, to - 1)); i++) {
+      indexes.push(i)
+    }
+
+    return indexes
+  }
+
+  const styleLines = (style: string, from: number, to: number) => {
+    for (const i of findAll(from, to)) {
+      if (!styles[i].includes(style)) {
+        styles[i].push(style)
+      }
+    }
+  }
+
+  // A fence's first and last lines are its fences, unless it's indented or nothing closes it.
+  const styleFence = (fence: MarkdownNode) => {
+    const opening = fence.children[0]
+    const closing = last(fence.children)
+    const indexes = findAll(fence.from, fence.to)
+    const first = indexes[0]
+    const final = last(indexes)
+    const isFenced = isMarkdownMark(opening) && opening.from === fence.from
+    const isClosed =
+      isFenced && isMarkdownMark(closing) && /^[`~]+$/.test(closing.raw) && final > first
+
+    for (const i of indexes) {
+      const isFence = (isFenced && i === first) || (isClosed && i === final)
+
+      styles[i].push(isFence ? "md-fence" : "md-codeblock")
+      lines[i].fence = fence.from
+    }
+  }
+
+  const collect = (node: MarkdownNode, isTask = false): Token[] =>
+    node.children.flatMap((child, i) => {
+      if (isMarkdownNode(child)) {
+        const lineStyle = LINE_STYLES[child.type]
+        const inlineStyle = INLINE_STYLES[child.type]
+        const isChildTask = node.type === "item" && node.checked !== undefined && i === 1
+
+        if (lineStyle) {
+          styleLines(lineStyle, child.from, child.to)
+        }
+
+        if (child.type === "item") {
+          styleLines("md-item", child.from, child.from)
+        }
+
+        if (child.type === "fence") {
+          styleFence(child)
+        }
+
+        const inner = collect(child, isChildTask)
+
+        return inlineStyle ? [token(inlineStyle, child.from, child.to, inner)] : inner
+      }
+
+      if (isMarkdownMark(child)) {
+        return [token(getMarkStyle(node, i, isTask), child.from, child.to)]
+      }
+
+      return isMarkdownLeaf(child) ? getLeafTokens(child) : []
+    })
+
+  for (const styled of collect(parseMarkdown({content: text}))) {
+    for (const i of findAll(styled.start, styled.end)) {
+      lines[i].tokens.push(...clip([styled], lines[i].start, lines[i].end))
+    }
+  }
+
+  return lines.map((line, i) => ({...line, style: styles[i].join(" ")}))
 }
 
-export const isFenced = ({style}: Line) => style === "md-codeblock" || style === "md-fence"
+// Enter and the formats read the text the overlay just drew, so the last text's lines are kept.
+let tokenized: {text: string; lines: Line[]} | undefined
 
-const isRule = ({style}: Line) => style.split(" ").includes("md-rule")
+// The lines of a text, each styled for the blocks it's in, with the tokens of the markdown on it.
+export const tokenize = (text: string) => {
+  if (tokenized?.text !== text) {
+    tokenized = {text, lines: parseLines(text)}
+  }
 
-// Each line in a span styled for what it is, holding its newline, with the markers, emphasis, code and links in it styled too and each entity's label whole in its mark. A fenced block's lines are together in a span, which can be a block since it holds whole lines. Styles may change colour, opacity, background and decoration but nothing that moves a glyph.
+  return tokenized.lines
+}
+
+export const isFenced = (line: Line) => hasStyle(line, "md-codeblock") || hasStyle(line, "md-fence")
+
+const isRule = (line: Line) => hasStyle(line, "md-rule")
+
+// Each line in a span styled for what it is, holding its newline, with the markers, emphasis, code and links in it styled too and each entity's label whole in its mark. A code block's lines are together in a span, which can be a block since it holds whole lines. Styles may change colour, opacity, background and decoration but nothing that moves a glyph.
 export const highlightMarkdown: Renderer = ({text, entities}) => {
-  const toRuns = (tokens: Token[], lineStart: number, from: number, to: number) => {
+  const toRuns = (tokens: Token[], from: number, to: number) => {
     const runs: Run[] = []
 
     let position = from
 
     for (const {style, start, end, tokens: inner} of tokens) {
-      runs.push(...markEntities(text, entities, position, lineStart + start), {
+      runs.push(...markEntities(text, entities, position, start), {
         type: "span",
         style,
-        runs: toRuns(inner, lineStart, lineStart + start, lineStart + end),
+        runs: toRuns(inner, start, end),
       })
-      position = lineStart + end
+      position = end
     }
 
     runs.push(...markEntities(text, entities, position, to))
@@ -292,22 +245,21 @@ export const highlightMarkdown: Renderer = ({text, entities}) => {
   let block: Run[] = []
 
   for (const [i, line] of lines.entries()) {
-    const {start, end, style, tokens} = line
-    const lineRuns = toRuns(tokens, start, start, end)
-    const isLast = i === lines.length - 1
+    const {start, end, style, tokens, fence} = line
+    const lineRuns = toRuns(tokens, start, end)
+    const isBlockEnd = lines[i + 1]?.fence !== fence
 
-    if (!isLast) {
+    if (i < lines.length - 1) {
       lineRuns.push({type: "text", text: "\n"})
     }
 
-    if (isFenced(line)) {
-      block.push({type: "span", style, runs: lineRuns})
-    } else {
+    if (fence === undefined) {
       runs.push({type: "span", style, runs: lineRuns})
+    } else {
+      block.push({type: "span", style, runs: lineRuns})
     }
 
-    // A block ends at its closing fence, or at the end of the text while it's open.
-    if (block.length > 0 && (isLast || (style === "md-fence" && block.length > 1))) {
+    if (block.length > 0 && isBlockEnd) {
       runs.push({type: "span", style: "md-fenced", runs: block})
       block = []
     }
@@ -316,24 +268,34 @@ export const highlightMarkdown: Renderer = ({text, entities}) => {
   return runs
 }
 
+// The text's code blocks that open with a fence, each as its lines.
+const getFences = (lines: Line[]) =>
+  Array.from(groupBy(line => line.fence, lines.filter(isFenced)).values()).filter(([first]) =>
+    hasStyle(first, "md-fence"),
+  )
+
+// Whether a fenced block's last line closes it.
+const isClosed = (fence: Line[]) => fence.length > 1 && hasStyle(last(fence), "md-fence")
+
 const QUOTE_PREFIX = /^(?: {0,3}>[ \t]?)*/
 const ITEM_PREFIX = /^([ \t]*)(?:([-*+])|(\d{1,9})([.)]))([ \t]+)(\[[ xX]\][ \t]+)?/
 
-// What Enter in a list item or a quote adds: a newline and the next item's marker at the same indent. Enter on an empty item takes its marker away instead, which ends the list.
+// What Enter in a list item or a quote adds: a newline and the next item's marker at the same indent. Enter on an empty item takes its marker away instead, which ends the list. In code, only a quote around it carries on.
 export const continueList = ({text, entities, selection}: State): Patch | undefined => {
   const caret = selection.end
   const masked = mask(text, entities)
   const line = tokenize(masked).find(({start, end}) => start <= caret && caret <= end)
 
-  if (line && selection.start === caret && !isFenced(line)) {
+  if (line && selection.start === caret) {
     const lineText = masked.slice(line.start, line.end)
     const quote = lineText.match(QUOTE_PREFIX)?.[0] ?? ""
-    const isItem = line.style.split(" ").includes("md-item")
+    const isCode = isFenced(line)
+    const isItem = hasStyle(line, "md-item") && !isCode
     const item = isItem ? lineText.slice(quote.length).match(ITEM_PREFIX) : undefined
     const prefix = quote + (item?.[0] ?? "")
     const isAfterPrefix = caret - line.start >= prefix.length
 
-    if (prefix && isAfterPrefix && !lineText.slice(prefix.length).trim()) {
+    if (prefix && isAfterPrefix && !isCode && !lineText.slice(prefix.length).trim()) {
       return {changes: [{from: line.start, to: line.end, insert: ""}]}
     }
 
@@ -355,18 +317,25 @@ export const continueList = ({text, entities, selection}: State): Patch | undefi
   }
 }
 
+const FENCE = /^( {0,3})(`{3,}|~{3,})/
+
 // Enter at the end of a fence that nothing after it closes puts the closing fence below, with the caret on an empty line between.
 export const closeFence = ({text, entities, selection}: State): Patch | undefined => {
   const caret = selection.end
   const masked = mask(text, entities)
   const lines = tokenize(masked)
-  const index = lines.findIndex(({start, end}) => start <= caret && caret <= end)
-  const fences = lines.filter(line => line.style === "md-fence")
-  const line = lines[index]
-  const opening = masked.slice(line.start, line.end).match(FENCE)
-  const isOpening = fences.indexOf(line) === fences.length - 1 && fences.length % 2 === 1
+  const line = lines.find(({start, end}) => start <= caret && caret <= end)
+  const fence = getFences(lines).find(([first]) => first === line)
+  const opening = line && masked.slice(line.start, line.end).match(FENCE)
 
-  if (opening && isOpening && selection.start === caret && caret === line.end) {
+  if (
+    line &&
+    fence &&
+    opening &&
+    !isClosed(fence) &&
+    selection.start === caret &&
+    caret === line.end
+  ) {
     const [, indent, ticks] = opening
 
     return {
@@ -432,17 +401,16 @@ export const toggleCode: Format = state => {
   const masked = mask(text, entities)
   const lines = getLines(masked, selection)
   const lastLine = last(lines)
-  const fences = tokenize(masked).filter(line => line.style === "md-fence")
-  const blocks = chunk(2, fences).filter(
-    ([opening, closing]) =>
-      opening.start <= lastLine.start && lines[0].start <= (closing?.start ?? masked.length),
+  const blocks = getFences(tokenize(masked)).filter(
+    fence => fence[0].start <= lastLine.start && lines[0].start <= last(fence).start,
   )
 
   if (blocks.length > 0) {
     const changes: Change[] = []
+    const fences = blocks.flatMap(fence => (isClosed(fence) ? [fence[0], last(fence)] : [fence[0]]))
 
     // A fence goes with the newline after it, or at the end of the text with the one before it unless the fence above took that.
-    for (const {start, end} of blocks.flat()) {
+    for (const {start, end} of fences) {
       if (end < masked.length) {
         changes.push({from: start, to: end + 1, insert: ""})
       } else {
@@ -589,3 +557,19 @@ export const formatOnKeys =
 // An image goes in as markdown's image syntax, and any other file as its label.
 export const embedImage = ({mime}: Attachment): [string, string] =>
   mime.startsWith("image/") ? ["![](", ")"] : ["", ""]
+
+// The leaves of markdown as a renderer reads them, with the entity each anchor points at, so tags come from the same grammar.
+export const readMarkdown = (content: string): Parsed[] => {
+  const read = (node: MarkdownNode): Parsed[] =>
+    node.children.flatMap(child => {
+      if (isMarkdownNode(child)) {
+        const isEntityLink = child.type === "anchor" && child.href?.startsWith("nostr:")
+
+        return isEntityLink ? [...parse({content: child.href}), ...read(child)] : read(child)
+      }
+
+      return isMarkdownLeaf(child) ? [child] : []
+    })
+
+  return read(parseMarkdown({content}))
+}

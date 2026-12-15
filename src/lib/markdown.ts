@@ -1,32 +1,38 @@
-import {marked} from "marked"
+import {isCode, isNewline, isText} from "@welshman/content"
+import {isMarkdownLeaf, isMarkdownNode, parseMarkdown} from "@welshman/content/markdown"
+import type {MarkdownLeaf, MarkdownNode} from "@welshman/content/markdown"
 
-type MarkdownToken = {
-  type?: string
-  text?: string
-  tokens?: MarkdownToken[]
-  items?: MarkdownToken[]
-}
+const INLINE_TYPES = ["strong", "em", "strike", "anchor", "html"]
 
-// Markdown syntax reads as punctuation in a preview, so a body comes down to its prose.
-const tokenToText = (token: MarkdownToken): string => {
-  if (token.tokens) {
-    return token.tokens.map(tokenToText).join("")
-  }
-
-  if (token.items) {
-    return token.items.map(tokenToText).join(" ")
-  }
-
-  if (token.type === "space" || token.type === "br") {
+const leafToText = (leaf: MarkdownLeaf) => {
+  if (isNewline(leaf)) {
     return " "
   }
 
-  if (token.type === "code" || token.type === "html" || token.type === "image") {
-    return ""
-  }
-
-  return token.text || ""
+  return isText(leaf) || isCode(leaf) ? leaf.value : leaf.raw
 }
 
+// Markdown syntax reads as punctuation in a preview, so a body comes down to its prose. An entity stays as written, for the note renderer to read.
+const toText = (node: MarkdownNode): string =>
+  node.children
+    .map(child => {
+      if (isMarkdownNode(child) && INLINE_TYPES.includes(child.type)) {
+        return toText(child)
+      }
+
+      if (isMarkdownNode(child) && child.type !== "fence" && child.type !== "image") {
+        return toText(child) + " "
+      }
+
+      if (isMarkdownLeaf(child)) {
+        return leafToText(child)
+      }
+
+      return ""
+    })
+    .join("")
+
 export const markdownToText = (markdown: string) =>
-  marked.lexer(markdown).map(tokenToText).join(" ").replace(/\s+/g, " ").trim()
+  toText(parseMarkdown({content: markdown}))
+    .replace(/\s+/g, " ")
+    .trim()

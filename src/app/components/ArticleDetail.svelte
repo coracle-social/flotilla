@@ -94,7 +94,8 @@
             {/if}
             <div class="mx-auto flex w-full max-w-[68ch] flex-col gap-6 py-8">
               <ContentMarkdown
-                content={$event.content}
+                event={$event}
+                {url}
                 class="content-markdown--article {$article.summary()
                   ? ''
                   : 'content-markdown--lead'}" />

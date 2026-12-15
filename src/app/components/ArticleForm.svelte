@@ -17,7 +17,8 @@
   import type {Snippet} from "svelte"
   import {goto} from "$app/navigation"
   import {now, randomId, without} from "@welshman/lib"
-  import {getAddress, tagValues, topicTags} from "@welshman/util"
+  import {getAddress, LONG_FORM, makeEvent, prep, tagValues, topicTags} from "@welshman/util"
+  import type {TrustedEvent} from "@welshman/util"
   import {Article} from "@welshman/domain"
   import {
     breakMarkdown,
@@ -26,6 +27,7 @@
     hasFailedUpload,
     highlightMarkdown,
     isUploading,
+    readMarkdown,
     submitOnModEnter,
     toEvent,
   } from "@lib/editor"
@@ -44,6 +46,7 @@
   import Composer from "@app/components/editor/Composer.svelte"
   import ArticleToolbar from "@app/components/editor/ArticleToolbar.svelte"
   import {writer} from "@app/core/domain"
+  import {user} from "@app/core/user"
   import {DraftKey} from "@app/tools/drafts"
   import {makeComposer} from "@app/components/editor/composer"
   import {resolveMentions} from "@app/components/editor/mentions"
@@ -86,10 +89,10 @@
 
   const back = () => (url && !editing ? goto(pages.articles.path({url})) : history.back())
 
-  const getContent = () => toEvent(resolveMentions(composer.getDraft()))
+  const getContent = () => toEvent(resolveMentions(composer.getDraft()), readMarkdown)
 
   const togglePreview = () => {
-    preview = preview === undefined ? getContent().content : undefined
+    preview = preview ? undefined : prep(makeEvent(LONG_FORM, getContent()), user.get().pubkey)
   }
 
   const clearCover = () => {
@@ -199,7 +202,7 @@
   let summary = $state(initialValues?.summary ?? "")
   let image = $state(initialValues?.image ?? "")
   let topics = $state(initialValues?.topics ?? [])
-  let preview: string | undefined = $state()
+  let preview: TrustedEvent | undefined = $state()
 
   $effect(() => {
     const {text, entities, attachments} = $composer
@@ -293,7 +296,7 @@
           {@attach formatOnKeys(composer)} />
       {:else}
         <div class="composer composer-article composer-preview">
-          <ContentMarkdown content={preview} class="content-markdown--article" />
+          <ContentMarkdown event={preview} {url} class="content-markdown--article" />
         </div>
       {/if}
     </div>

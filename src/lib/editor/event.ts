@@ -1,5 +1,13 @@
 import {nth, spec, uniqBy} from "@welshman/lib"
-import {isAddress, isEvent, isProfile, isTopic, parse, ParsedType} from "@welshman/content"
+import {
+  isAddress,
+  isEvent,
+  isProfile,
+  isTopic,
+  parse,
+  ParsedType,
+  type Parsed,
+} from "@welshman/content"
 import {Address, Pubkey, renderCommandInvocation, type EventContent} from "@welshman/util"
 import {neventEncode} from "nostr-tools/nip19"
 import type {Attachment, Draft} from "./draft"
@@ -80,8 +88,7 @@ export const toWire = ({text, entities, attachments}: Draft, from = 0, to = text
 }
 
 // Tags come from the content as the renderer reads it, so a mention the composer didn't catch still gets its tag, and one in code gets none.
-const getTags = (content: string, attachments: Attachment[]) => {
-  const parsed = parse({content})
+const getTags = (content: string, parsed: Parsed[], attachments: Attachment[]) => {
   const imetas: string[][] = []
 
   const profiles = parsed
@@ -125,10 +132,14 @@ const getTags = (content: string, attachments: Attachment[]) => {
   ]
 }
 
-export const toEvent = (draft: Draft): EventContent => {
+// The content and its tags, read as a note unless read says otherwise, as readMarkdown does for an article.
+export const toEvent = (
+  draft: Draft,
+  read = (content: string): Parsed[] => parse({content}),
+): EventContent => {
   const content = toWire(draft).trim()
 
-  return {content, tags: getTags(content, draft.attachments)}
+  return {content, tags: getTags(content, read(content), draft.attachments)}
 }
 
 // Each profile, event, address, room and command the renderer would show becomes an entity, and a link with an imeta tag becomes an attachment that keeps it.

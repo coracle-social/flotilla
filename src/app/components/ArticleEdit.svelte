@@ -2,7 +2,7 @@
   import {uniq, without} from "@welshman/lib"
   import {getIdFilters, tagValues, topicTags} from "@welshman/util"
   import {Article} from "@welshman/domain"
-  import {fromEvent, toEvent} from "@lib/editor"
+  import {fromEvent, readMarkdown, toEvent} from "@lib/editor"
   import PageContent from "@lib/components/PageContent.svelte"
   import LoadingFallback from "@lib/components/LoadingFallback.svelte"
   import ArticleForm from "@app/components/ArticleForm.svelte"
@@ -26,7 +26,7 @@
 {#if $event}
   {@const article = reader(Article)($event)}
   {@const content = fromEvent($event)}
-  {@const contentTopics = tagValues(topicTags("t"), toEvent(content).tags)}
+  {@const contentTopics = tagValues(topicTags("t"), toEvent(content, readMarkdown).tags)}
   <ArticleForm
     {url}
     h={article.room()}

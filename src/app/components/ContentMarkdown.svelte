@@ -1,126 +1,209 @@
-<script lang="ts" module>
-  import DOMPurify from "dompurify"
-
-  // A leading slash would also match a protocol-relative `//evil.com`.
-  const isEntityPath = (href: string) =>
-    Boolean(href.match(/^\/n(event|ote|pub|profile|addr)1\w+$/))
-
-  // DOMPurify's defaults keep `style` and `form`, so allow only what marked emits.
-  const SANITIZE_OPTIONS = {
-    ALLOWED_TAGS: [
-      "a",
-      "blockquote",
-      "br",
-      "code",
-      "del",
-      "em",
-      "h1",
-      "h2",
-      "h3",
-      "h4",
-      "h5",
-      "h6",
-      "hr",
-      "img",
-      "li",
-      "ol",
-      "p",
-      "pre",
-      "strong",
-      "sub",
-      "sup",
-      "table",
-      "tbody",
-      "td",
-      "th",
-      "thead",
-      "tr",
-      "ul",
-    ],
-    ALLOWED_ATTR: ["align", "alt", "href", "rel", "src", "start", "target", "title"],
-  }
-
-  // DOMPurify has no option for target, and its hooks live on the instance rather than per render.
-  DOMPurify.addHook("afterSanitizeAttributes", node => {
-    if (node.tagName === "A" && !isEntityPath(node.getAttribute("href") ?? "")) {
-      node.setAttribute("target", "_blank")
-      node.setAttribute("rel", "noopener noreferrer")
-    }
-  })
-</script>
-
 <script lang="ts">
-  import {marked} from "marked"
-  import * as nip19 from "nostr-tools/nip19"
-  import {navigate} from "@app/navigation/navigate"
-  import {removeUndefined, tryCatch} from "@welshman/lib"
-  import {fromNostrURI} from "@welshman/util"
-  import {deriveDisplaysByPubkey} from "@app/tools/people/people"
+  import type {TrustedEvent} from "@welshman/util"
+  import {EventRef} from "@welshman/util"
+  import {
+    isCashu,
+    isCode,
+    isEmail,
+    isEmoji,
+    isInvoice,
+    isLink,
+    isNewline,
+    isProfile,
+    isText,
+    isTopic,
+  } from "@welshman/content"
+  import {
+    isMarkdownLeaf,
+    isMarkdownNode,
+    parseMarkdown,
+    type MarkdownChild,
+    type MarkdownLeaf,
+    type MarkdownNode,
+  } from "@welshman/content/markdown"
+  import Link from "@app/components/Link.svelte"
+  import ContentEmail from "@app/components/ContentEmail.svelte"
+  import ContentEmoji from "@app/components/ContentEmoji.svelte"
+  import ContentLinkBlock from "@app/components/ContentLinkBlock.svelte"
+  import ContentLinkInline from "@app/components/ContentLinkInline.svelte"
+  import ContentMention from "@app/components/ContentMention.svelte"
+  import ContentQuote from "@app/components/ContentQuote.svelte"
+  import ContentToken from "@app/components/ContentToken.svelte"
+  import ContentTopic from "@app/components/ContentTopic.svelte"
+  import {isQuote} from "@app/tools/quotes"
+  import {userSettingsValues} from "@app/core/settings"
 
   type Props = {
-    content: string
+    event: TrustedEvent
+    url?: string
     class?: string
   }
 
-  const {content, class: className}: Props = $props()
+  const {event, url, class: className}: Props = $props()
 
-  const entityPattern = /(nostr:)?n(event|ote|pub|profile|addr)\w{10,1000}/g
+  const tree = $derived(parseMarkdown(event))
 
-  // A display name is attacker-controlled, and `](` in one would re-point its own link.
-  const escapeMarkdown = (text: string) => text.replace(/[\\[\]<`*_]/g, "\\$&")
+  const isBlank = (child: MarkdownChild) =>
+    isMarkdownLeaf(child) && isText(child) && !child.value.trim()
 
-  const pubkeyFromEntity = (entity: string) => {
-    const {type, data} = nip19.decode(entity)
+  // A link or quote alone in its paragraph is drawn as a block, as it is on a line of its own in a note.
+  const getBlockLeaf = (paragraph: MarkdownNode) => {
+    const [child, ...rest] = paragraph.children.filter(child => !isBlank(child))
+    const isBlockLeaf =
+      rest.length === 0 &&
+      isMarkdownLeaf(child) &&
+      ((isLink(child) && $userSettingsValues.show_media) || isQuote(child))
 
-    if (type === "npub") {
-      return data
-    }
-    if (type === "nprofile") {
-      return data.pubkey
-    }
+    return isBlockLeaf ? child : undefined
   }
 
-  // A display is bech32 until the profile arrives, and nothing would parse the markdown again.
-  const mentionedPubkeys = $derived(
-    removeUndefined(
-      Array.from(content.matchAll(entityPattern)).map(([match]) =>
-        tryCatch(() => pubkeyFromEntity(fromNostrURI(match))),
-      ),
-    ),
-  )
+  // The text a node reads as, which an image's alt and a fence's code are.
+  const getText = (node: MarkdownNode): string =>
+    node.children
+      .map(child => {
+        if (isMarkdownNode(child)) {
+          return getText(child)
+        }
 
-  const displays = $derived(deriveDisplaysByPubkey(mentionedPubkeys))
+        if (isMarkdownLeaf(child)) {
+          return isText(child) || isCode(child) ? child.value : child.raw
+        }
 
-  // Bech32 entities aren't markdown, so swap them for links before parsing.
-  const linkEntities = (markdown: string) =>
-    markdown.replace(entityPattern, match => {
-      const entity = fromNostrURI(match)
-      const pubkey = tryCatch(() => pubkeyFromEntity(entity))
-      const name = pubkey ? $displays.get(pubkey) : undefined
+        return ""
+      })
+      .join("")
 
-      // An entity with no name to show still reads better truncated than as raw bech32
-      const display = name ? "@" + name : entity.slice(0, 16) + "…"
+  // A nostr: link opens the entity in the app.
+  const getEntityPath = (href: string) => {
+    const [, entity] = href.match(/^nostr:(n(?:event|ote|pub|profile|addr)1[a-z\d]+)$/i) || []
 
-      return `[${escapeMarkdown(display)}](/${entity})`
-    })
-
-  const html = $derived(
-    DOMPurify.sanitize(marked.parse(linkEntities(content), {async: false}), SANITIZE_OPTIONS),
-  )
-
-  // Entity links point at the app's own bech32 route, so route them rather than reloading.
-  const onclick = (clickEvent: MouseEvent) => {
-    const href = (clickEvent.target as HTMLElement).closest("a")?.getAttribute("href") ?? undefined
-
-    if (href && isEntityPath(href)) {
-      clickEvent.preventDefault()
-      navigate(href)
-    }
+    return entity ? "/" + entity : undefined
   }
 </script>
 
-<!-- svelte-ignore a11y_no_static_element_interactions -->
-<!-- svelte-ignore a11y_click_events_have_key_events -->
-<div {onclick} class="content-markdown flex flex-col gap-4 overflow-hidden leading-6 {className}">
-  {@html html}
+{#snippet children(node: MarkdownNode, isInLink: boolean, isTight: boolean)}
+  {#each node.children as child, i (i)}
+    {#if isMarkdownNode(child)}
+      {@render block(child, isInLink, isTight)}
+    {:else if isMarkdownLeaf(child)}
+      {@render leaf(child, isInLink)}
+    {/if}
+  {/each}
+{/snippet}
+
+{#snippet leaf(child: MarkdownLeaf, isInLink: boolean)}
+  {#if isText(child)}
+    {child.value}
+  {:else if isNewline(child)}
+    <br />
+  {:else if isCode(child)}
+    <code>{child.value}</code>
+  {:else if isEmoji(child)}
+    <ContentEmoji value={child.value} />
+  {:else if isInLink}
+    {child.raw}
+  {:else if isTopic(child)}
+    <ContentTopic value={child.value} />
+  {:else if isEmail(child)}
+    <ContentEmail value={child.value} />
+  {:else if isCashu(child) || isInvoice(child)}
+    <ContentToken value={child.value} />
+  {:else if isLink(child)}
+    <ContentLinkInline url={child.value.url.toString()} {event} />
+  {:else if isProfile(child)}
+    <ContentMention value={child.value} {url} />
+  {:else if isQuote(child)}
+    <ContentQuote {url} ref={EventRef.fromPointer(child.value)} raw={child.raw} {event} inline />
+  {:else}
+    {child.raw}
+  {/if}
+{/snippet}
+
+{#snippet row(node: MarkdownNode, isHeader: boolean)}
+  <tr>
+    {#each node.children.filter(isMarkdownNode) as cell, i (i)}
+      <svelte:element
+        this={isHeader ? "th" : "td"}
+        style={cell.align ? `text-align: ${cell.align}` : undefined}>
+        {@render children(cell, false, false)}
+      </svelte:element>
+    {/each}
+  </tr>
+{/snippet}
+
+{#snippet anchor(node: MarkdownNode)}
+  {@const entityPath = node.href ? getEntityPath(node.href) : undefined}
+  {#if entityPath}
+    <Link href={entityPath}>{@render children(node, true, false)}</Link>
+  {:else if node.href}
+    <Link external href={node.href}>{@render children(node, true, false)}</Link>
+  {:else}
+    {@render children(node, true, false)}
+  {/if}
+{/snippet}
+
+{#snippet block(node: MarkdownNode, isInLink: boolean, isTight: boolean)}
+  {#if node.type === "heading"}
+    <svelte:element this={`h${node.level}`}>{@render children(node, false, false)}</svelte:element>
+  {:else if node.type === "paragraph"}
+    {@const blockLeaf = getBlockLeaf(node)}
+    {#if blockLeaf && isLink(blockLeaf)}
+      <ContentLinkBlock url={blockLeaf.value.url.toString()} {event} />
+    {:else if blockLeaf && isQuote(blockLeaf)}
+      <ContentQuote {url} ref={EventRef.fromPointer(blockLeaf.value)} raw={blockLeaf.raw} {event} />
+    {:else if isTight}
+      {@render children(node, isInLink, false)}
+    {:else}
+      <p>{@render children(node, isInLink, false)}</p>
+    {/if}
+  {:else if node.type === "quote"}
+    <blockquote>{@render children(node, false, false)}</blockquote>
+  {:else if node.type === "list" && node.ordered}
+    <ol start={node.start}>{@render children(node, false, Boolean(node.tight))}</ol>
+  {:else if node.type === "list"}
+    <ul>{@render children(node, false, Boolean(node.tight))}</ul>
+  {:else if node.type === "item"}
+    <li>
+      {#if node.checked !== undefined}
+        <input type="checkbox" disabled checked={node.checked} />
+      {/if}
+      {@render children(node, false, isTight)}
+    </li>
+  {:else if node.type === "fence"}
+    <pre><code>{getText(node)}</code></pre>
+  {:else if node.type === "rule"}
+    <hr />
+  {:else if node.type === "table"}
+    {@const [head, ...body] = node.children.filter(isMarkdownNode)}
+    <table>
+      <thead>
+        {#if head}
+          {@render row(head, true)}
+        {/if}
+      </thead>
+      <tbody>
+        {#each body as bodyRow, i (i)}
+          {@render row(bodyRow, false)}
+        {/each}
+      </tbody>
+    </table>
+  {:else if node.type === "strong"}
+    <strong>{@render children(node, isInLink, false)}</strong>
+  {:else if node.type === "em"}
+    <em>{@render children(node, isInLink, false)}</em>
+  {:else if node.type === "strike"}
+    <del>{@render children(node, isInLink, false)}</del>
+  {:else if node.type === "anchor"}
+    {@render anchor(node)}
+  {:else if node.type === "image" && node.href}
+    <img src={node.href} alt={getText(node)} title={node.title} />
+  {:else if node.type === "image"}
+    {getText(node)}
+  {:else if node.type === "html" && node.tag}
+    <svelte:element this={node.tag}>{@render children(node, isInLink, false)}</svelte:element>
+  {/if}
+{/snippet}
+
+<div class="content-markdown flex flex-col gap-4 overflow-hidden leading-6 {className}">
+  {@render children(tree, false, false)}
 </div>

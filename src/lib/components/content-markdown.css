@@ -1,5 +1,5 @@
 @layer components {
-  /* Rendered markdown is raw html, so it can't carry utility classes — style the tags. */
+  /* Markdown is drawn as bare tags, so the tags are styled rather than given utility classes. */
   .content-markdown {
     h1 {
       @apply text-2xl leading-tight;

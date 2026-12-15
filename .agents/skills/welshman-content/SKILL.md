@@ -70,13 +70,14 @@ isText     isTopic
 | Export | Description |
 |--------|-------------|
 | `renderAsText(parsed, options?)` | Renders `Parsed \| Parsed[]` to a `Renderer`; call `.toString()` to get a string. Links render as full URLs and entities as their full bech32 string, because the text `renderLink` returns the href and drops the `renderEntity` display text. |
-| `renderAsHtml(parsed, options?)` | Same, but produces escaped HTML with `<a>` tags and sanitized hrefs. Default `entityBase` is `https://njump.me/`. |
+| `renderAsHtml(parsed, options?)` | Same, but produces escaped HTML with `<a>` tags whose hrefs pass `sanitizeHref`; a link whose href doesn't is its escaped text. Default `entityBase` is `https://njump.me/`. |
 | `render(parsed, renderer)` | Low-level: renders into an existing `Renderer` instance. |
 | `makeTextRenderer(options?)` | Creates a `Renderer` pre-configured for text output. |
 | `makeHtmlRenderer(options?)` | Creates a `Renderer` pre-configured for HTML output. |
 | `Renderer` | Class with `addText`, `addLink`, `addEntityLink`, `addNewlines`, `toString`. |
 | `summarize(parsed, getName?)` | Replaces every element that is not prose (entities, links, invoices) with `Text` naming it — "another message", "a link to example.com", "an image". Returns `Parsed[]`, so it composes with `truncate`, `reduceLinks` and either renderer. |
 | `defaultSummaryName(parsed)` | The name `summarize` uses for an element its `getName` returned `undefined` for, or `undefined` itself for prose. |
+| `sanitizeHref(href)` / `sanitizeSrc(src)` | The url checks links and images go through, here and in the `markdown` entry: relative, `http(s)`, `ws(s)`, `mailto`, `nostr` and `lightning` hrefs; absolute `http(s)` or raster `data:image` srcs. Each returns the url, or `undefined` for one it rejects. |
 
 `RenderOptions` fields (all optional when using the convenience functions):
 
@@ -94,6 +95,19 @@ Individual per-type render helpers are also exported (`renderText`, `renderLink`
 ### Extending the parser
 
 `parsers` is the ordered array of individual parsers (`parseCommand`, `parseNewline`, `parseLegacyMention`, `parseTopic`, `parseCodeBlock`, `parseCodeInline`, `parseAddress`, `parseProfile`, `parseEmoji`, `parseEvent`, `parseCashu`, `parseInvoice`, `parseEmail`, `parseRoom`, `parseLink`), and `parseNext(raw, context)` runs them in order at the current position. Each takes `(text, context: ParseContext)` and returns a `Parsed` or nothing. Order matters — `parseRoom` runs before `parseLink` so a `host'room` reference isn't swallowed as a bare-domain link.
+
+### Markdown (`@welshman/content/markdown`)
+
+A separate entry point, so an app that only shows notes never loads `@lezer/markdown`.
+
+| Export | Description |
+|--------|-------------|
+| `parseMarkdown({ content?, tags? })` | Parses markdown (CommonMark plus GFM tables, task lists and strikethrough) into a `document` `MarkdownNode`. Every child has `from`/`to` indexing the untrimmed content. The note parsers run at the start of each word, so mentions, topics, emoji and bare urls are leaves, and an entity in backticks stays code. |
+| `renderMarkdown(node, options?)` | Renders a tree to html that is safe without DOMPurify. Leaves render as `renderAsHtml` would, with `markdownRenderOptions`, which need no DOM. |
+| `isMarkdownNode` / `isMarkdownMark` / `isMarkdownLeaf` | Tell a child apart: a node has `children`, a mark is `{type: "mark", raw}`, and a leaf is a `Parsed` with a range. |
+| `HTML_TAGS` | The inline tags kept: `b strong i em u s del ins mark small kbd sup sub`, without attributes and only in matched pairs. `<br>` is a `newline` leaf; any other html is text. |
+
+Node types: `document`, `heading` (`level`), `paragraph`, `quote`, `list` (`ordered`, `start`, `tight`), `item` (`checked`), `fence` (`lang`), `rule`, `table`, `row`, `cell` (`align`), `strong`, `em`, `strike`, `anchor` (`href`, `title`), `image` (`href`, `title`), `html` (`tag`). A markdown link is an `anchor`, since `link` is a bare url's leaf, and inline code is a `code` leaf whose `value` is the code. A link reference nobody defined is text, and an unsafe href is left off the node.
 
 ## Common Patterns
 
@@ -216,7 +230,7 @@ const emojiElements = parsed.filter(isEmoji)
 
 ## Integration Notes
 
-- `@welshman/content` has no dependencies on other welshman packages. It depends on `@braintree/sanitize-url` as a direct dependency and requires `nostr-tools` ^2.x as a peer dependency (consumers must install it).
+- `@welshman/content` has no dependencies on other welshman packages. It depends on `@lezer/markdown` (for the `markdown` entry) as a direct dependency and requires `nostr-tools` ^2.x as a peer dependency (consumers must install it).
 - Pass `event.content` and `event.tags` to `parse` together so that `imeta`, `emoji` and legacy mention tags are resolved.
 - `ParsedLinkValue.meta` is populated from `imeta` tags (NIP-92). When an event carries media metadata, `meta` includes fields like `url`, `m` (MIME type), `blurhash` and `dim`.
 - Call `reduceLinks` after `parse` and before `truncate` so that a link grid counts as a single media unit when truncating.
@@ -236,3 +250,5 @@ const emojiElements = parsed.filter(isEmoji)
 - **Only the start of the content is an invocation**, so `look in /etc/passwd` produces no `Command`.
 - **`renderOne` renders `ParsedRoom` as plain text** (`r.addText(p.raw)`) rather than a link, because the renderer does not know a room's display name. A UI handles `isRoom` itself, the same as `isLinkGrid`.
 - **Email matching strips a leading `mailto:`**, so `ParsedEmail.value` is always the bare address.
+- **A markdown tree's text `value` is decoded, its `raw` is not**: `&amp;` has value `&`, and a backslash escape's `\` is a mark of its own.
+- **Inside a markdown anchor, leaves are still leaves**, so tags can be read from them, but a renderer should show them as their `raw` text, since a link can't hold another.

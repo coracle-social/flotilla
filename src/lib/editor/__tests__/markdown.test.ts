@@ -146,7 +146,7 @@ describe("highlightMarkdown", () => {
     expect(styled).toContainEqual(["md-link", "[a link](https://example.com)"])
     expect(styled).toContainEqual(["md-quote", "> a quote with **emphasis**\n"])
     expect(styled).toContainEqual(["md-list-mark", "1."])
-    expect(styled).toContainEqual(["md-task", "[ ] "])
+    expect(styled).toContainEqual(["md-task", "[ ]"])
     expect(styled).toContainEqual(["md-codeblock", "const a = [b](c) // not a link\n"])
     expect(styled).toContainEqual(["md-heading", "Setext heading\n"])
     expect(styled).toContainEqual(["md-rule", "---\n"])
@@ -225,7 +225,7 @@ describe("continueList", () => {
 
   it("keeps the item's indentation and spacing", () => {
     expect(enter("- one\n  - two")?.text).toBe("- one\n  - two\n  - ")
-    expect(enter("\t1.  tab")?.text).toBe("\t1.  tab\n\t2.  ")
+    expect(enter("- a\n\t1.  tab")?.text).toBe("- a\n\t1.  tab\n\t2.  ")
   })
 
   it("splits an item at the caret", () => {
@@ -234,7 +234,7 @@ describe("continueList", () => {
 
   it("takes the marker off an empty item, which ends the list", () => {
     expect(enter("- one\n- ")).toEqual({text: "- one\n", selection: undefined})
-    expect(enter("- one\n  2. ")?.text).toBe("- one\n")
+    expect(enter("- one\n\n  2. ")?.text).toBe("- one\n\n")
     expect(enter("> a\n> ")?.text).toBe("> a\n")
     expect(enter("- [ ] ")?.text).toBe("")
   })
