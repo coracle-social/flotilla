@@ -18,7 +18,6 @@ import {
   appPolicyConnectivity,
   appPolicyLogSignerMethods,
   appPolicyRelayStats,
-  appPolicySignerRequests,
   appPolicyWraps,
 } from "@welshman/app"
 import type {AppOptions, AppPolicy, PluginClass} from "@welshman/app"
@@ -37,7 +36,6 @@ export const appPolicies: AppPolicy[] = [
   appPolicyConnectivity,
   appPolicyCacheDecrypt,
   appPolicyLogSignerMethods,
-  appPolicySignerRequests,
 ]
 
 // Where an identity's events live, which the app is built over rather than making its own

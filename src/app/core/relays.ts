@@ -153,7 +153,7 @@ export const deriveRelayAccess = (url: string) =>
 const isOffLimits = (url: string) =>
   (PLATFORM_RELAYS.length > 0 && !PLATFORM_RELAYS.includes(url)) || BLOCKED_RELAYS.includes(url)
 
-const offLimitsPolicy = (socket: Socket) => socket.vetoOpen(() => isOffLimits(socket.url))
+const offLimitsPolicy = (socket: Socket) => socket.block(() => isOffLimits(socket.url))
 
 // A relay refusing reads and serving nothing has turned the session away, not the request.
 const denialPolicy = (socket: Socket) => {

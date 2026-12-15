@@ -116,7 +116,7 @@ concepts (`conversation.css`, `room.css`, `role-badge.css`, `space-menu.css`), w
   not, built from the socket, its auth, whether the relay keeps refusing requests, and pending trust; plus the
   policy that keeps blocked relays closed
 - `publications.ts` (publish status by event id), `signer.ts` (`signerRequests` and
-  `signerHealth`, bound to welshman's `SignerRequests`), `notify.ts`
+  `signerHealth`, folded from the `Logger`'s `"signer"` messages), `notify.ts`
 - `env.ts`: every `VITE_` value, parsed
 - `nip46.ts`
 - `pomade.ts`: email login through pomade, the pomade session type, and deactivating the session on
