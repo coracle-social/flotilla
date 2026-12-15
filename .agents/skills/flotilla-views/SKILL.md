@@ -107,15 +107,15 @@ mobile. Pages outside a space use `Page`, `PageBar` and `PageContent` themselves
   `pageRoutes`, so a page added without a route and title fails the type check.
 - `locations.ts`: where an event lives. `getEventPath(event, urls)` covers DMs, room messages
   (`?at=`) and comments (through their root), and returns `undefined` for an event with no page.
-  `goToEvent(event)` scrolls to the event if it is rendered with a `data-event` attribute,
-  navigates otherwise, and opens anything without a page as a note. `makeEventPermalink` is the
-  shareable form.
+  `makeEventPermalink` is the shareable form.
 - `history.ts`: `setupHistory` records the last page visited in each space and in messages.
-  `goToSpace(url)` goes to that page, else the space's about page, and `goToHome` goes home, or
-  to the first platform space.
-- `overlays.ts`: the note overlay (below).
+- `navigate.ts`: `navigate` (below). `goToSpace(url)` goes to the last page visited in a space,
+  else its about page, and `goToHome` goes home, or to the first platform space.
+- `overlays.ts`: the note overlay (below). `goToEvent(event)` scrolls to the event if it is
+  rendered with a `data-event` attribute, navigates otherwise, and opens anything without a page
+  as a note.
 
-`goToMessages(pubkeys)` in `history.ts` goes to the messages page or a conversation.
+`goToMessages(pubkeys)` in `navigate.ts` goes to the messages page or a conversation.
 `openMessages(pubkeys)` in `src/app/components/flows/messages.ts` first asks for messaging relays
 with `MessagesEnable`, and components use it.
 

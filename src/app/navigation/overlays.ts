@@ -1,4 +1,5 @@
-import {EventRef} from "@welshman/util"
+import * as nip19 from "nostr-tools/nip19"
+import {EventRef, MESSAGE} from "@welshman/util"
 import type {IEventRef} from "@welshman/util"
 import {goto, pushState, replaceState} from "$app/navigation"
 import {page} from "$app/state"
@@ -6,7 +7,9 @@ import {getSourceRelays} from "@app/core/sources"
 import type {Sourced} from "@app/core/sources"
 import {popHistory, traverse} from "@app/navigation/dialogs"
 import {getHomePath} from "@app/navigation/history"
+import {getEventDestination, scrollToEvent} from "@app/navigation/locations"
 import {navigate} from "@app/navigation/navigate"
+import type {NavigateOptions} from "@app/navigation/navigate"
 import {decodeRelay, encodeRelay} from "@app/navigation/pages"
 
 // A note opens over the page with its pointer and its space in the url, so it survives a reload and can be shared.
@@ -88,4 +91,27 @@ export const goToNote = (ref: IEventRef, url?: string) => {
   )
 
   return navigate(next.pathname + next.search, {replaceState: true})
+}
+
+export const goToEvent = (sourced: Sourced, options: NavigateOptions = {}) => {
+  const {event} = sourced
+  const path = getEventDestination(sourced)
+
+  if (path) {
+    if (!scrollToEvent(event.id)) {
+      // A message's transcript anchors on its timestamp, so the pointer lets the jump wait
+      // for this exact event instead of landing on whatever sits at or after the anchor.
+      const pointer =
+        event.kind === MESSAGE
+          ? nip19.neventEncode({id: event.id, relays: getSourceRelays(sourced)})
+          : undefined
+      const target = pointer ? `${path}${path.includes("?") ? "&" : "?"}event=${pointer}` : path
+      const isCurrentPage = target.replace(/\?.*$/, "") === page.url.pathname
+
+      navigate(target, {replaceState: isCurrentPage, ...options})
+    }
+  } else {
+    // An event with no page of its own opens over whatever is on screen.
+    openEventNote(sourced, {replaceState: options.replaceState})
+  }
 }

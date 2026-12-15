@@ -2,7 +2,7 @@ import {app} from "@app/core/app"
 import {sourceEvent} from "@app/core/sources"
 import {navigate} from "@app/navigation/navigate"
 import {pushToast} from "@app/navigation/toast"
-import {goToEvent} from "@app/navigation/locations"
+import {goToEvent} from "@app/navigation/overlays"
 import {onNotificationTap, resolveNotificationPath} from "@app/tools/push/taps"
 import type {NotificationTap} from "@app/tools/push/taps"
 

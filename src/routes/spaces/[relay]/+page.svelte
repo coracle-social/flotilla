@@ -2,7 +2,7 @@
   import theme from "tailwindcss/defaultTheme"
   import SecondaryNav from "@lib/components/SecondaryNav.svelte"
   import * as pages from "@app/navigation/pages"
-  import {goToSpace} from "@app/navigation/history"
+  import {goToSpace} from "@app/navigation/navigate"
   import SpaceMenu from "@app/components/SpaceMenu.svelte"
   import SpaceNotify from "@app/components/SpaceNotify.svelte"
   import type {PageProps} from "./$types"

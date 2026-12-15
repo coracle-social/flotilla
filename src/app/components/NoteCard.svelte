@@ -9,7 +9,7 @@
   import Profile from "@app/components/Profile.svelte"
   import ProfileName from "@app/components/ProfileName.svelte"
   import {getMuteReason} from "@app/tools/people/muting"
-  import {goToEvent} from "@app/navigation/locations"
+  import {goToEvent} from "@app/navigation/overlays"
   import {getPublishedTimestamp} from "@app/tools/content"
 
   type Props = {

@@ -7,7 +7,7 @@
   import ProfileSpaces from "@app/components/ProfileSpaces.svelte"
   import {events, network, roomLists} from "@app/core/plugins"
   import {sourceEvent} from "@app/core/sources"
-  import {goToEvent} from "@app/navigation/locations"
+  import {goToEvent} from "@app/navigation/overlays"
   import {pushModal} from "@app/navigation/dialogs"
 
   type Props = {

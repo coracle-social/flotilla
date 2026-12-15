@@ -6,7 +6,7 @@
   import ModalBody from "@lib/components/ModalBody.svelte"
   import {sourceEvent} from "@app/core/sources"
   import {popModal} from "@app/navigation/dialogs"
-  import {goToEvent} from "@app/navigation/locations"
+  import {goToEvent} from "@app/navigation/overlays"
   import {loadQuote} from "@app/tools/quotes"
   import {pushToast} from "@app/navigation/toast"
 

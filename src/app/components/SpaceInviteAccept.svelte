@@ -1,7 +1,7 @@
 <script lang="ts">
   import {debounce} from "throttle-debounce"
   import {maybe} from "@welshman/lib"
-  import {navigate} from "@app/navigation/navigate"
+  import {navigate, goToSpace} from "@app/navigation/navigate"
   import {preventDefault} from "@lib/html"
   import {slideAndFade} from "@lib/transition"
   import Spinner from "@lib/components/Spinner.svelte"
@@ -24,7 +24,6 @@
   import SpaceJoinStatus from "@app/components/SpaceJoinStatus.svelte"
   import {pushToast} from "@app/navigation/toast"
   import * as pages from "@app/navigation/pages"
-  import {goToSpace} from "@app/navigation/history"
   import {acceptInvite, parseInviteLink} from "@app/areas/spaces/invites"
   import {userNotificationSettings} from "@app/tools/alerts/preferences"
   import {trackSubmit} from "@app/components/flows/submit"

@@ -53,7 +53,7 @@ Gift wraps are only synced once the user opts in (`shouldUnwrap` in `src/app/are
 |---|---|---|---|---|
 | Profile | `PROFILE` (0) | `Profile` | none | `settings/profile`, `SignUp`, `ProfileDelete` |
 | Settings | `APP_DATA` (30078), `d` = `flotilla/settings`, encrypted | `AppData` | `src/app/core/settings.ts` | `settings/*` |
-| Status (NIP-38) | `STATUS` (30315), `d` = `general` | none | `src/app/tools/people/statuses.ts` | `ProfileStatus` |
+| Status (NIP-38) | `STATUS` (30315), `d` = `general` | `Status` | welshman's `Statuses` plugin, bound in `src/app/core/plugins.ts` | `ProfileStatus` |
 | Profile pins | `PINS` (10001) | `PinList` | `src/app/tools/people/pins.ts` | profile pages |
 | Spaces and rooms | `ROOMS` (10009) | `RoomList` | `src/app/core/user.ts`, `spaces/rooms/lists.ts` | the sidebar, `spaces` |
 | Follows and mutes | `FOLLOWS` (3), `MUTES` (10000) | `FollowList`, `MuteList` | `src/app/tools/people/` | people pages, muting |

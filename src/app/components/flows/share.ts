@@ -8,11 +8,11 @@ import {relays} from "@app/core/plugins"
 import {pushModal} from "@app/navigation/dialogs"
 import * as pages from "@app/navigation/pages"
 import {pushToast} from "@app/navigation/toast"
-import {shareTo} from "@app/tools/share"
 import type {Share} from "@app/tools/share"
 import {hasRooms} from "@app/tools/spaces"
 import ShareDialog from "@app/components/Share.svelte"
 import ShareEvent from "@app/components/ShareEvent.svelte"
+import {shareTo} from "@app/components/flows/compose"
 
 const openShareDialog = (share: Share) => {
   if (app.get().user?.pubkey) {

@@ -13,7 +13,7 @@
   import ModalFooter from "@lib/components/ModalFooter.svelte"
   import RelayLabel from "@app/components/RelayLabel.svelte"
   import {followMove} from "@app/tools/spaces"
-  import {goToMovedSpace} from "@app/navigation/history"
+  import {goToMovedSpace} from "@app/navigation/navigate"
   import {trackSubmit} from "@app/components/flows/submit"
 
   type Props = {

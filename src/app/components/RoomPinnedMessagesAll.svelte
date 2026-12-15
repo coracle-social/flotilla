@@ -16,7 +16,7 @@
   import RoomName from "@app/components/RoomName.svelte"
   import {deriveRoomPermissions} from "@app/areas/spaces/rooms"
   import {deriveRoomPinnedEvents} from "@app/areas/spaces/rooms/pins"
-  import {goToEvent} from "@app/navigation/locations"
+  import {goToEvent} from "@app/navigation/overlays"
   import {toggleMessagePin} from "@app/components/flows/pins"
 
   type Props = {

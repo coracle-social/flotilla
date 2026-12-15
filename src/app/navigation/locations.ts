@@ -1,6 +1,5 @@
 import {writable} from "svelte/store"
 import * as nip19 from "nostr-tools/nip19"
-import {page} from "$app/state"
 import {tryCatch} from "@welshman/lib"
 import type {Maybe} from "@welshman/lib"
 import type {TrustedEvent} from "@welshman/util"
@@ -19,9 +18,6 @@ import {
 import {PLATFORM_URL} from "@app/core/env"
 import {getActivityTarget, getSourceRelays} from "@app/core/sources"
 import type {Sourced} from "@app/core/sources"
-import {navigate} from "@app/navigation/navigate"
-import type {NavigateOptions} from "@app/navigation/navigate"
-import {openEventNote} from "@app/navigation/overlays"
 import * as pages from "@app/navigation/pages"
 
 const getMessagePath = (url: string, event: TrustedEvent) => {
@@ -97,26 +93,3 @@ export const scrollToEvent = (id: string) => {
 // The page goToEvent navigates to, which a poll skips since it opens as a card over the page wherever it turns up.
 export const getEventDestination = (sourced: Sourced) =>
   sourced.event.kind === POLL ? undefined : getEventPage(sourced)
-
-export const goToEvent = (sourced: Sourced, options: NavigateOptions = {}) => {
-  const {event} = sourced
-  const path = getEventDestination(sourced)
-
-  if (path) {
-    if (!scrollToEvent(event.id)) {
-      // A message's transcript anchors on its timestamp, so the pointer lets the jump wait
-      // for this exact event instead of landing on whatever sits at or after the anchor.
-      const pointer =
-        event.kind === MESSAGE
-          ? nip19.neventEncode({id: event.id, relays: getSourceRelays(sourced)})
-          : undefined
-      const target = pointer ? `${path}${path.includes("?") ? "&" : "?"}event=${pointer}` : path
-      const replaceState = target.replace(/\?.*$/, "") === page.url.pathname
-
-      navigate(target, {replaceState, ...options})
-    }
-  } else {
-    // An event with no page of its own opens over whatever is on screen.
-    openEventNote(sourced, {replaceState: options.replaceState})
-  }
-}

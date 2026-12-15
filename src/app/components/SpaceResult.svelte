@@ -5,7 +5,7 @@
   import SpaceInviteAccept from "@app/components/SpaceInviteAccept.svelte"
   import {userSpaceUrls} from "@app/core/user"
   import {pushModal} from "@app/navigation/dialogs"
-  import {goToSpace} from "@app/navigation/history"
+  import {goToSpace} from "@app/navigation/navigate"
 
   type Props = {
     url: string

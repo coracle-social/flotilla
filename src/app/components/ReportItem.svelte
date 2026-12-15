@@ -13,7 +13,7 @@
   import ReportMenu from "@app/components/ReportMenu.svelte"
   import {network} from "@app/core/plugins"
   import {pushModal} from "@app/navigation/dialogs"
-  import {goToEvent} from "@app/navigation/locations"
+  import {goToEvent} from "@app/navigation/overlays"
 
   type Props = {
     url: string

@@ -1,8 +1,7 @@
-import {derived, get, writable} from "svelte/store"
+import {derived, writable} from "svelte/store"
 import {page} from "$app/stores"
 import {PLATFORM_RELAYS} from "@app/core/env"
 import {activeSpaceUrls} from "@app/core/user"
-import {navigate} from "@app/navigation/navigate"
 import * as pages from "@app/navigation/pages"
 
 export let lastMessagesUrl: string | undefined = undefined
@@ -56,19 +55,8 @@ export const hasSpacePage = (url: string) => lastPageBySpaceUrl.has(url)
 export const makeSpaceEntryPath = (url: string) =>
   lastPageBySpaceUrl.get(url) ?? pages.spaceAbout.path({url})
 
-export const goToSpace = (url: string, options: {replaceState?: boolean} = {}) =>
-  navigate(makeSpaceEntryPath(url), options)
-
-export const goToMovedSpace = (oldUrl: string, newUrl: string) =>
-  navigate(get(page).url.pathname.replace(pages.encodeRelay(oldUrl), pages.encodeRelay(newUrl)))
-
 export const getHomePath = () =>
   PLATFORM_RELAYS.length > 0 ? makeSpaceEntryPath(PLATFORM_RELAYS[0]) : pages.home.path()
 
-export const goToHome = () => navigate(getHomePath(), {keepModal: true, replaceState: true})
-
 export const getMessagesPath = (pubkeys: string[] = []) =>
   pubkeys.length > 0 ? pages.conversation.path({pubkeys}) : (lastMessagesUrl ?? "/chat")
-
-export const goToMessages = (pubkeys: string[] = [], options: {replaceState?: boolean} = {}) =>
-  navigate(getMessagesPath(pubkeys), options)

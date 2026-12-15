@@ -8,7 +8,7 @@
   import ProfileName from "@app/components/ProfileName.svelte"
   import {sourceEvent} from "@app/core/sources"
   import type {BookmarkFolder} from "@app/areas/bookmarks"
-  import {goToEvent} from "@app/navigation/locations"
+  import {goToEvent} from "@app/navigation/overlays"
 
   type Props = {
     folder: BookmarkFolder

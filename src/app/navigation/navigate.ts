@@ -1,6 +1,8 @@
 import {goto} from "$app/navigation"
 import {page} from "$app/state"
 import {dropModals, historySettled} from "@app/navigation/dialogs"
+import {getHomePath, getMessagesPath, makeSpaceEntryPath} from "@app/navigation/history"
+import {encodeRelay} from "@app/navigation/pages"
 
 export type NavigateOptions = Parameters<typeof goto>[1] & {keepModal?: boolean}
 
@@ -21,3 +23,14 @@ export const navigate = async (path: string, {keepModal, ...options}: NavigateOp
 
   return goto(path, {...options, replaceState: isCurrentUrl || (options.replaceState && !dropped)})
 }
+
+export const goToSpace = (url: string, options: {replaceState?: boolean} = {}) =>
+  navigate(makeSpaceEntryPath(url), options)
+
+export const goToMovedSpace = (oldUrl: string, newUrl: string) =>
+  navigate(page.url.pathname.replace(encodeRelay(oldUrl), encodeRelay(newUrl)))
+
+export const goToHome = () => navigate(getHomePath(), {keepModal: true, replaceState: true})
+
+export const goToMessages = (pubkeys: string[] = [], options: {replaceState?: boolean} = {}) =>
+  navigate(getMessagesPath(pubkeys), options)

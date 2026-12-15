@@ -10,8 +10,8 @@
   import {network} from "@app/core/plugins"
   import {sourceEvent} from "@app/core/sources"
   import * as pages from "@app/navigation/pages"
-  import {getEventDestination, goToEvent} from "@app/navigation/locations"
-  import {goToNote} from "@app/navigation/overlays"
+  import {getEventDestination} from "@app/navigation/locations"
+  import {goToEvent, goToNote} from "@app/navigation/overlays"
   import type {PageProps} from "./$types"
 
   const {params}: PageProps = $props()

@@ -14,8 +14,7 @@
   import type {Sourced} from "@app/core/sources"
   import {getRepliesFilters, loadReplies} from "@app/tools/interactions/interactions"
   import {isReplyTo} from "@app/tools/targets"
-  import {openEventNote} from "@app/navigation/overlays"
-  import {goToEvent} from "@app/navigation/locations"
+  import {openEventNote, goToEvent} from "@app/navigation/overlays"
 
   type Props = {
     event: TrustedEvent

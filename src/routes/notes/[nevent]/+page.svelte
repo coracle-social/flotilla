@@ -2,7 +2,7 @@
   import {onMount} from "svelte"
   import {page} from "$app/state"
   import Spinner from "@lib/components/Spinner.svelte"
-  import {goToHome} from "@app/navigation/history"
+  import {goToHome} from "@app/navigation/navigate"
   import {goToNote} from "@app/navigation/overlays"
   import * as pages from "@app/navigation/pages"
   import type {PageProps} from "./$types"

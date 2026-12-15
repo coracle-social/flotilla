@@ -84,7 +84,7 @@ unrelated to flotilla's `@app/*`. App modules use it freely, for example `naviga
 
 ## `src/app` by directory
 
-`src/app/components` is flat except for `hosting/`, `editor/` and `flows/`. `editor/` binds `lib/editor` to the app: `makeComposer` (`composer.ts`) with names, uploads, searches and mention linking, drawn by `Composer.svelte` with its popup, cards and suggestion rows, and the article toolbar. `flows/` holds the UI that several components share or that a route or the root layout starts: `share.ts` (sharing an event, native shares and the Android share intent), `quotes.ts` (`goToQuote`, `quoteEvent`), `messages.ts` (`openMessages`, which asks for messaging relays first), `readAloud.ts` (`readEventAloud`, which asks to leave a call first) and `deepLinks.ts`. It also holds the CSS families for app
+`src/app/components` is flat except for `hosting/`, `editor/` and `flows/`. `editor/` binds `lib/editor` to the app: `makeComposer` (`composer.ts`) with names, uploads, searches and mention linking, drawn by `Composer.svelte` with its popup, cards and suggestion rows, and the article toolbar. `flows/` holds the UI that several components share or that a route or the root layout starts: `share.ts` (sharing an event, native shares and the Android share intent), `compose.ts` (`shareTo`, which opens a room or conversation with a share waiting in its composer), `quotes.ts` (`goToQuote`, `quoteEvent`), `messages.ts` (`openMessages`, which asks for messaging relays first), `readAloud.ts` (`readEventAloud`, which asks to leave a call first) and `deepLinks.ts`. It also holds the CSS families for app
 concepts (`conversation.css`, `room.css`, `role-badge.css`, `space-menu.css`), which
 `src/app.css` imports. `flotilla-views` covers component conventions.
 
@@ -127,13 +127,15 @@ concepts (`conversation.css`, `room.css`, `role-badge.css`, `space-menu.css`), w
 - `define.ts`: `defineRoute`, typed against SvelteKit's generated `RouteId` and `RouteParams`
 - `pages.ts`: a route object per page (its path, params and title), `makeContentPath`,
   `getPageTitle`, and the relay and conversation codecs
-- `locations.ts`: where an event lives (`getEventPath`, `goToEvent`) and permalinks
+- `locations.ts`: where an event lives (`getEventPath`, `getEventDestination`) and permalinks
 - `dialogs.ts`: `pushModal`, `popModal`, `clearModals` and the dialog stack in page state
-- `overlays.ts`: the note overlay, carried in the url as `?note=`
+- `overlays.ts`: the note overlay, carried in the url as `?note=`, and `goToEvent`, which goes to an
+  event's page or opens it as a note
 - `toast.ts`: `pushToast`, which shows one toast at a time
-- `navigate.ts`: `navigate`, which gives dialog entries back before it moves
-- `history.ts`: the last page per space and in messages, `goToSpace`, `goToHome`,
-  `goToMessages`, and `currentSpaceUrls` (the space on screen) and `syncedSpaceUrls` (the user's
+- `navigate.ts`: `navigate`, which gives dialog entries back before it moves, and `goToSpace`,
+  `goToMovedSpace`, `goToHome` and `goToMessages`
+- `history.ts`: the last page per space and in messages, the paths built from them
+  (`makeSpaceEntryPath`, `getHomePath`, `getMessagesPath`), and `currentSpaceUrls` (the space on screen) and `syncedSpaceUrls` (the user's
   spaces plus that one, which space syncs run over)
 
 **`areas/spaces/`: the spaces area**
@@ -168,8 +170,8 @@ hosting (`areas/hosting/`, with its own auth) and bookmarks (`areas/bookmarks.ts
   list pages use to sort a kind by latest comment), `feeds/` (lists that page as you scroll, each started once with its parameters: `timeline.ts` is the core, the events `kept.ts` keeps from a welshman projection for some relays and the floor down to which they're complete, paged by the walks in `windows.ts`, which also asks the relays for one time range; `relay.ts` is one relay's timeline in strict order, `author.ts` pages a set of authors in groups over their outboxes, `calendar.ts` walks calendar events by day in strict order, `network.ts` builds the home Network tab's feed and a profile's in append-only order, from the cards `cards.ts` groups from notes, replies and follows' interactions, filtered by the persisted toggles in `facets.ts`), `targets.ts` (what an event is about: what a
   reply answers, a reaction reacts to, a zap zaps), and `alerts/` (which events alert, the user's
   alert settings, and `stream.ts`, the in-app stream of alerting messages), `publish.ts`
-  (`PublishBuilder`, which publishes a writer with optional scheduling, space and room addressing, a send delay, modifiers and a chat quote; `prependParent`, `publishComment` and `publishRoomQuote`; `publishRoomList`, which adds the indexers the space browser reads room lists from; and `ScheduleError`, what a scheduled chat message throws when the relay refuses it), `quotes.ts`, `share.ts` (the `Share` type,
-  `pendingShare`, and `shareTo`, which hands a share to a room or conversation), and `people/`
+  (`PublishBuilder`, which publishes a writer with optional scheduling, space and room addressing, a send delay, modifiers and a chat quote; `prependParent`, `publishComment` and `publishRoomQuote`; `publishRoomList`, which adds the indexers the space browser reads room lists from; and `ScheduleError`, what a scheduled chat message throws when the relay refuses it), `quotes.ts`, `share.ts` (the `Share` type and
+  `pendingShare`, the share a room or conversation's composer picks up), and `people/`
   (`people.ts` has display names for any list of pubkeys and `bootstrapPubkeys`, and `muting.ts`
   has `isEventMuted` and `derivePubkeyMuted`, and `pins.ts` has a person's pinned notes), and `checked.ts` (what has been read, per path, synced
   to dufflepud, with `isChecked`, the rule for reading it, and `holdChecked`, which keeps a path
@@ -293,7 +295,7 @@ guards.
   `src/app.html` in `build/index.html`. `server.js` reads `VITE_PLATFORM_NAME` and
   `VITE_PLATFORM_DESCRIPTION` at runtime.
 - A non-empty `VITE_PLATFORM_RELAYS` turns on platform mode, which disables space browsing and
-  makes the first platform relay the home page (`goToHome` in `navigation/history.ts`, `PrimaryNav`,
+  makes the first platform relay the home page (`getHomePath` in `navigation/history.ts`, `PrimaryNav`,
   `sync.ts`).
 - `VITE_THEME`, exported as `FL_THEME`, selects the design preset in
   `src/lib/components/theme.css`.

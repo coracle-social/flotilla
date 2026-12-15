@@ -1,4 +1,4 @@
-import {goToMovedSpace} from "@app/navigation/history"
+import {goToMovedSpace} from "@app/navigation/navigate"
 import {followHostedRelay, getHostedRelayUrl} from "@app/areas/hosting"
 import type {HostedRelay} from "@app/areas/hosting"
 

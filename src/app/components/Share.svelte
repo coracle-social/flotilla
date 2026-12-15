@@ -23,7 +23,8 @@
   import {user} from "@app/core/user"
   import {deriveUserRoomSearch} from "@app/areas/spaces/rooms"
   import * as pages from "@app/navigation/pages"
-  import {shareTo, type Share} from "@app/tools/share"
+  import type {Share} from "@app/tools/share"
+  import {shareTo} from "@app/components/flows/compose"
 
   type Props = {
     share: Share
