@@ -16,7 +16,8 @@
   import MicLevelMeter from "@app/components/MicLevelMeter.svelte"
   import RelayLabel from "@app/components/RelayLabel.svelte"
   import {displayRoom} from "@app/areas/spaces/rooms"
-  import {TimeoutError, joinVoiceRoom, lastJoinMedia} from "@app/areas/spaces/calls"
+  import {trackSubmit} from "@app/components/flows/submit"
+  import {joinVoiceRoom, lastJoinMedia, resetVideoSpotlight} from "@app/areas/spaces/calls"
   import {popModal} from "@app/navigation/dialogs"
   import {pushToast} from "@app/navigation/toast"
 
@@ -81,28 +82,26 @@
     history.back()
   }
 
-  const handleJoinError = (e: unknown) => {
-    console.error("Failed to join voice room", e)
-    let message = "Failed to join voice room"
-    if (e instanceof TimeoutError) {
-      message = "Connection timed out. Please check your network and try again."
-    } else if (e instanceof Error) {
-      message = e.message
-    }
-    pushToast({theme: "error", message})
-  }
+  const {submit: join} = trackSubmit(
+    () => "Failed to join voice room",
+    async () => {
+      closing = true
+      lastJoinMedia.set({muted: !micOn, cameraOn})
+      popModal()
+      resetVideoSpotlight()
 
-  const join = async () => {
-    closing = true
-    lastJoinMedia.set({muted: !micOn, cameraOn})
-    popModal()
-    await joinVoiceRoom(url, h, {
-      muted: !micOn,
-      micDeviceId: micDeviceId || undefined,
-      cameraOn,
-      cameraDeviceId: cameraDeviceId || undefined,
-    }).catch(handleJoinError)
-  }
+      const failedDevices = await joinVoiceRoom(url, h, {
+        muted: !micOn,
+        micDeviceId: micDeviceId || undefined,
+        cameraOn,
+        cameraDeviceId: cameraDeviceId || undefined,
+      })
+
+      if (failedDevices.length > 0) {
+        pushToast({theme: "error", message: `Could not access ${failedDevices.join(" and ")}`})
+      }
+    },
+  )
 
   let micOn = $state(!$lastJoinMedia.muted)
   let cameraOn = $state($lastJoinMedia.cameraOn)

@@ -18,6 +18,7 @@
   import VoiceRoomJoinDialog from "@app/components/VoiceRoomJoinDialog.svelte"
   import ScreenSharePicker from "@app/components/ScreenSharePicker.svelte"
   import CallReactionButton from "@app/components/CallReactionButton.svelte"
+  import {trackSubmit} from "@app/components/flows/submit"
   import {rooms} from "@app/core/plugins"
   import {ScreenShare} from "@app/areas/spaces/calls/screenShare"
   import type {PickSource} from "@app/areas/spaces/calls/screenShare"
@@ -71,7 +72,26 @@
       pushModal(ScreenSharePicker, {sources, onSelect: resolve}, {size: "large"})
     })
 
-  const onScreenShareClick = () => toggleScreenShare(pickScreenShareSource)
+  const {submit: onMuteClick} = trackSubmit(() => "Could not change your microphone", toggleMute)
+
+  const {submit: onCameraClick} = trackSubmit(() => "Could not change your camera", toggleCamera)
+
+  const {submit: onScreenShareClick} = trackSubmit(
+    () => "Could not change screen sharing",
+    () => toggleScreenShare(pickScreenShareSource),
+  )
+
+  const {submit: onPlayAudioClick} = trackSubmit(
+    () => "Could not play the call's audio",
+    startCallAudio,
+  )
+
+  const {submit: onCancelJoinClick} = trackSubmit(
+    () => "Could not cancel joining the call",
+    cancelJoinVoiceRoom,
+  )
+
+  const {submit: onLeaveClick} = trackSubmit(() => "Could not leave the call", leaveVoiceRoom)
 
   const roomPath = $derived(pages.room.path({url, h}))
   const chatUnread = $derived($unreadDots.has(roomPath))
@@ -106,7 +126,7 @@
           data-tip="Cancel"
           aria-label="Cancel joining voice room"
           class="button button-circle button-sm button-neutral"
-          onclick={cancelJoinVoiceRoom}>
+          onclick={onCancelJoinClick}>
           <Icon icon={CloseCircle} size={4} />
         </Button>
       </div>
@@ -120,7 +140,7 @@
           <Button
             data-tip="Your browser held back the call's audio until you click"
             class="button button-sm button-primary absolute bottom-full left-1/2 mb-2 -translate-x-1/2 whitespace-nowrap rounded-full shadow-xl"
-            onclick={startCallAudio}>
+            onclick={onPlayAudioClick}>
             <Icon icon={VolumeLoud} size={4} />
             Play call audio
           </Button>
@@ -130,7 +150,7 @@
           aria-label={$localCallMedia.muted ? "Unmute microphone" : "Mute microphone"}
           aria-pressed={!$localCallMedia.muted}
           class={cx(buttonClass, $localCallMedia.muted ? "button-neutral" : "button-primary")}
-          onclick={toggleMute}>
+          onclick={onMuteClick}>
           <Icon icon={$localCallMedia.muted ? MicrophoneOff : Microphone} size={4.5} />
         </Button>
         <Button
@@ -138,7 +158,7 @@
           aria-label={$localCallMedia.cameraOn ? "Turn off camera" : "Turn on camera"}
           aria-pressed={$localCallMedia.cameraOn}
           class={cx(buttonClass, $localCallMedia.cameraOn ? "button-primary" : "button-neutral")}
-          onclick={toggleCamera}>
+          onclick={onCameraClick}>
           <Icon icon={$localCallMedia.cameraOn ? VideocameraRecord : VideocameraOff} size={4.5} />
         </Button>
         {#if canShareScreen}
@@ -183,7 +203,7 @@
           data-tip="Leave call"
           aria-label="Leave voice room"
           class={cx(buttonClass, "button-error")}
-          onclick={leaveVoiceRoom}>
+          onclick={onLeaveClick}>
           <Icon icon={EndCall} size={5} />
         </Button>
       </div>

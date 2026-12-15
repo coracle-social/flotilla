@@ -15,6 +15,7 @@
   import ModalTitle from "@lib/components/ModalTitle.svelte"
   import {listMediaDevices, requestDevicePermission, selectableDevices} from "@lib/audio/devices"
   import MicLevelMeter from "@app/components/MicLevelMeter.svelte"
+  import {trackSubmit} from "@app/components/flows/submit"
   import {CallStatus, callState, DeviceKind, switchCallActiveDevice} from "@app/areas/spaces/calls"
   import {popModal} from "@app/navigation/dialogs"
 
@@ -82,21 +83,22 @@
     }
   })
 
+  const {loading: switching, submit: switchDevice} = trackSubmit(
+    () => "Could not change the device",
+    switchCallActiveDevice,
+  )
+
   const onInputChange = async () => {
-    await switchCallActiveDevice(DeviceKind.AudioInput, selectedInput)
+    await switchDevice(DeviceKind.AudioInput, selectedInput)
     // Switching device restarts the LocalAudioTrack in place rather than emitting a publish event.
     if ($callState.status === CallStatus.Connected) {
       micTrack = readMicTrack($callState.livekit)
     }
   }
 
-  const onOutputChange = () => {
-    void switchCallActiveDevice(DeviceKind.AudioOutput, selectedOutput)
-  }
+  const onOutputChange = () => switchDevice(DeviceKind.AudioOutput, selectedOutput)
 
-  const onVideoChange = () => {
-    void switchCallActiveDevice(DeviceKind.VideoInput, selectedVideo)
-  }
+  const onVideoChange = () => switchDevice(DeviceKind.VideoInput, selectedVideo)
 
   const onDone = () => {
     popModal()
@@ -122,6 +124,7 @@
             class="select input w-full"
             bind:value={selectedInput}
             onchange={onInputChange}
+            disabled={$switching}
             aria-label="Microphone">
             <option value="">Default microphone</option>
             {#each audioInputs as d (d.deviceId)}
@@ -143,6 +146,7 @@
               class="select input w-full"
               bind:value={selectedOutput}
               onchange={onOutputChange}
+              disabled={$switching}
               aria-label="Speaker">
               <option value="">Default speaker</option>
               {#each audioOutputs as d (d.deviceId)}
@@ -163,6 +167,7 @@
             class="select input w-full"
             bind:value={selectedVideo}
             onchange={onVideoChange}
+            disabled={$switching}
             aria-label="Camera">
             <option value="">Default camera</option>
             {#each videoInputs as d (d.deviceId)}

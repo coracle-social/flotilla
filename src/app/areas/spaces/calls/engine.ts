@@ -17,12 +17,12 @@ import {Capacitor, type PluginListenerHandle} from "@capacitor/core"
 import {get} from "svelte/store"
 import {noop, nthEq, reject, sleep, spec, textDecoder, textEncoder} from "@welshman/lib"
 import {makeSpeechDetector} from "@lib/audio/speech"
-import {ScreenShare, ScreenShareDenied} from "@app/areas/spaces/calls/screenShare"
+import {ScreenShare} from "@app/areas/spaces/calls/screenShare"
 import type {PickSource} from "@app/areas/spaces/calls/screenShare"
-import {pushToast} from "@app/navigation/toast"
 import {derivePubkeyMuted} from "@app/tools/people/muting"
 import {fetchLivekitToken} from "@app/areas/spaces/calls/endpoint"
-import {AbortError, TimeoutError} from "@app/areas/spaces/calls/errors"
+import {AbortError, CallError, TimeoutError} from "@app/areas/spaces/calls/errors"
+import {emitCallEvent} from "@app/areas/spaces/calls/events"
 import {
   CallStatus,
   DeviceKind,
@@ -40,17 +40,12 @@ import {
   participantFromLiveKitIdentity,
   pubkeyFromLiveKitIdentity,
 } from "@app/areas/spaces/calls/participants"
-import {
-  addCallReaction,
-  allowCallReaction,
-  clearCallReactions,
-} from "@app/areas/spaces/calls/reactions"
+import {allowCallReaction, clearCallReactionLimits} from "@app/areas/spaces/calls/reactions"
 import {
   CALL_REACTION_TOPIC,
   encodeCallReaction,
   parseCallReaction,
 } from "@app/areas/spaces/calls/payload"
-import {resetVideoCallLayout, resetVideoSpotlight} from "@app/areas/spaces/calls/layout"
 
 const LIVEKIT_DEFAULT_DEVICE_ID = "default"
 const RECONNECT_DELAYS = [1000, 2000, 4000, 8000, 16000]
@@ -146,39 +141,16 @@ const publishDevice = async (
   }
 }
 
-const setCamera = async (livekit: LiveKitRoom, cameraOn: boolean) => {
-  try {
-    await livekit.localParticipant.setCameraEnabled(cameraOn)
-  } catch (error) {
-    console.error(error)
-    pushToast({
-      theme: "error",
-      message: cameraOn ? "Could not access camera" : "Could not turn off camera",
-    })
-  }
-}
-
 // Turns the camera and screen share off before leaving, so others see them stop.
 const hangUp = async ({livekit, url, h, screenShareOn}: ConnectedCall) => {
-  const audio = new Audio("/leave-voice-room.mp3")
-  audio.play().catch(() => {})
+  emitCallEvent({type: "left"})
 
   if (livekit.localParticipant.isCameraEnabled) {
-    try {
-      await livekit.localParticipant.setCameraEnabled(false)
-    } catch (error) {
-      console.error(error)
-      pushToast({theme: "error", message: "Error turning off camera."})
-    }
+    await livekit.localParticipant.setCameraEnabled(false).catch(console.error)
   }
 
   if (screenShareOn) {
-    try {
-      await ScreenShare.stop({url, h, participant: livekit.localParticipant})
-    } catch (error) {
-      console.error(error)
-      pushToast({theme: "error", message: "Error turning off screen sharing."})
-    }
+    await ScreenShare.stop({url, h, participant: livekit.localParticipant}).catch(console.error)
   }
 
   await livekit.disconnect()
@@ -206,7 +178,7 @@ class CallSession {
     return current === this && state.status === CallStatus.Connected ? state : undefined
   }
 
-  // Joins once the call it replaces has left, and ends the session if the join fails.
+  // Joins once the call it replaces has left, and ends the session if the join fails. Resolves the devices it couldn't turn on.
   async join(media: JoinMedia, leaving?: Promise<void>) {
     try {
       // Camera and screenshare renegotiation can take ~15s, so a slow leave is bounded.
@@ -214,12 +186,14 @@ class CallSession {
         await within(leaving, 15_000, this.ended.signal).catch(noop)
       }
 
-      await this.connect(media)
+      return await this.connect(media)
     } catch (e) {
       if (!this.ended.signal.aborted) {
         void this.end()
         throw e
       }
+
+      return []
     }
   }
 
@@ -257,7 +231,7 @@ class CallSession {
       return
     }
 
-    pushToast({theme: "error", message: "Voice connection lost."})
+    emitCallEvent({type: "lost"})
     void this.end()
   }
 
@@ -273,8 +247,6 @@ class CallSession {
 
     if (current === this) {
       current = undefined
-      resetVideoSpotlight()
-      resetVideoCallLayout()
       callState.set({status: CallStatus.Idle})
     }
 
@@ -308,10 +280,7 @@ class CallSession {
           syncParticipantMedia(localParticipant)
         }
 
-        pushToast({
-          theme: "error",
-          message: muted ? "Could not mute microphone" : "Could not access microphone",
-        })
+        throw new CallError(muted ? "Could not mute microphone" : "Could not access microphone")
       }
     }
   }
@@ -320,7 +289,14 @@ class CallSession {
     const call = this.getConnectedCall()
 
     if (call) {
-      await setCamera(call.livekit, !call.livekit.localParticipant.isCameraEnabled)
+      const cameraOn = !call.livekit.localParticipant.isCameraEnabled
+
+      try {
+        await call.livekit.localParticipant.setCameraEnabled(cameraOn)
+      } catch (error) {
+        console.error(error)
+        throw new CallError(cameraOn ? "Could not access camera" : "Could not turn off camera")
+      }
     }
   }
 
@@ -336,7 +312,7 @@ class CallSession {
           this.setScreenShareOn(false)
         } catch (error) {
           console.error(error)
-          pushToast({theme: "error", message: "Could not stop screen sharing"})
+          throw new CallError("Could not stop screen sharing")
         }
       } else {
         try {
@@ -349,11 +325,11 @@ class CallSession {
             }
           }
         } catch (error) {
-          if (error instanceof ScreenShareDenied) {
-            pushToast({theme: "error", message: error.message})
+          if (error instanceof CallError) {
+            throw error
           } else {
             console.error(error)
-            pushToast({theme: "error", message: "Could not start screen sharing"})
+            throw new CallError("Could not start screen sharing")
           }
         }
       }
@@ -388,7 +364,7 @@ class CallSession {
             label = "camera"
             break
         }
-        pushToast({theme: "error", message: `Error changing ${label}`})
+        throw new CallError(`Error changing ${label}`)
       }
     }
   }
@@ -401,7 +377,7 @@ class CallSession {
         await call.livekit.startAudio()
       } catch (error) {
         console.error(error)
-        pushToast({theme: "error", message: "Could not play the call's audio"})
+        throw new CallError("Could not play the call's audio")
       }
     }
   }
@@ -416,7 +392,7 @@ class CallSession {
       // Receivers drop reactions over the limit, so the sender doesn't show them either
       if (pubkey && allowCallReaction(pubkey)) {
         // LiveKit doesn't echo data back to its sender.
-        addCallReaction(pubkey, emoji)
+        emitCallEvent({type: "reaction", pubkey, emoji})
 
         try {
           await localParticipant.publishData(textEncoder.encode(encodeCallReaction(emoji)), {
@@ -425,7 +401,7 @@ class CallSession {
           })
         } catch (error) {
           console.error(error)
-          pushToast({theme: "error", message: "Could not send your reaction"})
+          throw new CallError("Could not send your reaction")
         }
       }
     }
@@ -448,13 +424,23 @@ class CallSession {
 
     resyncParticipantMedia(livekit)
 
+    const failedDevices: ("microphone" | "camera")[] = []
+
     // A stuck permission prompt joins muted with the camera off rather than hanging the join.
     if (!media.muted) {
-      await this.enableDevice(livekit, {audio: {deviceId: media.micDeviceId}}, "microphone")
+      const refused = await this.enableDevice(livekit, {audio: {deviceId: media.micDeviceId}})
+
+      if (refused) {
+        failedDevices.push("microphone")
+      }
     }
 
     if (media.cameraOn) {
-      await this.enableDevice(livekit, {video: {deviceId: media.cameraDeviceId}}, "camera")
+      const refused = await this.enableDevice(livekit, {video: {deviceId: media.cameraDeviceId}})
+
+      if (refused) {
+        failedDevices.push("camera")
+      }
     }
 
     if (signal.aborted) {
@@ -463,7 +449,7 @@ class CallSession {
 
     // A room that drops while the devices turn on would otherwise show as a call that isn't there
     if (livekit.state === ConnectionState.Disconnected) {
-      throw new Error("Could not connect to voice room. Please try again.")
+      throw new CallError("Could not connect to voice room. Please try again.")
     }
 
     callState.set({
@@ -475,7 +461,9 @@ class CallSession {
       canPublishData: livekit.localParticipant.permissions?.canPublishData ?? false,
     })
     this.appStateListener = App.addListener("appStateChange", this.onAppStateChange)
-    playJoinSound()
+    emitCallEvent({type: "joined"})
+
+    return failedDevices
   }
 
   private listen(livekit: LiveKitRoom) {
@@ -508,7 +496,7 @@ class CallSession {
 
     if (current === this) {
       speech.clear()
-      clearCallReactions()
+      clearCallReactionLimits()
       speakingParticipants.set([])
       participantMediaState.set(new Map())
       callAudioBlocked.set(false)
@@ -517,12 +505,8 @@ class CallSession {
     return livekit
   }
 
-  // A stuck or refused device joins without it, and only an abort reaches the caller.
-  private async enableDevice(
-    livekit: LiveKitRoom,
-    options: CreateLocalTracksOptions,
-    device: string,
-  ) {
+  // Resolves whether the device was refused. A stuck or refused device joins without it, and only an abort reaches the caller.
+  private async enableDevice(livekit: LiveKitRoom, options: CreateLocalTracksOptions) {
     try {
       await within(publishDevice(livekit, options, this.ended.signal), 15_000, this.ended.signal)
     } catch (e) {
@@ -533,9 +517,12 @@ class CallSession {
       // A prompt can't be withdrawn, so one answered later still turns the device on, which LiveKit's publish event shows.
       if (!(e instanceof TimeoutError)) {
         console.error(e)
-        pushToast({theme: "error", message: `Could not access ${device}`})
+
+        return true
       }
     }
+
+    return false
   }
 
   // Our own leaves drop the room's listeners first, so this is LiveKit leaving on its own, as on page freeze or when its own reconnect gives up.
@@ -612,7 +599,7 @@ class CallSession {
     const call = this.getConnectedCall()
 
     if (call?.livekit.localParticipant.isCameraEnabled) {
-      await setCamera(call.livekit, false)
+      await call.livekit.localParticipant.setCameraEnabled(false).catch(console.error)
       this.cameraOffInBackground = !call.livekit.localParticipant.isCameraEnabled
     }
   }
@@ -622,7 +609,7 @@ class CallSession {
 
     if (call && this.cameraOffInBackground) {
       this.cameraOffInBackground = false
-      await setCamera(call.livekit, true)
+      await call.livekit.localParticipant.setCameraEnabled(true).catch(console.error)
     }
   }
 }
@@ -634,7 +621,7 @@ export const joinVoiceRoom = async (url: string, h: string, media: JoinMedia) =>
   current = session
   callState.set({status: CallStatus.Joining, url, h})
 
-  await session.join(media, leaving)
+  return session.join(media, leaving)
 }
 
 export const leaveVoiceRoom = async () => {
@@ -752,19 +739,14 @@ const onDataReceived: RoomEventCallbacks["dataReceived"] = (payload, participant
     const emoji = parseCallReaction(textDecoder.decode(payload))
 
     if (pubkey && emoji && !get(derivePubkeyMuted(pubkey)) && allowCallReaction(pubkey)) {
-      addCallReaction(pubkey, emoji)
+      emitCallEvent({type: "reaction", pubkey, emoji})
     }
   }
 }
 
-const playJoinSound = () => {
-  const audio = new Audio("/join-voice-room.mp3")
-  audio.play().catch(() => {})
-}
-
 const onParticipantConnected = (participant: Participant) => {
   syncParticipantMedia(participant)
-  playJoinSound()
+  emitCallEvent({type: "participant-joined"})
 }
 
 const onParticipantDisconnected = (participant: {identity: string}) => {

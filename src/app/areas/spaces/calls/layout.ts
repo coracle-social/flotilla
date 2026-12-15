@@ -20,10 +20,6 @@ const videoSpotlight = writable<VideoSpotlight>(noSpotlight)
 
 export const videoPrimaryTileKey = derived(videoSpotlight, $s => $s.primaryKey)
 
-export const resetVideoCallLayout = () => {
-  videoCallLayout.set(VideoCallLayout.Chat)
-}
-
 export const resetVideoSpotlight = () => {
   videoSpotlight.set(noSpotlight)
 }

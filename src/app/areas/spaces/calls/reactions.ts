@@ -1,4 +1,3 @@
-import {get, writable} from "svelte/store"
 import {ago, now, spec, uniq} from "@welshman/lib"
 
 // An emoji shown in the call, with everyone who sent it while it waited or showed.
@@ -8,22 +7,7 @@ export type CallReaction = {
   pubkeys: string[]
 }
 
-// The first is on screen, and the rest wait their turn.
-export const callReactions = writable<CallReaction[]>([])
-
 const reactedAtByPubkey = new Map<string, number[]>()
-
-let nextId = 0
-let expiry: ReturnType<typeof setTimeout> | undefined
-
-const expire = () => {
-  callReactions.update(reactions => reactions.slice(1))
-  expiry = undefined
-
-  if (get(callReactions).length > 0) {
-    expiry = setTimeout(expire, 3000)
-  }
-}
 
 export const allowCallReaction = (pubkey: string) => {
   const recent = (reactedAtByPubkey.get(pubkey) ?? []).filter(t => t > ago(10))
@@ -37,23 +21,17 @@ export const allowCallReaction = (pubkey: string) => {
   return false
 }
 
-export const addCallReaction = (pubkey: string, emoji: string) => {
-  callReactions.update(reactions => {
-    const match = reactions.find(spec({emoji}))
+export const clearCallReactionLimits = () => reactedAtByPubkey.clear()
 
-    if (match) {
-      return reactions.map(r => (r === match ? {...r, pubkeys: uniq([...r.pubkeys, pubkey])} : r))
-    }
+// Adds a reaction to the queue, or its senders to the one already there with the same emoji.
+export const mergeCallReaction = (reactions: CallReaction[], reaction: CallReaction) => {
+  const match = reactions.find(spec({emoji: reaction.emoji}))
 
-    return [...reactions, {id: nextId++, emoji, pubkeys: [pubkey]}]
-  })
+  if (match) {
+    return reactions.map(r =>
+      r === match ? {...r, pubkeys: uniq([...r.pubkeys, ...reaction.pubkeys])} : r,
+    )
+  }
 
-  expiry ??= setTimeout(expire, 3000)
-}
-
-export const clearCallReactions = () => {
-  clearTimeout(expiry)
-  expiry = undefined
-  callReactions.set([])
-  reactedAtByPubkey.clear()
+  return [...reactions, reaction]
 }

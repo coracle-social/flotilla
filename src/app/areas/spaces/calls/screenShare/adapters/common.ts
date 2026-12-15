@@ -1,4 +1,5 @@
 import type {LocalParticipant} from "livekit-client"
+import {CallError} from "@app/areas/spaces/calls/errors"
 
 export type ScreenShareContext = {
   url: string
@@ -16,8 +17,8 @@ export type ScreenShareSource = {
 // Asks the user which screen or window to share, resolving undefined when they dismiss the choice.
 export type PickSource = (sources: ScreenShareSource[]) => Promise<ScreenShareSource | undefined>
 
-/** Thrown when the OS or the browser refuses capture. The message is shown to the user. */
-export class ScreenShareDenied extends Error {
+/** Thrown when the OS or the browser refuses capture. */
+export class ScreenShareDenied extends CallError {
   constructor(message: string) {
     super(message)
     this.name = "ScreenShareDenied"

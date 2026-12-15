@@ -10,6 +10,7 @@
   import Button from "@lib/components/Button.svelte"
   import Banner from "@app/components/Banner.svelte"
   import RelayLabel from "@app/components/RelayLabel.svelte"
+  import {trackSubmit} from "@app/components/flows/submit"
   import {displayRoom} from "@app/areas/spaces/rooms"
   import * as pages from "@app/navigation/pages"
   import {
@@ -42,6 +43,15 @@
       void navigate(pages.room.path({url: activeCall.url, h: activeCall.h}))
     }
   }
+
+  const {submit: onPlayAudioClick} = trackSubmit(
+    () => "Could not play the call's audio",
+    startCallAudio,
+  )
+
+  const {submit: onMuteClick} = trackSubmit(() => "Could not change your microphone", toggleMute)
+
+  const {submit: onLeaveClick} = trackSubmit(() => "Could not leave the call", leaveVoiceRoom)
 </script>
 
 {#if visible}
@@ -80,7 +90,7 @@
             data-tip="Your browser held back the call's audio until you click"
             aria-label="Play call audio"
             class="button button-circle button-sm button-primary"
-            onclick={startCallAudio}>
+            onclick={onPlayAudioClick}>
             <Icon icon={VolumeLoud} size={4} />
           </Button>
         {/if}
@@ -91,7 +101,7 @@
             "button button-circle button-sm",
             $localCallMedia.muted ? "button-neutral" : "button-primary",
           )}
-          onclick={toggleMute}>
+          onclick={onMuteClick}>
           <Icon icon={$localCallMedia.muted ? MicrophoneOff : Microphone} size={4} />
         </Button>
       {/if}
@@ -100,7 +110,7 @@
           ? "Cancel joining voice room"
           : "Leave voice room"}
         class="button button-circle button-sm button-error"
-        onclick={leaveVoiceRoom}>
+        onclick={onLeaveClick}>
         <Icon icon={EndCall} size={4} />
       </Button>
     </div>

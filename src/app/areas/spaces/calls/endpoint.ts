@@ -1,6 +1,7 @@
 import {readable} from "svelte/store"
 import {simpleCache} from "@welshman/lib"
 import {getHttpAuthHeader} from "@app/core/signer"
+import {CallError} from "@app/areas/spaces/calls/errors"
 
 // A relay that hosts calls answers at a well-known path with a token for each room.
 const livekitUrl = (url: string) =>
@@ -32,8 +33,8 @@ export const fetchLivekitToken = async (
   })
 
   if (!response.ok) {
-    const text = await response.text()
-    throw new Error(`Token request failed (${response.status}): ${text}`)
+    console.warn(`Token request failed (${response.status})`, await response.text())
+    throw new CallError(`This space couldn't connect you to the call (${response.status}).`)
   }
 
   return response.json()

@@ -63,7 +63,7 @@ The following run outside that gate:
   `syncApplicationData`, `syncActivity` for the home stream, `Push.sync`, logging
 - `ModalContainer` and every modal, including the `LogIn*`/`SignUp*` flows. Modals stay mounted
   across a login.
-- `Toast`, `CallBanner`, `ReadAloudBanner`, `NewNotificationSound`
+- `Toast`, `CallBanner`, `CallNotices`, `ReadAloudBanner`, `NewNotificationSound`
 - every app policy
 
 This code reads `app.get().user?.pubkey` and bails when it is missing, as

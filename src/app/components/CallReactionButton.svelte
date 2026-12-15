@@ -6,6 +6,7 @@
   import Tippy from "@lib/components/Tippy.svelte"
   import type {TippyController} from "@lib/components/Tippy.svelte"
   import CallReactionPicker from "@app/components/CallReactionPicker.svelte"
+  import {trackSubmit} from "@app/components/flows/submit"
   import {sendCallReaction} from "@app/areas/spaces/calls"
 
   type Props = {
@@ -16,8 +17,10 @@
 
   const open = () => tippy?.show()
 
+  const {submit: send} = trackSubmit(() => "Could not send your reaction", sendCallReaction)
+
   const onPick = (emoji: string) => {
-    void sendCallReaction(emoji)
+    void send(emoji)
     tippy?.hide()
   }
 
