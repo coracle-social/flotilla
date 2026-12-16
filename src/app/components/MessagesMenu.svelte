@@ -4,10 +4,12 @@
   import Bell from "@assets/icons/bell.svg?dataurl"
   import BellOff from "@assets/icons/bell-off.svg?dataurl"
   import Mailbox from "@assets/icons/mailbox.svg?dataurl"
+  import Settings from "@assets/icons/settings.svg?dataurl"
   import Icon from "@lib/components/Icon.svelte"
   import Button from "@lib/components/Button.svelte"
   import Spinner from "@lib/components/Spinner.svelte"
   import RelayList from "@app/components/RelayList.svelte"
+  import MessagesSettings from "@app/components/MessagesSettings.svelte"
   import {user} from "@app/core/user"
   import {messagingRelayLists} from "@app/core/plugins"
   import {HIDE_NOSTR} from "@app/core/env"
@@ -50,6 +52,11 @@
       }
     },
   )
+
+  const showSettings = () => {
+    onClick()
+    pushModal(MessagesSettings)
+  }
 
   const showRelays = () => {
     onClick()
@@ -101,4 +108,10 @@
       </Button>
     </li>
   {/if}
+  <li>
+    <Button onclick={showSettings}>
+      <Icon size={4} icon={Settings} />
+      Settings
+    </Button>
+  </li>
 </ul>

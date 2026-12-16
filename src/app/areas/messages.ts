@@ -1,6 +1,6 @@
 import {derived, readable} from "svelte/store"
 import type {Readable} from "svelte/store"
-import {append, identity, noop, partition, remove, sortBy, uniqBy} from "@welshman/lib"
+import {append, identity, noop, partition, remove, sortBy, spec, uniqBy} from "@welshman/lib"
 import type {Maybe} from "@welshman/lib"
 import {
   DELETE,
@@ -26,7 +26,7 @@ import {
 } from "@welshman/app"
 import type {IApp, Search} from "@welshman/app"
 import {app, fromApp} from "@app/core/app"
-import {deriveUserItem, user, userFollowList} from "@app/core/user"
+import {deriveUserItem, user, userFollowList, userMuteList} from "@app/core/user"
 import {
   deletes,
   messagingRelayLists,
@@ -37,6 +37,7 @@ import {
   wraps,
 } from "@app/core/plugins"
 import {userSettingsValues} from "@app/core/settings"
+import type {MessageAcceptRules, NotificationSettings} from "@app/core/settings"
 import {registerRetention} from "@app/core/database"
 import {kv} from "@app/core/storage"
 import {makeKeyedSyncs, registerSync} from "@app/core/sync"
@@ -44,6 +45,8 @@ import {userRoomList} from "@app/core/user"
 import * as pages from "@app/navigation/pages"
 import {registerActivity} from "@app/tools/activity"
 import type {Activity} from "@app/tools/activity"
+import {isConversationMuted, userNotificationSettings} from "@app/tools/alerts/preferences"
+import {registerMessageAlerts} from "@app/tools/alerts/stream"
 
 export type Conversation = {
   id: string
@@ -60,6 +63,23 @@ export const isUserMessage = (event: TrustedEvent) => {
   const pubkey = user.get().pubkey
 
   return event.pubkey === pubkey || tagValues(hexTags("p"), event.tags).includes(pubkey)
+}
+
+// A conversation with a message added, or a new one when the message starts it.
+const withMessage = (
+  conversationsById: Map<string, Conversation>,
+  event: TrustedEvent,
+): Conversation => {
+  const pubkeys = getConversationPubkeysFromEvent(event)
+  const id = pages.makeConversationId(pubkeys)
+  const conversation = conversationsById.get(id)
+  const messages = sortBy(
+    e => -e.created_at,
+    uniqBy(e => e.id, append(event, conversation?.messages || [])),
+  )
+  const last_activity = Math.max(conversation?.last_activity || 0, event.created_at)
+
+  return {id, pubkeys, messages, last_activity}
 }
 
 export class Messages {
@@ -120,16 +140,9 @@ export class Messages {
 
     for (const event of events) {
       if (WRAPPED_KINDS.includes(event.kind) && isUserMessage(event)) {
-        const pubkeys = getConversationPubkeysFromEvent(event)
-        const id = pages.makeConversationId(pubkeys)
-        const conversation = this.conversationsById.get(id)
-        const messages = sortBy(
-          e => -e.created_at,
-          uniqBy(e => e.id, append(event, conversation?.messages || [])),
-        )
-        const last_activity = Math.max(conversation?.last_activity || 0, event.created_at)
+        const conversation = withMessage(this.conversationsById, event)
 
-        this.conversationsById.set(id, {id, pubkeys, messages, last_activity})
+        this.conversationsById.set(conversation.id, conversation)
 
         dirty = true
       }
@@ -179,6 +192,8 @@ export const MESSAGES_TABS = [
 // Both thresholds are at least one, since a zero would wave the whole list through.
 export type MessagesContext = {
   pubkey: string
+  rules: MessageAcceptRules
+  mutes: Set<string>
   follows: Set<string>
   members: Set<string>
   scores: Map<string, number>
@@ -193,21 +208,38 @@ const getWrapPow = (wrap: WrapItem) => getPow({...wrap, content: ""})
 const getMessagePow = (event: TrustedEvent) =>
   Math.max(0, ...app.get().wrapManager.getWraps(event.id).map(getWrapPow))
 
-// Someone the user has a standing relationship with, written to or not.
-const isKnown = (pubkey: string, ctx: MessagesContext) =>
-  ctx.follows.has(pubkey) || ctx.members.has(pubkey) || (ctx.scores.get(pubkey) ?? 0) >= ctx.minWot
+// Someone the user has a standing relationship with that an enabled rule counts, written to or not.
+const isKnown = (pubkey: string, {rules, follows, members, scores, minWot}: MessagesContext) =>
+  (rules.follows && follows.has(pubkey)) ||
+  (rules.members && members.has(pubkey)) ||
+  (rules.wot && (scores.get(pubkey) ?? 0) >= minWot)
 
 // Every other participant has to be known, so a stranger can't get in by adding the user to a group.
 export const isAccepted = (conversation: Conversation, ctx: MessagesContext) => {
-  const others = remove(ctx.pubkey, conversation.pubkeys)
+  const {pubkey, rules, mutes, minPow} = ctx
+  const others = remove(pubkey, conversation.pubkeys)
+
+  if (others.length === 0) {
+    return true
+  }
+
+  if (others.some(other => mutes.has(other))) {
+    return false
+  }
 
   return (
-    others.length === 0 ||
-    conversation.messages.some(event => event.pubkey === ctx.pubkey) ||
-    others.every(pubkey => isKnown(pubkey, ctx)) ||
-    conversation.messages.some(event => getMessagePow(event) >= ctx.minPow)
+    (rules.replied && conversation.messages.some(spec({pubkey}))) ||
+    others.every(other => isKnown(other, ctx)) ||
+    (rules.pow && conversation.messages.some(event => getMessagePow(event) >= minPow))
   )
 }
+
+// Requests and muted conversations neither alert nor show unread dots.
+const isNotifying = (
+  conversation: Conversation,
+  ctx: MessagesContext,
+  settings: NotificationSettings,
+) => !isConversationMuted(settings, conversation.id) && isAccepted(conversation, ctx)
 
 export type ConversationsByTab = Record<MessagesTab, Conversation[]>
 
@@ -227,18 +259,38 @@ const wotScores = fromApp($app => $app.use(Wot).scores(WotScope.Follows).$)
 
 const relayMembersByUrl = fromApp($app => $app.use(RelayMemberLists).index.$)
 
-export const messagesContext = derived(
-  [user, userFollowList, wotScores, relayMembersByUrl, userRoomList, userSettingsValues],
-  ([$user, $followList, $scores, $membersByUrl, $roomList, $settings]): MessagesContext => ({
-    pubkey: $user.pubkey,
-    follows: new Set($followList?.pubkeys() ?? []),
-    members: new Set(
-      ($roomList?.urls() ?? []).flatMap(url => $membersByUrl.get(url)?.pubkeys() ?? []),
-    ),
-    scores: $scores,
-    minPow: Math.max(1, $settings.min_dm_pow),
-    minWot: Math.max(1, $settings.min_dm_wot),
-  }),
+export const messagesContext = withGetter(
+  derived(
+    [
+      user,
+      userFollowList,
+      userMuteList,
+      wotScores,
+      relayMembersByUrl,
+      userRoomList,
+      userSettingsValues,
+    ],
+    ([
+      $user,
+      $followList,
+      $muteList,
+      $scores,
+      $membersByUrl,
+      $roomList,
+      $settings,
+    ]): MessagesContext => ({
+      pubkey: $user.pubkey,
+      rules: $settings.dm_accept_rules,
+      mutes: new Set($muteList?.pubkeys() ?? []),
+      follows: new Set($followList?.pubkeys() ?? []),
+      members: new Set(
+        ($roomList?.urls() ?? []).flatMap(url => $membersByUrl.get(url)?.pubkeys() ?? []),
+      ),
+      scores: $scores,
+      minPow: Math.max(1, $settings.min_dm_pow),
+      minWot: Math.max(1, $settings.min_dm_wot),
+    }),
+  ),
 )
 
 // Unwrapping is unconditional, so this is what keeps a signer from decrypting the whole DM history.
@@ -305,25 +357,42 @@ export const retractReaction = async (pubkeys: string[], reaction: TrustedEvent)
   return wraps.get().publish({event: command.event, recipients: pubkeys, pow: 16})
 }
 
-// The latest message in each conversation.
-const conversationActivity = derived(
-  throttled(
-    1000,
-    fromApp($app => $app.use(Messages).index.$),
-  ),
-  $conversationsById =>
-    [...$conversationsById.values()].map(
-      ({pubkeys, messages}): Activity => ({
-        path: pages.conversation.path({pubkeys}),
-        pubkeys,
-        event: messages[0],
-      }),
+// The latest message in each conversation that can show a dot.
+const deriveConversationActivity = ($app: IApp) =>
+  derived(
+    throttled(
+      1000,
+      derived([$app.use(Messages).index.$, messagesContext, userNotificationSettings], identity),
     ),
+    ([$conversationsById, $messagesContext, $settings]) =>
+      [...$conversationsById.values()]
+        .filter(conversation => isNotifying(conversation, $messagesContext, $settings))
+        .map(
+          ({pubkeys, messages}): Activity => ({
+            path: pages.conversation.path({pubkeys}),
+            pubkeys,
+            event: messages[0],
+          }),
+        ),
+  )
+
+// Unread counts are read before login too, when there's no user for messagesContext.
+const conversationActivity = fromApp(
+  ($app): Readable<Activity[]> => ($app.user ? deriveConversationActivity($app) : readable([])),
 )
+
+// The index may not hold the message yet, and its proof of work can be what accepts the conversation.
+const isNotifyingMessage = (event: TrustedEvent) =>
+  isNotifying(
+    withMessage(messages.get().index.get(), event),
+    messagesContext.get(),
+    userNotificationSettings.get(),
+  )
 
 export const registerMessages = () => {
   registerSync(syncMessages)
   registerActivity(conversationActivity)
+  registerMessageAlerts(isNotifyingMessage)
 
   // A deletion or reaction inside a gift wrap is unsigned, which is what sets it apart from a public one.
   registerRetention({

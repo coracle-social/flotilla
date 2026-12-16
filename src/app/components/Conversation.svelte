@@ -27,6 +27,7 @@
   import PageContent from "@lib/components/PageContent.svelte"
   import Divider from "@lib/components/Divider.svelte"
   import Button from "@lib/components/Button.svelte"
+  import MenuButton from "@lib/components/MenuButton.svelte"
   import ProfileLink from "@app/components/ProfileLink.svelte"
   import ProfileCircle from "@app/components/ProfileCircle.svelte"
   import ProfileCircles from "@app/components/ProfileCircles.svelte"
@@ -34,6 +35,7 @@
   import ConversationMembers from "@app/components/ConversationMembers.svelte"
   import ConversationTitle from "@app/components/ConversationTitle.svelte"
   import ConversationMessage from "@app/components/ConversationMessage.svelte"
+  import ConversationMenu from "@app/components/ConversationMenu.svelte"
   import ComposeArea, {type ComposeValues} from "@app/components/ComposeArea.svelte"
   import PublicationToast from "@app/components/PublicationToast.svelte"
   import {app} from "@app/core/app"
@@ -213,7 +215,7 @@
     <Button onclick={back} class="place-self-start pr-3 md:hidden flex items-center">
       <Icon icon={ArrowLeft} size={7} />
     </Button>
-    <div class="flex items-center justify-between gap-4">
+    <div class="flex min-w-0 grow items-center justify-between gap-4">
       <div class="truncate min-w-0 flex items-center gap-4 whitespace-nowrap">
         <Button class="flex flex-col gap-1 sm:flex-row sm:gap-2" onclick={showMembers}>
           <div class="flex items-center gap-2">
@@ -228,6 +230,11 @@
           </div>
         </Button>
       </div>
+      <MenuButton
+        class="button button-ghost button-sm button-circle shrink-0"
+        component={ConversationMenu}
+        componentProps={{id: conversationId}}
+        aria-label="Conversation options" />
     </div>
   </div>
 </PageBar>

@@ -46,6 +46,9 @@ class AndroidPushFallbackWorker(context: Context, params: WorkerParameters) : Wo
     private const val REJECTED = "__REJECTED__"
     private const val KIND_RELAY_AUTH = 22242
     private const val KIND_NIP46_RPC = 24133
+    private const val KIND_SEAL = 13
+    private const val KIND_GIFT_WRAP = 1059
+    private val HEX32 = Regex("^[0-9a-f]{64}$")
     private val SECP = fallbackSecp256k1
   }
 
@@ -84,6 +87,7 @@ class AndroidPushFallbackWorker(context: Context, params: WorkerParameters) : Wo
 
       val state = JSONObject(rawState)
       val sessionInfo = getSessionInfo(state)
+      val mutes = parseMutes(state)
       val subscriptions = parseSubscriptions(state)
       if (subscriptions.isEmpty()) return Result.success()
 
@@ -109,7 +113,7 @@ class AndroidPushFallbackWorker(context: Context, params: WorkerParameters) : Wo
       }
 
       for ((relay, event) in newEvents) {
-        postNotification(relay, event)
+        if (!isMuted(event, sessionInfo, mutes)) postNotification(relay, event)
       }
 
       return Result.success()
@@ -153,6 +157,21 @@ class AndroidPushFallbackWorker(context: Context, params: WorkerParameters) : Wo
 
       val key = item.optString("key", "").trim()
       result.add(Subscription(relay, key, filters, item.optJSONArray("ignore")))
+    }
+
+    return result
+  }
+
+  private fun parseMutes(state: JSONObject): Mutes =
+    Mutes(parseStrings(state.optJSONArray("mutedConversations")), parseStrings(state.optJSONArray("mutedPubkeys")))
+
+  private fun parseStrings(arr: JSONArray?): Set<String> {
+    val result = mutableSetOf<String>()
+    if (arr == null) return result
+
+    for (i in 0 until arr.length()) {
+      val value = arr.optString(i, "")
+      if (value.isNotEmpty()) result.add(value)
     }
 
     return result
@@ -252,6 +271,50 @@ class AndroidPushFallbackWorker(context: Context, params: WorkerParameters) : Wo
     }
 
     return true
+  }
+
+  // ---- Muted conversations ----
+
+  // Best effort: a wrap this session can't open locally is never treated as muted.
+  private fun isMuted(event: JSONObject, sessionInfo: SessionInfo, mutes: Mutes): Boolean {
+    if (event.optInt("kind", -1) != KIND_GIFT_WRAP) return false
+    if (mutes.conversations.isEmpty() && mutes.pubkeys.isEmpty()) return false
+
+    val rumor = unwrapGiftWrap(event, sessionInfo) ?: return false
+    val others = getRumorPubkeys(rumor) - sessionInfo.pubkey
+    // Matches makeConversationId in src/app/navigation/pages.ts
+    val conversationId = others.ifEmpty { setOf(sessionInfo.pubkey) }.sorted().joinToString(",")
+
+    return mutes.conversations.contains(conversationId) || others.any { mutes.pubkeys.contains(it) }
+  }
+
+  // Only a local secret is cheap enough; NIP-46 would cost two signer round trips per message.
+  private fun unwrapGiftWrap(wrap: JSONObject, sessionInfo: SessionInfo): JSONObject? {
+    val secret = sessionInfo.data.optString("secret", "")
+    if (sessionInfo.method != "nip01" || secret.isEmpty() || sessionInfo.pubkey.isEmpty()) return null
+
+    return try {
+      val seal = JSONObject(decryptNip44(wrap.optString("content", ""), nip44ConversationKey(secret, wrap.optString("pubkey", ""))))
+      val sealPubkey = seal.optString("pubkey", "")
+      val rumor = JSONObject(decryptNip44(seal.optString("content", ""), nip44ConversationKey(secret, sealPubkey)))
+
+      if (seal.optInt("kind", -1) == KIND_SEAL && rumor.optString("pubkey", "") == sealPubkey) rumor else null
+    } catch (_: Exception) {
+      null
+    }
+  }
+
+  private fun getRumorPubkeys(rumor: JSONObject): Set<String> {
+    val pubkeys = mutableSetOf(rumor.optString("pubkey", ""))
+    val tags = rumor.optJSONArray("tags") ?: return pubkeys
+
+    for (i in 0 until tags.length()) {
+      val tag = tags.optJSONArray(i) ?: continue
+      val value = tag.optString(1, "")
+      if (tag.optString(0, "") == "p" && HEX32.matches(value)) pubkeys.add(value)
+    }
+
+    return pubkeys
   }
 
   // ---- Crypto helpers ----
@@ -535,6 +598,11 @@ class AndroidPushFallbackWorker(context: Context, params: WorkerParameters) : Wo
     val method: String,
     val pubkey: String,
     val data: JSONObject,
+  )
+
+  private data class Mutes(
+    val conversations: Set<String>,
+    val pubkeys: Set<String>,
   )
 
   private data class Subscription(

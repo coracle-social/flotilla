@@ -3,9 +3,12 @@ import {App} from "@capacitor/app"
 import {registerPlugin} from "@capacitor/core"
 import {now} from "@welshman/lib"
 import type {Session} from "@welshman/app"
+import {merged} from "@welshman/store"
 import {toPermission} from "@lib/push/permission"
 import {app} from "@app/core/app"
 import {session} from "@app/core/session"
+import {userMuteList} from "@app/core/user"
+import {userNotificationSettings} from "@app/tools/alerts/preferences"
 import type {PushAdapter} from "@app/tools/push/adapter"
 import {requiresFallback, useFallback} from "@app/tools/push/registration"
 import type {RelaySubscription} from "@app/tools/push/relaySubscriptions"
@@ -17,6 +20,8 @@ type AndroidPushFallbackState = {
   session?: Session
   activeSince?: number
   subscriptions?: Array<RelaySubscription>
+  mutedConversations?: string[]
+  mutedPubkeys?: string[]
 }
 
 type AndroidPushFallbackPlugin = {
@@ -37,6 +42,8 @@ export const hasFcm = async () => {
 export const createAndroidFallbackNotifications = (): PushAdapter => {
   let controller: AbortController | undefined
   let subscriptions: RelaySubscription[] = []
+  let mutedConversations: string[] = []
+  let mutedPubkeys: string[] = []
   let activeSince = now()
 
   const check = async () => {
@@ -64,6 +71,8 @@ export const createAndroidFallbackNotifications = (): PushAdapter => {
             session: session.get(),
             activeSince,
             subscriptions,
+            mutedConversations,
+            mutedPubkeys,
           },
         })
       })
@@ -87,6 +96,16 @@ export const createAndroidFallbackNotifications = (): PushAdapter => {
         subscriptions = changes.subscriptions
         doSync()
       })
+
+      const unsubscribeMutes = merged([userNotificationSettings, userMuteList]).subscribe(
+        ([$settings, $muteList]) => {
+          mutedConversations = $settings.messages.muted ?? []
+          mutedPubkeys = $muteList?.pubkeys() ?? []
+          doSync()
+        },
+      )
+
+      signal.addEventListener("abort", unsubscribeMutes)
     }
   }
 

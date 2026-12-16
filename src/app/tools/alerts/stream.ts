@@ -16,6 +16,15 @@ import {
 
 export type Alert = {event: TrustedEvent; types: AlertType[]}
 
+type MessageAlertCheck = (event: TrustedEvent) => boolean
+
+const messageAlertChecks: MessageAlertCheck[] = []
+
+// The area that groups direct messages into conversations decides which of them alert, so this tool imports no area.
+export const registerMessageAlerts = (check: MessageAlertCheck) => {
+  messageAlertChecks.push(check)
+}
+
 type Subscriber = (alert: Alert) => void
 
 const subscribers = new Set<Subscriber>()
@@ -36,7 +45,10 @@ const getAllowedTypes = (
   const types = getAlertTypes(event, pubkey)
 
   if (types.includes("messages")) {
-    return settings.messages.level === "all" ? types : []
+    const isAlert =
+      settings.messages.level === "all" && messageAlertChecks.every(check => check(event))
+
+    return isAlert ? types : []
   }
 
   const h = tagValue(tagSpec("h"), event.tags)

@@ -39,8 +39,17 @@ export type SpaceNotificationOverride = NotificationPreference & {
 export type MessageNotificationLevel = "all" | "off"
 
 export type NotificationSettings = {
-  messages: {level: MessageNotificationLevel}
+  messages: {level: MessageNotificationLevel; muted?: string[]}
   spaces: Required<NotificationPreference> & {overrides: Record<string, SpaceNotificationOverride>}
+}
+
+// Which conversations reach the Conversations tab rather than Requests.
+export type MessageAcceptRules = {
+  replied: boolean
+  follows: boolean
+  members: boolean
+  wot: boolean
+  pow: boolean
 }
 
 // Space notifications from before `notifications`, read only to carry them over. Older app versions still read it.
@@ -63,6 +72,7 @@ export type SettingsValues = {
   notifications?: NotificationSettings
   zap_amounts: number[]
   openrouter_key: string
+  dm_accept_rules: MessageAcceptRules
   min_dm_pow: number
   min_dm_wot: number
 }
@@ -78,6 +88,13 @@ export const defaultSettings: SettingsValues = {
   alerts: [],
   zap_amounts: [21, 210, 2100, 21000],
   openrouter_key: "",
+  dm_accept_rules: {
+    replied: true,
+    follows: true,
+    members: true,
+    wot: true,
+    pow: true,
+  },
   min_dm_pow: 16,
   min_dm_wot: 3,
 }

@@ -1,5 +1,5 @@
 import {derived} from "svelte/store"
-import {equals, omit, spec} from "@welshman/lib"
+import {append, equals, omit, remove, spec} from "@welshman/lib"
 import {withGetter} from "@welshman/store"
 import {userSettingsValues} from "@app/core/settings"
 import type {
@@ -149,13 +149,16 @@ export const hasReminders = ({spaces}: NotificationSettings) =>
     ({reminders, rooms = {}}) => reminders || Object.values(rooms).some(spec({reminders: true})),
   )
 
+export const isConversationMuted = ({messages}: NotificationSettings, id: string) =>
+  (messages.muted ?? []).includes(id)
+
 // Settings with new defaults, and whatever they make redundant pruned.
 export const withNotificationDefaults = (
   settings: NotificationSettings,
   {messages, level, reminders}: NotificationDefaults,
 ): NotificationSettings =>
   pruneNotificationSettings({
-    messages: {level: messages},
+    messages: {...settings.messages, level: messages},
     spaces: {...settings.spaces, level, reminders},
   })
 
@@ -192,7 +195,19 @@ export const setNotificationDefaults = (defaults: NotificationDefaults) =>
   changeNotificationSettings(settings => withNotificationDefaults(settings, defaults))
 
 export const setMessageNotifications = (level: MessageNotificationLevel) =>
-  changeNotificationSettings(settings => ({...settings, messages: {level}}))
+  changeNotificationSettings(settings => ({...settings, messages: {...settings.messages, level}}))
+
+export const muteConversation = (id: string) =>
+  changeNotificationSettings(({messages, ...settings}) => ({
+    ...settings,
+    messages: {...messages, muted: append(id, remove(id, messages.muted ?? []))},
+  }))
+
+export const unmuteConversation = (id: string) =>
+  changeNotificationSettings(({messages, ...settings}) => ({
+    ...settings,
+    messages: {...messages, muted: remove(id, messages.muted ?? [])},
+  }))
 
 export const setNotificationOverride = (
   url: string,

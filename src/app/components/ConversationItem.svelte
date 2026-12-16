@@ -4,7 +4,9 @@
   import {page} from "$app/stores"
   import {remove, uniq, formatTimestamp} from "@welshman/lib"
   import type {TrustedEvent} from "@welshman/util"
+  import BellOff from "@assets/icons/bell-off.svg?dataurl"
   import {fade} from "@lib/transition"
+  import Icon from "@lib/components/Icon.svelte"
   import Button from "@lib/components/Button.svelte"
   import ConversationTitle from "@app/components/ConversationTitle.svelte"
   import ProfileCircle from "@app/components/ProfileCircle.svelte"
@@ -12,6 +14,7 @@
   import * as pages from "@app/navigation/pages"
   import {openMessages} from "@app/components/flows/messages"
   import {unreadDots} from "@app/tools/activity"
+  import {isConversationMuted, userNotificationSettings} from "@app/tools/alerts/preferences"
   import {user} from "@app/core/user"
   import {messagingRelayLists} from "@app/core/plugins"
 
@@ -26,6 +29,7 @@
 
   const others = uniq(remove($user.pubkey, props.pubkeys))
   const active = $derived($page.params.chat === props.id)
+  const isMuted = $derived(isConversationMuted($userNotificationSettings, props.id))
   const path = pages.conversation.path({pubkeys: props.pubkeys})
   const openChat = () => openMessages(props.pubkeys)
 
@@ -55,7 +59,9 @@
             <ConversationTitle pubkeys={props.pubkeys} />
           </p>
         </div>
-        {#if !active && $unreadDots.has(path)}
+        {#if isMuted}
+          <Icon icon={BellOff} size={4} class="shrink-0 opacity-50" />
+        {:else if !active && $unreadDots.has(path)}
           <div class="h-2 w-2 rounded-full bg-primary text-primary-content" transition:fade></div>
         {/if}
       </div>
