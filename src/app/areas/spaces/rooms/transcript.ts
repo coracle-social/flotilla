@@ -1,4 +1,4 @@
-import {formatTimestampAsDate, int, MINUTE, now} from "@welshman/lib"
+import {formatTimestampAsDate, int, last, MINUTE, now} from "@welshman/lib"
 import type {Maybe} from "@welshman/lib"
 import type {TrustedEvent} from "@welshman/util"
 
@@ -43,7 +43,8 @@ export const groupRoomMessages = ({
 
   const flushJoinRun = () => {
     if (joinRun.length > 0) {
-      rows.push({type: "add-members", id: joinRun[0].id, value: joinRun})
+      // Older history adds joins to the start of a run, so keying by its newest keeps the row mounted.
+      rows.push({type: "add-members", id: last(joinRun).id, value: joinRun})
       joinRun = []
     }
   }

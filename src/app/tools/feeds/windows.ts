@@ -13,8 +13,9 @@ export const nextInterval = (base: number, interval: number, found: number) =>
 
 export const isPastHistory = (timestamp: number) => timestamp < ago(2, YEAR)
 
-export const getCacheFloor = (events: Iterable<TrustedEvent>) => {
-  const newestFirst = sortEventsDesc(events)
+// Retention keeps some events, like the user's own joins, long after the rest, so the cache only stands in for the first window.
+export const getCacheFloor = (events: Iterable<TrustedEvent>, window: Window) => {
+  const newestFirst = sortEventsDesc(Array.from(events).filter(event => matchFilter(window, event)))
 
   if (newestFirst.length > 0) {
     return newestFirst[Math.min(WINDOW_LIMIT, newestFirst.length) - 1].created_at

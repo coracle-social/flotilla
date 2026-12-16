@@ -56,9 +56,11 @@ export const makeTimeline = ({
     covered.update($covered => Math.min($covered, timestamp))
   }
 
+  const walk = olderWalk(at, interval)
+
   // A window the relay has covered below the cursor leaves the pager behind, so settling pages again.
   const older = makeWalkPager({
-    walk: olderWalk(at, interval),
+    walk,
     request: window =>
       requestWindow({
         url,
@@ -85,7 +87,7 @@ export const makeTimeline = ({
     source
       .load()
       .then(byId => {
-        const cacheFloor = getCacheFloor(byId.values())
+        const cacheFloor = getCacheFloor(byId.values(), walk.getWindow(walk.start))
 
         if (cacheFloor) {
           cover(cacheFloor)
