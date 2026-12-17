@@ -32,10 +32,12 @@ import {
   enqueue,
   hasRemoteDescription,
   hasVideo,
+  isStaleOffer,
   openLink,
   rollback,
 } from "@lib/calls/link"
 import type {Link} from "@lib/calls/link"
+import {CONNECTION_FAILED} from "@lib/calls/history"
 import {isJoinable, isLiveCall} from "@lib/calls/state"
 import type {Call, CallPeer, CallState, EndReason} from "@lib/calls/state"
 
@@ -259,8 +261,8 @@ export const makeCallEngine = ({
     }
   }
 
-  const sendHangup = (callId: string, members: string[]) =>
-    publish(makeCallHangup(members, callId), members).catch(error =>
+  const sendHangup = (callId: string, members: string[], reason?: string) =>
+    publish(makeCallHangup(members, callId, reason), members).catch(error =>
       console.warn("Failed to send a hangup", error),
     )
 
@@ -280,7 +282,7 @@ export const makeCallEngine = ({
     const call = getLiveCall()
 
     if (call && hasPeer(member)) {
-      sendHangup(call.id, [member])
+      sendHangup(call.id, [member], call.startedAt ? undefined : CONNECTION_FAILED)
     }
 
     leave(member, "failed")
@@ -293,7 +295,7 @@ export const makeCallEngine = ({
 
     if (call) {
       end("failed")
-      sendHangup(call.id, peerPubkeys)
+      sendHangup(call.id, peerPubkeys, CONNECTION_FAILED)
     }
   }
 
@@ -557,7 +559,7 @@ export const makeCallEngine = ({
         const isGlare = link.connection.signalingState === "have-local-offer"
 
         // In glare the higher pubkey's offer wins, and the other side rolls its own back
-        if (!isGlare || event.pubkey > pubkey) {
+        if (!isStaleOffer(link, event.content) && (!isGlare || event.pubkey > pubkey)) {
           if (isGlare) {
             await rollback(link)
             link.needsNegotiation = true

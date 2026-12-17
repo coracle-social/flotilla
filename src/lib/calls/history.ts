@@ -16,8 +16,11 @@ import type {TrustedEvent, CallType} from "@welshman/util"
 // The signals that tell how a call went, unlike the candidates and renegotiations that set it up.
 export const CALL_HISTORY_KINDS = [CALL_OFFER, CALL_ANSWER, CALL_REJECT, CALL_HANGUP]
 
-// How a call went for the user: an incoming one is missed, declined or completed, and an outgoing one unanswered, declined, busy or completed.
-export type CallOutcome = "missed" | "declined" | "unanswered" | "busy" | "completed"
+// The reason a hangup gives when the call never connected after it was answered.
+export const CONNECTION_FAILED = "Connection failed"
+
+// How a call went for the user: an incoming one is missed, declined or completed, and an outgoing one unanswered, declined, busy or completed, and an answered one can fail to connect.
+export type CallOutcome = "missed" | "declined" | "unanswered" | "busy" | "completed" | "failed"
 
 export type CallHistoryEntry = {
   id: string
@@ -89,16 +92,14 @@ const getEntry = (id: string, events: TrustedEvent[], pubkey: string): CallHisto
   const answer = replies.find(spec({kind: CALL_ANSWER}))
   const joined = new Set([caller, ...events.filter(spec({kind: CALL_ANSWER})).map(e => e.pubkey)])
   const end = answer && getEnd(events, joined, pubkey)
-  const duration = answer && end ? Math.max(0, end.created_at - answer.created_at) : undefined
+  const entry = {id, caller, type: getCallType(opening), members, startedAt: opening.created_at}
 
-  return {
-    id,
-    caller,
-    type: getCallType(opening),
-    members,
-    startedAt: opening.created_at,
-    outcome,
-    duration,
+  if (end?.content === CONNECTION_FAILED) {
+    return {...entry, outcome: "failed"}
+  } else if (answer && end) {
+    return {...entry, outcome, duration: Math.max(0, end.created_at - answer.created_at)}
+  } else {
+    return {...entry, outcome}
   }
 }
 

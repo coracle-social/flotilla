@@ -1,5 +1,5 @@
 import {describe, expect, it, vi} from "vitest"
-import {ms, now} from "@welshman/lib"
+import {ms, now, pluck} from "@welshman/lib"
 import {get} from "@welshman/store"
 import {
   CALL_ANSWER,
@@ -13,8 +13,10 @@ import {
   makeCallCandidate,
   makeCallHangup,
   makeCallOffer,
+  makeCallRenegotiate,
   tagValues,
 } from "@welshman/util"
+import {getCallHistory} from "@lib/calls/history"
 import {
   ALICE,
   BOB,
@@ -359,6 +361,35 @@ describe("failed connections", () => {
     expect(get(bob.state)).toMatchObject({status: "ended", reason: "peer-hangup"})
   })
 
+  it("records a call that never connected as failed", async () => {
+    const net = makeNetwork()
+    const alice = net.add(ALICE)
+    const bob = net.add(BOB)
+    const {alicePc, callId} = await answeredCall(net, alice, bob, "voice")
+
+    alicePc.setConnectionState("failed")
+    await settle()
+
+    const [entry] = getCallHistory(pluck("event", net.sent), ALICE)
+
+    expect(entry).toMatchObject({id: callId, outcome: "failed"})
+    expect(entry.duration).toBeUndefined()
+  })
+
+  it("hangs up without a reason on a member whose connection drops after it joined", async () => {
+    const net = makeNetwork()
+    const alice = net.add(ALICE)
+    const bob = net.add(BOB)
+    const {alicePc} = await answeredCall(net, alice, bob, "voice")
+
+    alicePc.setConnectionState("connected")
+    await settle()
+    alicePc.setConnectionState("failed")
+    await settle()
+
+    expect(net.find(CALL_HANGUP, ALICE)[0].event.content).toBe("")
+  })
+
   it("hangs up on a caller whose candidates never arrive", async () => {
     const net = makeNetwork()
     const bob = net.add(BOB)
@@ -500,6 +531,39 @@ describe("ICE candidates", () => {
 
     expect(alicePc.remoteDescription).toEqual({type: "answer", sdp: "answer"})
     expect(alicePc.addedCandidates.map(c => c.candidate)).toEqual(["candidate:b"])
+  })
+
+  it("holds a candidate for a new ICE session until its renegotiation arrives", async () => {
+    const net = makeNetwork()
+    const alice = net.add(ALICE)
+    const bob = net.add(BOB)
+    const {alicePc, callId} = await answeredCall(net, alice, bob, "voice")
+    const restart = "candidate:2 1 udp 1 192.0.2.2 2 typ host ufrag next"
+
+    await alice.receive(stamp(makeCallCandidate({candidate: restart}, ALICE, callId), BOB))
+
+    expect(alicePc.addedCandidates).toEqual([])
+
+    await alice.receive(
+      stamp(makeCallRenegotiate("o=- 1 3 IN IP4 0.0.0.0\na=ice-ufrag:next", [ALICE], callId), BOB),
+    )
+
+    expect(alicePc.addedCandidates.map(c => c.candidate)).toEqual([restart])
+  })
+
+  it("ignores a renegotiation older than one it applied", async () => {
+    const net = makeNetwork()
+    const alice = net.add(ALICE)
+    const bob = net.add(BOB)
+    const {alicePc, callId} = await answeredCall(net, alice, bob, "voice")
+    const renegotiation = (version: number) =>
+      stamp(makeCallRenegotiate(`o=- 1 ${version} IN IP4 0.0.0.0`, [ALICE], callId), BOB)
+
+    await alice.receive(renegotiation(4))
+    await alice.receive(renegotiation(3))
+
+    expect(alicePc.remoteDescription?.sdp).toBe("o=- 1 4 IN IP4 0.0.0.0")
+    expect(net.find(CALL_ANSWER, ALICE)).toHaveLength(1)
   })
 
   it("keeps candidates that arrive before the offer apart for each sender", async () => {

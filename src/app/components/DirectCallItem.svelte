@@ -36,7 +36,7 @@
 <div class="flex justify-center px-2">
   <div
     class="flex items-center gap-3 rounded-2xl border border-line bg-surface-more px-4 py-1.5 text-sm">
-    {#if !isOngoing && (entry.outcome === "missed" || entry.outcome === "declined")}
+    {#if !isOngoing && ["missed", "declined", "failed"].includes(entry.outcome)}
       <Icon icon={CallCancelRounded} size={4} class="text-error" />
     {:else if isOutgoing}
       <Icon icon={OutgoingCallRounded} size={4} />
@@ -59,6 +59,8 @@
           {ucFirst(entry.type)} call, no answer
         {:else if entry.outcome === "busy"}
           {ucFirst(entry.type)} call, busy
+        {:else if entry.outcome === "failed"}
+          {ucFirst(entry.type)} call failed to connect
         {:else if entry.duration}
           {ucFirst(entry.type)} call, {describeDuration(entry.duration)}
         {:else}

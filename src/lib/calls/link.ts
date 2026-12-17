@@ -99,10 +99,28 @@ export const enqueue = (link: Link, step: () => Promise<void>) => {
 
 export const hasRemoteDescription = (link: Link) => Boolean(link.connection.remoteDescription)
 
+// Firefox adds a candidate from an ICE restart it hasn't applied to the current session, where the candidate fails, so it waits for the restart's description.
+const isApplicable = (link: Link, candidate: RTCIceCandidateInit) => {
+  const ufrag = candidate.candidate?.match(/ ufrag (\S+)/)?.[1]
+  const remoteUfrag = link.connection.remoteDescription?.sdp.match(/^a=ice-ufrag:(\S+)/m)?.[1]
+
+  return hasRemoteDescription(link) && (!ufrag || ufrag === remoteUfrag)
+}
+
+const getOrigin = (sdp = "") => sdp.match(/^o=\S+ (\d+) (\d+)/m)?.slice(1) ?? []
+
+// Renegotiations can arrive out of order, and applying an older one would undo a newer ICE restart.
+export const isStaleOffer = (link: Link, sdp: string) => {
+  const [id, version] = getOrigin(sdp)
+  const [currentId, currentVersion] = getOrigin(link.connection.remoteDescription?.sdp)
+
+  return Boolean(id) && id === currentId && Number(version) <= Number(currentVersion)
+}
+
 export const addRemoteCandidate = async (link: Link, candidate: RTCIceCandidateInit) => {
   link.firstRemoteCandidate.resolve()
 
-  if (hasRemoteDescription(link)) {
+  if (isApplicable(link, candidate)) {
     await link.connection
       .addIceCandidate(candidate)
       .catch(error => console.warn("Ignoring an ICE candidate the connection refused", error))
