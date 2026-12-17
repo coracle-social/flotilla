@@ -274,6 +274,9 @@ export const makeNetworkFeed = (): NoteFeed => {
   const controller = new AbortController()
   const follows = loadFollowPubkeys()
 
+  // A card keeps the place it's first drawn in, so stored notes drawn early would sit above newer ones still on their way.
+  const useCache = false
+
   // Follows' interactions are asked for the first time their facet is shown.
   const interactionSource = makeAuthorFeed({
     route: onGroups =>
@@ -284,6 +287,7 @@ export const makeNetworkFeed = (): NoteFeed => {
     at,
     interval: int(HOUR),
     getFilters: getInteractionFilters,
+    useCache,
   })
 
   const noteSource = makeAuthorFeed({
@@ -291,6 +295,7 @@ export const makeNetworkFeed = (): NoteFeed => {
     at,
     interval: int(HOUR),
     getFilters: authors => [{kinds: [NOTE, ...CONTENT_KINDS], authors}],
+    useCache,
   })
 
   const feed = makeNoteFeed({
@@ -344,6 +349,8 @@ export const makeProfileFeed = (pubkey: string): NoteFeed => {
     at,
     interval: int(MONTH),
     getFilters: getProfileFilters,
+    // Every change sorts the whole profile, so stored notes can show before the relays respond.
+    useCache: true,
   })
 
   return makeNoteFeed({

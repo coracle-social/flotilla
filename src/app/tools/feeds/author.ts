@@ -26,6 +26,8 @@ export type AuthorFeedOptions = {
   getFilters: (authors: string[]) => Filter[]
   at: number
   interval: number
+  // Whether a timeline's first window counts what's stored, which draws it before the relay responds
+  useCache: boolean
 }
 
 export type AuthorFeed = {events: Readable<Sourced[]>; older: Pager; stop: () => void}
@@ -169,6 +171,7 @@ export const makeAuthorFeed = ({
   getFilters,
   at,
   interval,
+  useCache,
 }: AuthorFeedOptions): AuthorFeed => {
   const controller = new AbortController()
   const timelines = writable<RelayTimeline[]>([])
@@ -203,8 +206,7 @@ export const makeAuthorFeed = ({
         filters,
         at,
         interval,
-        // The cache would draw a group's history out of order.
-        useCache: false,
+        useCache,
         // A relay that drops out of the feed hands its place to the group's next one
         onDrop: () => {
           const spare = group.spares.shift()
