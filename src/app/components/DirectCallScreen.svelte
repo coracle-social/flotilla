@@ -18,7 +18,6 @@
   import MinimizeSquare from "@assets/icons/minimize-square-minimalistic.svg?dataurl"
   import VolumeLoud from "@assets/icons/volume-loud.svg?dataurl"
   import {showStream} from "@lib/html"
-  import {isLiveCall} from "@lib/calls"
   import Icon from "@lib/components/Icon.svelte"
   import Button from "@lib/components/Button.svelte"
   import Spinner from "@lib/components/Spinner.svelte"
@@ -42,7 +41,7 @@
     setDirectCallMuted,
   } from "@app/tools/calls"
 
-  const call = $derived(isLiveCall($directCallState) ? $directCallState : undefined)
+  const call = $derived($directCallState.status !== "idle" ? $directCallState : undefined)
   const pubkeys = $derived(call ? pluck("pubkey", call.peers) : [])
   const buttonClass = "button button-circle"
 
@@ -131,7 +130,7 @@
             Accept
           </Spinner>
         </Button>
-      {:else}
+      {:else if call.status !== "ended"}
         {#if $isCallAudioBlocked}
           <Button class="button button-primary" onclick={playCallAudio}>
             <Icon icon={VolumeLoud} size={4} />

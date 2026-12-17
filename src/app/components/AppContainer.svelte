@@ -2,7 +2,6 @@
   import type {Snippet} from "svelte"
   import {page} from "$app/stores"
   import Dialog from "@lib/components/Dialog.svelte"
-  import {isLiveCall} from "@lib/calls"
   import Landing from "@app/components/Landing.svelte"
   import Toast from "@app/components/Toast.svelte"
   import CallBanner from "@app/components/CallBanner.svelte"
@@ -30,7 +29,7 @@
     return Boolean(modal && !modal.options.drawer)
   })
 
-  const directCall = $derived(isLiveCall($directCallState) ? $directCallState : undefined)
+  const directCall = $derived($directCallState.status !== "idle" ? $directCallState : undefined)
   const directCallConversationId = $derived(
     directCall ? pages.makeConversationId(directCall.members) : undefined,
   )

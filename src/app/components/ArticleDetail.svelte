@@ -4,8 +4,10 @@
   import {formatTimestamp} from "@welshman/lib"
   import {Article} from "@welshman/domain"
   import {getIdFilters} from "@welshman/util"
+  import ArrowLeft from "@assets/icons/arrow-left.svg?dataurl"
   import Pen2 from "@assets/icons/pen-2.svg?dataurl"
   import Icon from "@lib/components/Icon.svelte"
+  import Button from "@lib/components/Button.svelte"
   import PageContent from "@lib/components/PageContent.svelte"
   import LoadingFallback from "@lib/components/LoadingFallback.svelte"
   import MenuButton from "@lib/components/MenuButton.svelte"
@@ -38,6 +40,8 @@
     url ? pages.articleEdit.path({url, address}) : pages.networkArticleEdit.path({address, relays}),
   )
 
+  const back = () => history.back()
+
   let contentElement = $state<Element>()
 </script>
 
@@ -55,6 +59,9 @@
 <ReadingProgress element={contentElement} />
 
 <PageContent noPad bind:element={contentElement} class="@container bg-surface flex flex-col !gap-0">
+  <Button onclick={back} aria-label="Go back" class="self-start px-3 pt-3 md:hidden">
+    <Icon icon={ArrowLeft} size={7} />
+  </Button>
   {#if $event && $article}
     <!-- PageContent is the scroll container and has a definite height, so a flex row placed
          directly in it would size its columns to one viewport. This wrapper is sized by its
@@ -63,7 +70,7 @@
       <div class={cx("flex min-w-0 grow flex-col border-line", url && "@2xl:border-r")}>
         <article class="flex flex-col">
           <div class="flex flex-col px-5 sm:px-8">
-            <header class="mx-auto flex w-full max-w-[68ch] flex-col gap-4 pt-8 sm:pt-12">
+            <header class="mx-auto flex w-full max-w-[68ch] flex-col gap-4 pt-4 md:pt-12">
               <div class="flex items-start justify-between gap-4">
                 <h1 class="text-3xl leading-[1.15] font-bold text-balance sm:text-5xl">
                   {$article.title() || "Untitled"}

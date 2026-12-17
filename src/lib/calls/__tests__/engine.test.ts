@@ -212,6 +212,50 @@ describe("busy", () => {
     expect(net.find(CALL_REJECT, BOB)[0].event.content).toBe("busy")
     expect(get(bobTablet.state)).toMatchObject({status: "ended", reason: "rejected"})
   })
+
+  it("rings for a call that arrives while the last one still shows as ended", async () => {
+    const net = makeNetwork()
+    const alice = net.add(ALICE)
+    const bob = net.add(BOB)
+
+    await alice.start([BOB], "voice")
+    await net.flush()
+    await bob.reject()
+    await net.flush()
+    await alice.start([BOB], "voice")
+    await net.flush()
+
+    const [, offer] = net.find(CALL_OFFER, ALICE)
+
+    expect(net.find(CALL_REJECT, BOB)).toHaveLength(1)
+    expect(get(bob.state)).toMatchObject({status: "incoming", id: getCallId(offer.event)})
+
+    await vi.advanceTimersByTimeAsync(ms(2))
+
+    expect(get(bob.state).status).toBe("incoming")
+  })
+
+  it("rings the higher pubkey's call when two people call each other at once", async () => {
+    const net = makeNetwork()
+    const alice = net.add(ALICE)
+    const bob = net.add(BOB)
+
+    await alice.start([BOB], "voice")
+    await bob.start([ALICE], "voice")
+    await net.flush()
+
+    const [offer] = net.find(CALL_OFFER, BOB)
+    const [hangup] = net.find(CALL_HANGUP, ALICE)
+
+    expect(get(alice.state)).toMatchObject({status: "incoming", id: getCallId(offer.event)})
+    expect(get(bob.state)).toMatchObject({status: "offering", id: getCallId(offer.event)})
+    expect(hangup.recipients).toEqual([BOB])
+
+    await alice.accept()
+    await net.flush()
+
+    expect(get(bob.state)).toMatchObject({status: "connecting", id: getCallId(offer.event)})
+  })
 })
 
 describe("filtering", () => {

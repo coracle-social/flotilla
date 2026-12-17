@@ -29,7 +29,6 @@
   import Button from "@lib/components/Button.svelte"
   import MenuButton from "@lib/components/MenuButton.svelte"
   import Tooltip from "@lib/components/Tooltip.svelte"
-  import {isLiveCall} from "@lib/calls"
   import type {CallHistoryEntry} from "@lib/calls"
   import ProfileLink from "@app/components/ProfileLink.svelte"
   import ProfileCircle from "@app/components/ProfileCircle.svelte"
@@ -80,7 +79,7 @@
   const missingRelayLists = $derived(others.filter(pk => !$messagingRelayLists.has(pk)))
   const isMessagingDisabled = $derived(missingRelayLists.length > 0)
   const isCallShown = $derived(
-    isLiveCall($directCallState) &&
+    $directCallState.status !== "idle" &&
       makeConversationId($directCallState.members) === conversationId &&
       $directCallState.id !== $minimizedDirectCallId,
   )

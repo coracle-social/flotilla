@@ -1,4 +1,16 @@
-import {LRUCache, ago, ms, now, partition, pluck, spec, uniq, without} from "@welshman/lib"
+import {
+  LRUCache,
+  ago,
+  equals,
+  ms,
+  now,
+  partition,
+  pluck,
+  sort,
+  spec,
+  uniq,
+  without,
+} from "@welshman/lib"
 import {derived, get, readonly, writable} from "@welshman/store"
 import {
   CALL_ANSWER,
@@ -409,6 +421,7 @@ export const makeCallEngine = ({
 
     offer = event
     earlyCandidates = earlyCandidates.filter(spec({callId}))
+    cancel("reset")
     update({
       status: "incoming",
       id: callId,
@@ -442,6 +455,11 @@ export const makeCallEngine = ({
     }
   }
 
+  // People who call each other at once each get the other's offer while their own rings.
+  const isCrossingOffer = (call: Call, event: TrustedEvent) =>
+    call.status === "offering" &&
+    equals(sort(call.members), sort(without([pubkey], getCallMembers(event))))
+
   const onOffer = async (event: TrustedEvent, callId: string) => {
     const call = getLiveCall()
 
@@ -450,7 +468,14 @@ export const makeCallEngine = ({
         await acceptMeshOffer(event, callId)
       }
     } else if (!endedCallIds.has(callId) && shouldRing(event)) {
-      if (current.status === "idle" && !isBusy()) {
+      if (call && isCrossingOffer(call, event) && event.pubkey > pubkey) {
+        // The higher pubkey's call goes ahead, so the user's own gives way and theirs rings instead
+        const peerPubkeys = getPeerPubkeys()
+
+        end("hangup")
+        ring(event, callId)
+        await sendHangup(call.id, peerPubkeys)
+      } else if (!call && !isBusy()) {
         ring(event, callId)
       } else {
         // The caller gives up on a busy reply, so the user's other devices stop ringing too
@@ -543,7 +568,7 @@ export const makeCallEngine = ({
     if (candidate) {
       if (link && isLive(callId)) {
         await addRemoteCandidate(link, candidate)
-      } else if (current.status === "idle" || isLive(callId)) {
+      } else if (!getLiveCall() || isLive(callId)) {
         earlyCandidates.push({callId, pubkey: event.pubkey, candidate})
         earlyCandidates = earlyCandidates.slice(-100)
       }
