@@ -25,6 +25,10 @@ export const registerMessageAlerts = (check: MessageAlertCheck) => {
   messageAlertChecks.push(check)
 }
 
+// Whether the area that groups direct messages lets one alert, before the user's notification level applies.
+export const isNotifyingMessage = (event: TrustedEvent) =>
+  messageAlertChecks.every(check => check(event))
+
 type Subscriber = (alert: Alert) => void
 
 const subscribers = new Set<Subscriber>()
@@ -45,8 +49,7 @@ const getAllowedTypes = (
   const types = getAlertTypes(event, pubkey)
 
   if (types.includes("messages")) {
-    const isAlert =
-      settings.messages.level === "all" && messageAlertChecks.every(check => check(event))
+    const isAlert = settings.messages.level === "all" && isNotifyingMessage(event)
 
     return isAlert ? types : []
   }

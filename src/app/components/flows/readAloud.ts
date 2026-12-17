@@ -1,4 +1,3 @@
-import {get} from "svelte/store"
 import type {TrustedEvent} from "@welshman/util"
 import Confirm from "@lib/components/Confirm.svelte"
 import {errorMessage} from "@lib/util"
@@ -7,7 +6,7 @@ import {popModal, pushModal} from "@app/navigation/dialogs"
 import {pushToast} from "@app/navigation/toast"
 import {renderEventAsText} from "@app/tools/render"
 import {readAloud} from "@app/tools/audio/tts"
-import {isCallActive, leaveVoiceRoom} from "@app/areas/spaces/calls"
+import {endCalls, isInCall} from "@app/tools/calls"
 import {confirmVoiceWarning, setupVoice} from "@app/components/flows/voice"
 
 const read = async (event: TrustedEvent) => {
@@ -30,12 +29,12 @@ export const readEventAloud = async (event: TrustedEvent) => {
   const confirmed = await confirmVoiceWarning({task: "tts"})
 
   if (confirmed) {
-    if (get(isCallActive)) {
+    if (isInCall()) {
       pushModal(Confirm, {
         title: "Leave the call?",
         message: "Reading a message out loud would talk over the call you are in.",
         confirm: async () => {
-          await leaveVoiceRoom()
+          await endCalls()
           popModal()
           await read(event)
         },

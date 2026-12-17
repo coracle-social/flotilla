@@ -10,6 +10,7 @@ import {registerMessages} from "@app/areas/messages"
 import {registerHome} from "@app/areas/home"
 import {registerPomade} from "@app/core/pomade"
 import {registerPush} from "@app/tools/push"
+import {registerDirectCalls} from "@app/tools/calls"
 import {registerChecked} from "@app/tools/checked"
 import {registerSpaceModel} from "@app/tools/spaces"
 import {registerSpaces} from "@app/areas/spaces"
@@ -39,6 +40,7 @@ export const registerAll = () => {
     registerHome()
     registerPomade()
     registerPush()
+    registerDirectCalls()
     registerChecked()
     registerWallet()
     registerSpaces()

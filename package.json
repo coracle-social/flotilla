@@ -37,6 +37,7 @@
     "test:server": "node --test --test-force-exit server/test/*.test.mjs",
     "test:desktop-storage": "node --test packages/desktop-secure-storage/test/*.test.mjs",
     "test:editor": "vitest run --root src/lib/editor",
+    "test:calls": "vitest run --root src/lib/calls",
     "format": "git diff HEAD --name-only --diff-filter d | grep -E '(js|ts|svelte|css)$' | xargs -r prettier --write",
     "format:all": "prettier --write src",
     "prepare": "husky",

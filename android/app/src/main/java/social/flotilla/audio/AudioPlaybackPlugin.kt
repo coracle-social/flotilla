@@ -12,7 +12,10 @@ class AudioPlaybackPlugin : Plugin() {
   @PluginMethod
   fun start(call: PluginCall) {
     try {
-      ContextCompat.startForegroundService(context, Intent(context, AudioPlaybackService::class.java))
+      ContextCompat.startForegroundService(
+        context,
+        Intent(context, AudioService::class.java).setAction(AudioService.START_PLAYBACK),
+      )
       call.resolve()
     } catch (error: IllegalStateException) {
       // Android refuses a foreground service to an app that is already in the background.
@@ -22,7 +25,12 @@ class AudioPlaybackPlugin : Plugin() {
 
   @PluginMethod
   fun stop(call: PluginCall) {
-    context.stopService(Intent(context, AudioPlaybackService::class.java))
+    AudioService.send(context, AudioService.STOP_PLAYBACK)
     call.resolve()
+  }
+
+  // Playback runs in the web view, which goes with the activity.
+  override fun handleOnDestroy() {
+    AudioService.send(context, AudioService.STOP_PLAYBACK)
   }
 }

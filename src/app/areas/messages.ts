@@ -4,6 +4,7 @@ import {append, identity, noop, partition, remove, sortBy, spec, uniqBy} from "@
 import type {Maybe} from "@welshman/lib"
 import {
   DELETE,
+  EPHEMERAL_WRAP,
   REACTION,
   WRAP,
   WRAPPED_KINDS,
@@ -30,6 +31,7 @@ import {deriveUserItem, user, userFollowList, userMuteList} from "@app/core/user
 import {
   deletes,
   messagingRelayLists,
+  network,
   reactions,
   relayLists,
   sync,
@@ -47,6 +49,7 @@ import {registerActivity} from "@app/tools/activity"
 import type {Activity} from "@app/tools/activity"
 import {isConversationMuted, userNotificationSettings} from "@app/tools/alerts/preferences"
 import {registerMessageAlerts} from "@app/tools/alerts/stream"
+import {receiveCallWrap} from "@app/tools/calls/signals"
 
 export type Conversation = {
   id: string
@@ -304,13 +307,31 @@ export const shouldUnwrap = withGetter(
 
 const userMessagingRelayList = deriveUserItem(MessagingRelayLists)
 
+// A relay keeps gift wraps, so they're pulled as well as heard, but passes a call's ephemeral wraps on only as they arrive.
+const syncMessagingRelay = (url: string, pubkey: string) => {
+  const controller = new AbortController()
+  const stopWraps = sync
+    .get()
+    .pullAndListen({relays: [url], filters: [{kinds: [WRAP], "#p": [pubkey]}]})
+
+  network.get().request({
+    relays: [url],
+    signal: controller.signal,
+    filters: [{kinds: [EPHEMERAL_WRAP], "#p": [pubkey], limit: 0}],
+    onEvent: receiveCallWrap,
+  })
+
+  return () => {
+    stopWraps()
+    controller.abort()
+  }
+}
+
 const syncMessages = () => {
   const $pubkey = app.get().user?.pubkey
 
   if ($pubkey) {
-    const relaySyncs = makeKeyedSyncs(url =>
-      sync.get().pullAndListen({relays: [url], filters: [{kinds: [WRAP], "#p": [$pubkey]}]}),
-    )
+    const relaySyncs = makeKeyedSyncs(url => syncMessagingRelay(url, $pubkey))
 
     const syncList = () => {
       if (shouldUnwrap.get()) {

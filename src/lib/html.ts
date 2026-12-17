@@ -191,3 +191,7 @@ export const escapeHtml = (html: string) => {
 
   return element.innerHTML
 }
+
+export const showStream = (stream: MediaStream) => (video: HTMLVideoElement) => {
+  video.srcObject = stream
+}

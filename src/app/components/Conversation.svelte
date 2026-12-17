@@ -28,6 +28,9 @@
   import Divider from "@lib/components/Divider.svelte"
   import Button from "@lib/components/Button.svelte"
   import MenuButton from "@lib/components/MenuButton.svelte"
+  import Tooltip from "@lib/components/Tooltip.svelte"
+  import {isLiveCall} from "@lib/calls"
+  import type {CallHistoryEntry} from "@lib/calls"
   import ProfileLink from "@app/components/ProfileLink.svelte"
   import ProfileCircle from "@app/components/ProfileCircle.svelte"
   import ProfileCircles from "@app/components/ProfileCircles.svelte"
@@ -38,12 +41,16 @@
   import ConversationMenu from "@app/components/ConversationMenu.svelte"
   import ComposeArea, {type ComposeValues} from "@app/components/ComposeArea.svelte"
   import PublicationToast from "@app/components/PublicationToast.svelte"
+  import DirectCallButton from "@app/components/DirectCallButton.svelte"
+  import DirectCallItem from "@app/components/DirectCallItem.svelte"
+  import DirectCallScreen, {minimizedDirectCallId} from "@app/components/DirectCallScreen.svelte"
   import {app} from "@app/core/app"
   import {user} from "@app/core/user"
   import {deletes, wraps} from "@app/core/plugins"
   import {reader} from "@app/core/domain"
   import {loadSendDelay} from "@app/core/settings"
   import {messages} from "@app/areas/messages"
+  import {canCall, deriveCallHistory, directCallState} from "@app/tools/calls"
   import {makeConversationId} from "@app/navigation/pages"
   import {navigate} from "@app/navigation/navigate"
   import {pushModal} from "@app/navigation/dialogs"
@@ -55,15 +62,28 @@
     pubkeys: string[]
   }
 
+  type ConversationRow = RoomRow | {type: "call"; id: string; value: CallHistoryEntry}
+
+  type ConversationItem =
+    | {type: "note"; value: TrustedEvent}
+    | {type: "call"; value: CallHistoryEntry}
+
   const {pubkeys}: Props = $props()
 
   const conversationId = makeConversationId(pubkeys)
   // Reactions in a conversation arrive gift-wrapped, so no relay holds them as plain events.
 
   const conversation = $messages.one(conversationId)
+  const callHistory = deriveCallHistory(conversationId)
   const others = remove($user.pubkey, pubkeys)
   const messagingRelayLists = $app.use(MessagingRelayLists).index.$
   const missingRelayLists = $derived(others.filter(pk => !$messagingRelayLists.has(pk)))
+  const isMessagingDisabled = $derived(missingRelayLists.length > 0)
+  const isCallShown = $derived(
+    isLiveCall($directCallState) &&
+      makeConversationId($directCallState.members) === conversationId &&
+      $directCallState.id !== $minimizedDirectCallId,
+  )
 
   const showMembers = () =>
     others.length === 1
@@ -166,34 +186,48 @@
 
   const onEditEvent = (event: TrustedEvent) => composeArea?.edit(event)
 
+  const getCreatedAt = (item: ConversationItem) =>
+    item.type === "call" ? item.value.startedAt : item.value.created_at
+
   let loading = $state(true)
   let composeArea: ComposeArea | undefined = $state()
 
   const elements = $derived.by(() => {
-    const elements: RoomRow[] = []
+    const elements: ConversationRow[] = []
+    const items = [
+      ...($conversation?.messages || []).map((value): ConversationItem => ({type: "note", value})),
+      ...$callHistory.map((value): ConversationItem => ({type: "call", value})),
+    ]
 
     let previousDate
     let previousPubkey
     let previousCreatedAt = 0
 
-    for (const event of sortBy(e => e.created_at, $conversation?.messages || [])) {
-      const {id, pubkey, created_at} = event
-      const date = formatTimestampAsDate(created_at)
+    for (const item of sortBy(getCreatedAt, items)) {
+      const createdAt = getCreatedAt(item)
+      const date = formatTimestampAsDate(createdAt)
 
       if (date !== previousDate) {
         elements.push({type: "date", value: date, id: date})
       }
 
-      elements.push({
-        id,
-        type: "note",
-        value: event,
-        showPubkey: created_at - previousCreatedAt > int(2, MINUTE) || previousPubkey !== pubkey,
-      })
+      if (item.type === "call") {
+        elements.push({id: item.value.id, type: "call", value: item.value})
+        previousPubkey = undefined
+      } else {
+        const {id, pubkey} = item.value
+
+        elements.push({
+          id,
+          type: "note",
+          value: item.value,
+          showPubkey: createdAt - previousCreatedAt > int(2, MINUTE) || previousPubkey !== pubkey,
+        })
+        previousPubkey = pubkey
+      }
 
       previousDate = date
-      previousPubkey = pubkey
-      previousCreatedAt = created_at
+      previousCreatedAt = createdAt
     }
 
     return elements.reverse()
@@ -230,18 +264,32 @@
           </div>
         </Button>
       </div>
-      <MenuButton
-        class="button button-ghost button-sm button-circle shrink-0"
-        component={ConversationMenu}
-        componentProps={{id: conversationId}}
-        aria-label="Conversation options" />
+      <div class="flex shrink-0 items-center gap-1">
+        {#if canCall(pubkeys)}
+          <Tooltip
+            class="flex"
+            content={isMessagingDisabled
+              ? "Everyone here needs direct messages enabled to call"
+              : ""}>
+            <DirectCallButton
+              {pubkeys}
+              disabled={isMessagingDisabled}
+              class="button button-ghost button-sm button-circle" />
+          </Tooltip>
+        {/if}
+        <MenuButton
+          class="button button-ghost button-sm button-circle"
+          component={ConversationMenu}
+          componentProps={{id: conversationId}}
+          aria-label="Conversation options" />
+      </div>
     </div>
   </div>
 </PageBar>
 
 <div class="room flex min-h-0 min-w-0 flex-1 flex-col">
   <PageContent class="flex flex-col-reverse gap-4 py-2 bg-surface">
-    {#if missingRelayLists.length > 0}
+    {#if isMessagingDisabled}
       <div class="py-12">
         <div class="card flex flex-col gap-2 m-auto max-w-md items-center text-center">
           <p class="flex gap-2 text-lg text-error">
@@ -261,6 +309,8 @@
     {#each elements as row (row.id)}
       {#if row.type === "date"}
         <Divider>{row.value}</Divider>
+      {:else if row.type === "call"}
+        <DirectCallItem entry={row.value} />
       {:else if row.type === "note"}
         <ConversationMessage
           event={$state.snapshot(row.value)}
@@ -291,7 +341,11 @@
       draftKey="dm:{conversationId}"
       messages={$conversation?.messages || []}
       canEdit={canEditEvent}
-      disabled={Boolean(missingRelayLists.length)}
+      disabled={isMessagingDisabled}
       bind:this={composeArea} />
   </div>
 </div>
+
+{#if isCallShown}
+  <DirectCallScreen />
+{/if}

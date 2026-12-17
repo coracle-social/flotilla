@@ -46,6 +46,7 @@
   import {unreadCount, backgroundUnreadCount} from "@app/tools/activity"
   import * as home from "@app/areas/home"
   import {syncBadges} from "@app/shell/badges"
+  import {syncCallService} from "@app/shell/calls"
   import {alertSettings} from "@app/tools/alerts/settings"
   import {migratePushState, pushRegistration, useFallback} from "@app/tools/push/registration"
   import {syncPush} from "@app/tools/push/push"
@@ -150,6 +151,9 @@
 
     // Keep audio playing once the app is in the background or the screen is off
     unsubscribers.push(setupAudioPlayback())
+
+    // Keep the microphone in a call once the app is in the background or the screen is off
+    unsubscribers.push(syncCallService())
 
     // Initialize keyboard state tracking
     unsubscribers.push(syncKeyboard())

@@ -1,19 +1,27 @@
+import {endCalls} from "@app/tools/calls"
+import type {CallSource} from "@app/tools/calls"
 import type {PickSource} from "@app/areas/spaces/calls/screenShare"
+import {isCallActive} from "@app/areas/spaces/calls/state"
 import type {DeviceKind, JoinMedia} from "@app/areas/spaces/calls/state"
 
 // The engine holds livekit, so it loads with the first call operation rather than at startup.
 const loadEngine = () => import("@app/areas/spaces/calls/engine")
 
-export const joinVoiceRoom = async (url: string, h: string, media: JoinMedia) => {
-  const engine = await loadEngine()
-
-  return engine.joinVoiceRoom(url, h, media)
-}
-
 export const leaveVoiceRoom = async () => {
   const engine = await loadEngine()
 
   return engine.leaveVoiceRoom()
+}
+
+export const voiceRoomCall: CallSource = {isActive: isCallActive, end: leaveVoiceRoom}
+
+// A room switch leaves the last room itself, so only the user's other calls end first.
+export const joinVoiceRoom = async (url: string, h: string, media: JoinMedia) => {
+  await endCalls(voiceRoomCall)
+
+  const engine = await loadEngine()
+
+  return engine.joinVoiceRoom(url, h, media)
 }
 
 export const cancelJoinVoiceRoom = async () => {
