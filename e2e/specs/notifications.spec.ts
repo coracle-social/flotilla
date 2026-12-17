@@ -707,6 +707,7 @@ test("US-152 leave your spaces out of the activity stream", async ({seed, as}) =
     seedRelays(space, user.bob)
 
     space.profile(user.bob, {name: "Bob Barker"})
+    space.follows(user.alice, [user.bob])
     space.message(user.bob, "general", chat, at(2, HOUR))
 
     space.event(

@@ -49,7 +49,7 @@
     {/each}
     {#await promise}
       <div class="divider"></div>
-      <div class="px-6 py-4 text-xs">
+      <div class="flex justify-center px-6 py-4 text-xs">
         <Spinner loading>Loading conversations...</Spinner>
       </div>
     {/await}

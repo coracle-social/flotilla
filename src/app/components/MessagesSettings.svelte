@@ -83,14 +83,6 @@
         <ToggleInput bind:checked={rules.follows} />
       {/snippet}
     </FieldInline>
-    <FieldInline>
-      {#snippet label()}
-        <p>Members of my spaces</p>
-      {/snippet}
-      {#snippet input()}
-        <ToggleInput bind:checked={rules.members} />
-      {/snippet}
-    </FieldInline>
     <div class="flex flex-col gap-2">
       <FieldInline>
         {#snippet label()}

@@ -47,7 +47,6 @@ export type NotificationSettings = {
 export type MessageAcceptRules = {
   replied: boolean
   follows: boolean
-  members: boolean
   wot: boolean
   pow: boolean
 }
@@ -91,7 +90,6 @@ export const defaultSettings: SettingsValues = {
   dm_accept_rules: {
     replied: true,
     follows: true,
-    members: true,
     wot: true,
     pow: true,
   },

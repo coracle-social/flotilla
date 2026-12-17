@@ -72,6 +72,7 @@ Acceptance:
 
 - Pasting alice's nsec logs her in as her own pubkey; pasting the equivalent
   64-character hex key behaves identically.
+- The key login is offered whether or not an extension or signer app is present.
 - Pasting an ncryptsec reveals a password field: the correct password logs in, a
   wrong one shows an error and stays logged out.
 - Text that is not a valid key leaves the submit button disabled.
@@ -653,8 +654,8 @@ Acceptance:
 
 - The chat list has a Conversations tab and a Requests tab, each with its own count.
 - Someone I follow opens under Conversations and someone I share nothing with opens under Requests.
-  A member of a space I belong to, a sender enough of my follows follow, and a message carrying
-  enough proof of work each count as a connection too.
+  A sender enough of my follows follow and a message carrying enough proof of work each count as a
+  connection too, but sharing a space with someone doesn't.
 - Choosing Requests shows the chat held there, and it reads and opens like any other.
 - A chat I have written in appears under Conversations whatever I know about the other person,
   so answering a request moves it there.

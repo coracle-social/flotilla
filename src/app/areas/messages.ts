@@ -17,14 +17,7 @@ import type {EventContent, TrustedEvent} from "@welshman/util"
 import type {WrapItem} from "@welshman/net"
 import {makeDeriveItem, projection, synced, throttled, withGetter} from "@welshman/store"
 import type {Projection} from "@welshman/store"
-import {
-  MessagingRelayLists,
-  Profiles,
-  RelayMemberLists,
-  Wot,
-  WotScope,
-  createSearch,
-} from "@welshman/app"
+import {MessagingRelayLists, Profiles, Wot, WotScope, createSearch} from "@welshman/app"
 import type {IApp, Search} from "@welshman/app"
 import {app, fromApp} from "@app/core/app"
 import {deriveUserItem, user, userFollowList, userMuteList} from "@app/core/user"
@@ -43,7 +36,6 @@ import type {MessageAcceptRules, NotificationSettings} from "@app/core/settings"
 import {registerRetention} from "@app/core/database"
 import {kv} from "@app/core/storage"
 import {makeKeyedSyncs, registerSync} from "@app/core/sync"
-import {userRoomList} from "@app/core/user"
 import * as pages from "@app/navigation/pages"
 import {registerActivity} from "@app/tools/activity"
 import type {Activity} from "@app/tools/activity"
@@ -198,7 +190,6 @@ export type MessagesContext = {
   rules: MessageAcceptRules
   mutes: Set<string>
   follows: Set<string>
-  members: Set<string>
   scores: Map<string, number>
   minPow: number
   minWot: number
@@ -212,10 +203,8 @@ const getMessagePow = (event: TrustedEvent) =>
   Math.max(0, ...app.get().wrapManager.getWraps(event.id).map(getWrapPow))
 
 // Someone the user has a standing relationship with that an enabled rule counts, written to or not.
-const isKnown = (pubkey: string, {rules, follows, members, scores, minWot}: MessagesContext) =>
-  (rules.follows && follows.has(pubkey)) ||
-  (rules.members && members.has(pubkey)) ||
-  (rules.wot && (scores.get(pubkey) ?? 0) >= minWot)
+const isKnown = (pubkey: string, {rules, follows, scores, minWot}: MessagesContext) =>
+  (rules.follows && follows.has(pubkey)) || (rules.wot && (scores.get(pubkey) ?? 0) >= minWot)
 
 // Every other participant has to be known, so a stranger can't get in by adding the user to a group.
 export const isAccepted = (conversation: Conversation, ctx: MessagesContext) => {
@@ -260,35 +249,14 @@ export const groupConversationsByTab = (
 
 const wotScores = fromApp($app => $app.use(Wot).scores(WotScope.Follows).$)
 
-const relayMembersByUrl = fromApp($app => $app.use(RelayMemberLists).index.$)
-
 export const messagesContext = withGetter(
   derived(
-    [
-      user,
-      userFollowList,
-      userMuteList,
-      wotScores,
-      relayMembersByUrl,
-      userRoomList,
-      userSettingsValues,
-    ],
-    ([
-      $user,
-      $followList,
-      $muteList,
-      $scores,
-      $membersByUrl,
-      $roomList,
-      $settings,
-    ]): MessagesContext => ({
+    [user, userFollowList, userMuteList, wotScores, userSettingsValues],
+    ([$user, $followList, $muteList, $scores, $settings]): MessagesContext => ({
       pubkey: $user.pubkey,
       rules: $settings.dm_accept_rules,
       mutes: new Set($muteList?.pubkeys() ?? []),
       follows: new Set($followList?.pubkeys() ?? []),
-      members: new Set(
-        ($roomList?.urls() ?? []).flatMap(url => $membersByUrl.get(url)?.pubkeys() ?? []),
-      ),
       scores: $scores,
       minPow: Math.max(1, $settings.min_dm_pow),
       minWot: Math.max(1, $settings.min_dm_wot),

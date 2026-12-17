@@ -1,4 +1,5 @@
 <script lang="ts">
+  import cx from "classnames"
   import {assoc} from "@welshman/lib"
   import type {ClientOptions} from "@pomade/core"
   import {makeSecret} from "@welshman/util"
@@ -6,17 +7,14 @@
   import {nip01, publishToRelays, toSession} from "@welshman/app"
   import Key from "@assets/icons/key-minimalistic.svg?dataurl"
   import Letter from "@assets/icons/letter.svg?dataurl"
-  import AltArrowDown from "@assets/icons/alt-arrow-down.svg?dataurl"
   import AltArrowLeft from "@assets/icons/alt-arrow-left.svg?dataurl"
   import {getKey, setKey} from "@lib/implicit"
   import Icon from "@lib/components/Icon.svelte"
   import Button from "@lib/components/Button.svelte"
-  import MenuButton from "@lib/components/MenuButton.svelte"
   import Modal from "@lib/components/Modal.svelte"
   import ModalBody from "@lib/components/ModalBody.svelte"
   import ModalTitle from "@lib/components/ModalTitle.svelte"
   import InfoNostr from "@app/components/InfoNostr.svelte"
-  import SignUpMenu from "@app/components/SignUpMenu.svelte"
   import SignUpEmail from "@app/components/SignUpEmail.svelte"
   import SignUpProfile from "@app/components/SignUpProfile.svelte"
   import type {ProfileValues} from "@app/components/ProfileEditForm.svelte"
@@ -133,27 +131,23 @@
       </p>
     {/if}
     {#if hasPomade}
-      <div class="join">
-        <Button
-          onclick={flows.email.start}
-          class="button button-primary join-item grow rounded-l-2xl">
-          <Icon icon={Letter} />
-          Sign up with email
-        </Button>
-        <MenuButton
-          aria-label="More ways to sign up"
-          component={SignUpMenu}
-          componentProps={{signUpWithKey: flows.nostr.start}}
-          class="button button-primary join-item rounded-r-2xl">
-          <Icon icon={AltArrowDown} size={4} />
-        </MenuButton>
-      </div>
-    {:else}
-      <Button onclick={flows.nostr.start} class="button button-primary">
-        <Icon icon={Key} />
-        {HIDE_NOSTR ? "Sign up" : "Generate a key"}
+      <Button onclick={flows.email.start} class="button button-primary">
+        <Icon icon={Letter} />
+        Sign up with email
       </Button>
     {/if}
+    <Button
+      onclick={flows.nostr.start}
+      class={cx("button", {"button-primary": !hasPomade, "button-neutral": hasPomade})}>
+      <Icon icon={Key} />
+      {#if HIDE_NOSTR && hasPomade}
+        Sign up without email
+      {:else if HIDE_NOSTR}
+        Sign up
+      {:else}
+        Generate a key
+      {/if}
+    </Button>
     <Button onclick={back} class="button button-ghost">
       <Icon icon={AltArrowLeft} />
       Go back

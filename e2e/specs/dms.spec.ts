@@ -90,6 +90,7 @@ test("US-029 start a one-on-one chat", async ({seed, as}) => {
     seedPerson(space, user.carol, "Carol Cutter")
     space.messagingRelayList(user.alice)
     space.messagingRelayList(user.bob)
+    space.follows(user.alice, [user.bob, user.carol])
 
     // A conversation the three of them are already in, which puts bob's profile in her client.
     space.dm(user.carol, [user.alice, user.bob], "welcome aboard, both of you", at(3, HOUR))
@@ -122,6 +123,7 @@ test("US-030 start a group chat", async ({seed, as}) => {
     space.messagingRelayList(user.alice)
     space.messagingRelayList(user.bob)
     space.messagingRelayList(user.carol)
+    space.follows(user.alice, [user.bob, user.carol])
 
     // One conversation with each of them, so both profiles are in her client before she searches.
     space.dm(user.bob, [user.alice], "just us two", at(4, HOUR))
@@ -155,6 +157,9 @@ test("US-031 direct messaging has to be switched on", async ({seed, as}) => {
     // Neither of them has ever published a kind-10050, which is what messaging being off is.
     seedPerson(space, user.alice, "Alice Anchor")
     seedPerson(space, user.bob, "Bob Barnacle")
+
+    // His follow is what puts her message under his Conversations rather than his Requests.
+    space.follows(user.bob, [user.alice])
   })
 
   const alice = await as(users.alice, profilePath(users.bob.pubkey))
@@ -213,6 +218,7 @@ test("US-033 browse and search your conversations", async ({seed, as}) => {
     seedPerson(space, user.carol, "Carol Cutter")
     seedPerson(space, dave, "Dave Davits")
     space.messagingRelayList(user.alice)
+    space.follows(user.alice, [user.bob, user.carol, dave])
 
     space.dm(dave, [user.alice], "see you at the meetup", at(2, DAY))
     space.dm(user.carol, [user.alice], "thanks for the link", at(3, HOUR))
@@ -245,6 +251,7 @@ test("US-034 track and clear unread conversations", async ({seed, as}) => {
     seedPerson(space, dave, "Dave Davits")
     space.messagingRelayList(user.alice)
     space.messagingRelayList(user.bob)
+    space.follows(user.alice, [user.bob, user.carol, dave])
 
     space.dm(user.carol, [user.alice], "did you see this?", at(3, HOUR))
     space.dm(dave, [user.alice], "ping from dave", at(2, HOUR))
@@ -376,7 +383,7 @@ test("US-128 keep messages from strangers out of your conversations", async ({se
     const space = relay("space")
     const inbox = relay("other")
 
-    // Carol she knows only through the space they are both in, the weakest thing that counts as knowing.
+    // Carol shares a space with her and nothing more, which doesn't count as knowing her.
     seedPerson(space, user.alice, "Alice Anchor")
     seedPerson(space, user.bob, "Bob Barnacle")
     seedPerson(space, user.carol, "Carol Cutter")
@@ -386,7 +393,7 @@ test("US-128 keep messages from strangers out of your conversations", async ({se
       space.kind(FollowList).writer().follow(user.bob.pubkey).renderTemplate(),
     )
 
-    // Membership of a relay never reaches a room list, so writing from it vouches for nobody.
+    // The inbox takes events only from its members, and each of them sends a wrap there.
     space.messagingRelayList(user.alice, [space.url, inbox.url])
     inbox.member(user.alice)
     inbox.member(dave)
@@ -406,15 +413,16 @@ test("US-128 keep messages from strangers out of your conversations", async ({se
     env: {VITE_INDEXER_RELAYS: scenario.space("space").url},
   })
 
-  await expect(chatItems(page)).toHaveCount(3)
-  await expect(chatItems(page).filter({hasText: "the hull is patched"})).toBeVisible()
+  await expect(chatItems(page)).toHaveCount(2)
+  await expect(chatItems(page).filter({hasText: "lunch tomorrow?"})).toBeVisible()
   await expect(chatItems(page).filter({hasText: "I am, who is this?"})).toBeVisible()
 
   await chatTab(page, "Requests").click()
 
   const fromDave = chatItems(page).filter({hasText: "you have won a prize"})
 
-  await expect(chatItems(page)).toHaveCount(1)
+  await expect(chatItems(page)).toHaveCount(2)
+  await expect(chatItems(page).filter({hasText: "the hull is patched"})).toBeVisible()
   await expect(fromDave).toBeVisible()
 
   // A request is a chat like any other, so it opens and reads as one.
@@ -431,6 +439,7 @@ test("US-108 read messages from a relay you only use for messages", async ({seed
     seedPerson(space, user.alice, "Alice Anchor")
     seedPerson(space, user.bob, "Bob Barnacle")
     space.messagingRelayList(user.bob)
+    space.follows(user.alice, [user.bob])
 
     // Her messaging relay list is the one thing that vouches for her, and the relay serves her nothing until it does.
     inbox.member(user.alice)

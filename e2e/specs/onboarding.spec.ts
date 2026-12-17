@@ -14,7 +14,6 @@ const nsecFor = (user: TestUser) => nsecEncode(hexToBytes(user.secret))
 // The only way to watch a session come into existence: one `as()` injects is re-applied on every navigation.
 const logInWithKey = async (page: Page, key: string) => {
   await page.getByRole("button", {name: "Log in"}).click()
-  await page.getByRole("button", {name: "More ways to log in"}).click()
   await page.getByRole("button", {name: "Log in with Key"}).click()
   await page.getByPlaceholder("Your private key").fill(key)
   // The landing page's own "Log in" is still behind the dialog, so submit is named by the form.
@@ -129,7 +128,6 @@ test("US-003 log in with an existing private key", async ({seed, visit}) => {
   const withNcryptsec = await visit()
 
   await withNcryptsec.getByRole("button", {name: "Log in"}).click()
-  await withNcryptsec.getByRole("button", {name: "More ways to log in"}).click()
   await withNcryptsec.getByRole("button", {name: "Log in with Key"}).click()
 
   const submit = withNcryptsec.locator("form").getByRole("button", {name: "Log in", exact: true})
@@ -157,6 +155,7 @@ test("US-004 log in with a browser extension", async ({seed, visit}) => {
   const page = await visit("/", {nip07: users.alice})
 
   await page.getByRole("button", {name: "Log in"}).click()
+  await expect(page.getByRole("button", {name: "Log in with Key"})).toBeVisible()
   await page.getByRole("button", {name: "Log in with Extension"}).click()
 
   await expect(page.locator(".primary-nav")).toBeVisible()
