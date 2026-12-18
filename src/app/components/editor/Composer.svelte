@@ -87,7 +87,14 @@
       textarea.focus()
     }
 
-    return loadProfiles(composer)
+    // Profiles keep arriving after the popup opens, and each arrival can match its query.
+    const unsubscribe = search.subscribe(suggest.refresh)
+    const unload = loadProfiles(composer)
+
+    return () => {
+      unsubscribe()
+      unload()
+    }
   })
 </script>
 

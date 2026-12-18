@@ -75,6 +75,15 @@ export const createSuggestions = <T>({source, triggers, search, onPick}: Suggest
 
   const request = throttle(100, run)
 
+  // Searches the query at the caret again, for a search whose index has grown since it ran.
+  const refresh = () => {
+    const {query} = get(store)
+
+    if (query) {
+      request(query)
+    }
+  }
+
   const update = ({text, entities, selection}: State) => {
     const found =
       selection.start === selection.end
@@ -154,5 +163,5 @@ export const createSuggestions = <T>({source, triggers, search, onPick}: Suggest
     }
   }
 
-  return {subscribe: store.subscribe, attach, pick, close}
+  return {subscribe: store.subscribe, attach, pick, close, refresh}
 }

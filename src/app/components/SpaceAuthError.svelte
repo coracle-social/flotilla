@@ -14,7 +14,7 @@
   import ModalFooter from "@lib/components/ModalFooter.svelte"
   import SpaceAccessRequest from "@app/components/SpaceAccessRequest.svelte"
   import RelayLabel from "@app/components/RelayLabel.svelte"
-  import {leaveSpace} from "@app/tools/spaces"
+  import {deriveSpaceStep, leaveSpace} from "@app/tools/spaces"
   import {clearModals, pushModal} from "@app/navigation/dialogs"
   import {navigate} from "@app/navigation/navigate"
   import {trackSubmit} from "@app/components/flows/submit"
@@ -25,6 +25,8 @@
   }
 
   const {url, error}: Props = $props()
+
+  const step = deriveSpaceStep(url)
 
   const back = () => navigate("/home")
 
@@ -37,6 +39,12 @@
       await navigate("/home")
     },
   )
+
+  $effect(() => {
+    if ($step.step !== "refused") {
+      clearModals()
+    }
+  })
 </script>
 
 <Modal tag="form" onsubmit={preventDefault(requestAccess)}>

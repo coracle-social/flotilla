@@ -103,6 +103,26 @@ test("answers an expired auth challenge again rather than reporting a denial", a
   expect(authAnswers(page, url)).toHaveLength(2)
 })
 
+test("closes the Access Error once a space that refused a stale answer lets you in", async ({
+  seed,
+  as,
+}) => {
+  const scenario = await seed(({relay, user}) => {
+    const space = relay("space")
+
+    space.room("backroom", {name: "Backroom"})
+    space.join(user.alice, "backroom")
+    space.message(user.alice, "backroom", "the secret handshake")
+  })
+
+  const {url} = scenario.space("space")
+  const page = await as(users.alice, roomPath(url, "backroom"), {staleAuth: [url]})
+
+  await expect(page.getByText("the secret handshake")).toBeVisible()
+  await expect(page.getByText("Access Error")).toBeHidden()
+  expect(authAnswers(page, url)).toHaveLength(2)
+})
+
 // CORE-1: ce3ea036 dropped the retry, so a socket that reconnects into a stale refusal stays refused.
 test.fail(
   "answers an expired auth challenge again after the socket reconnects",
