@@ -41,11 +41,7 @@ import {
   pubkeyFromLiveKitIdentity,
 } from "@app/areas/spaces/calls/participants"
 import {allowCallReaction, clearCallReactionLimits} from "@app/areas/spaces/calls/reactions"
-import {
-  CALL_REACTION_TOPIC,
-  encodeCallReaction,
-  parseCallReaction,
-} from "@app/areas/spaces/calls/payload"
+import {CALL_REACTION_TOPIC, isSingleEmoji} from "@app/areas/spaces/calls/payload"
 
 const LIVEKIT_DEFAULT_DEVICE_ID = "default"
 const RECONNECT_DELAYS = [1000, 2000, 4000, 8000, 16000]
@@ -395,7 +391,7 @@ class CallSession {
         emitCallEvent({type: "reaction", pubkey, emoji})
 
         try {
-          await localParticipant.publishData(textEncoder.encode(encodeCallReaction(emoji)), {
+          await localParticipant.publishData(textEncoder.encode(emoji), {
             reliable: true,
             topic: CALL_REACTION_TOPIC,
           })
@@ -736,9 +732,15 @@ const onAudioPlaybackStatusChanged = (playing: boolean) => {
 const onDataReceived: RoomEventCallbacks["dataReceived"] = (payload, participant, _kind, topic) => {
   if (participant && topic === CALL_REACTION_TOPIC) {
     const pubkey = pubkeyFromLiveKitIdentity(participant.identity)
-    const emoji = parseCallReaction(textDecoder.decode(payload))
+    const emoji = textDecoder.decode(payload)
 
-    if (pubkey && emoji && !get(derivePubkeyMuted(pubkey)) && allowCallReaction(pubkey)) {
+    // Custom emoji arrive as https URLs, which the spec lets a client that doesn't draw them drop
+    if (
+      pubkey &&
+      isSingleEmoji(emoji) &&
+      !get(derivePubkeyMuted(pubkey)) &&
+      allowCallReaction(pubkey)
+    ) {
       emitCallEvent({type: "reaction", pubkey, emoji})
     }
   }
