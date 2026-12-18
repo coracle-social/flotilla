@@ -91,6 +91,8 @@ still in flight. `as(user, path, {silent: [url]})` is that from the first connec
 a spec about a page failing to fill needs it; `silenceRelay(context, url)` applies it mid-test. Such
 a url needs no tenant behind it, since nothing it says is ever served.
 
+A refusal is the fault a client can see. `refuseWrites(context, url)` answers every event that context sends the url with a `blocked:` OK from then on, sockets already open included, while its reads go on as before, so a write fails on a relay that otherwise works.
+
 Interception is installed by `as()` and `visit()`, on a context each of them creates, so a page that
 came from anywhere else has none of it. Playwright's own `context` fixture — and the `page` fixture
 built on it — is therefore overridden to throw, so a spec written the ordinary way fails immediately

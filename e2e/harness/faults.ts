@@ -4,8 +4,13 @@ import type {BrowserContext, ConsoleMessage} from "@playwright/test"
 // A CSP refusal reaches the console and nothing else, so a policy that has rotted is invisible (#535).
 const isRefusal = (text: string) => text.includes("Content Security Policy")
 
-// Recreating the container between tests aborts route chunks in flight, until #529 stops the churn.
-const isChunkLoss = (text: string) => text.includes("Failed to fetch dynamically imported module")
+// Recreating the container between tests aborts route chunks in flight, until #529 stops the churn. Firefox and webkit also report the ones a navigation cuts off, each in its own words.
+const isChunkLoss = (text: string) =>
+  [
+    "Failed to fetch dynamically imported module",
+    "error loading dynamically imported module",
+    "Importing a module script failed",
+  ].some(message => text.includes(message))
 
 // The app closes its database as the page unloads, which rejects whatever the page still had in flight.
 const isCloseOnUnload = (text: string) => text.includes("The sqlite connection is closed")

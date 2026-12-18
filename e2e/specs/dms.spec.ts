@@ -1,7 +1,7 @@
 import type {Locator, Page} from "@playwright/test"
 import {DAY, HOUR, MINUTE, spec} from "@welshman/lib"
 import {DIRECT_MESSAGE, tagSpec, tagValue} from "@welshman/util"
-import {FollowList, MessagingRelayList} from "@welshman/domain"
+import {FollowList, MessagingRelayList, MuteList} from "@welshman/domain"
 import {
   bubble,
   chatItems,
@@ -13,12 +13,16 @@ import {
   dialog,
   expect,
   makeTestUser,
+  mockOpenRouterTts,
+  mutedChatBell,
   pageBar,
   pathPattern,
   profilePath,
   readCachedEvents,
   send,
+  settingToggle,
   test,
+  toast,
   users,
 } from "../harness"
 import type {SeededRumor, SeededSpace, TestUser} from "../harness"
@@ -472,4 +476,264 @@ test("US-108 read messages from a relay you only use for messages", async ({seed
 
   await expect(pageBar(page)).toContainText("Bob Barnacle")
   await expect(bubble(page, "over on your inbox relay")).toBeVisible()
+})
+
+const messageSettings = (page: Page) => dialog(page, "Message settings")
+
+const openMessageSettings = async (page: Page) => {
+  await page.locator(".secondary-nav").getByRole("button", {name: "Chat options"}).click()
+  await page.getByRole("button", {name: "Settings", exact: true}).click()
+
+  await expect(messageSettings(page)).toBeVisible()
+}
+
+// The dialog closes once a relay has taken the settings, which is when the lists move.
+const saveMessageSettings = async (page: Page) => {
+  await messageSettings(page).getByRole("button", {name: "Save"}).click()
+
+  await expect(messageSettings(page)).toHaveCount(0)
+}
+
+test("US-181 mute a conversation on one device and unmute it on another", async ({seed, as}) => {
+  await seed(({relay, user, at}) => {
+    const space = relay("space")
+
+    seedPerson(space, user.alice, "Alice Anchor")
+    seedPerson(space, user.bob, "Bob Barnacle")
+    space.messagingRelayList(user.alice)
+    space.messagingRelayList(user.bob)
+    space.follows(user.alice, [user.bob])
+
+    space.dm(user.bob, [user.alice], "the tide is turning", at(30, MINUTE))
+  })
+
+  const phone = await as(users.alice, "/chat")
+  const bobChat = chatItems(phone).filter({hasText: "Bob Barnacle"})
+
+  await expect(unreadDots(bobChat)).toBeVisible()
+  await expect(phone).toHaveTitle(/^\(1\) /)
+
+  const desktop = await as(users.alice, chatPath(users.bob.pubkey))
+
+  await pageBar(desktop).getByRole("button", {name: "Conversation options"}).click()
+  await desktop.getByRole("button", {name: "Mute conversation"}).click()
+
+  await expect(mutedChatBell(chatItems(desktop).filter({hasText: "Bob Barnacle"}))).toBeVisible()
+
+  // Settings are read as the app starts, so the phone hears of the mute the next time it opens.
+  await phone.reload()
+
+  // The message is still unread, and muting is what takes its dot off the list and the title
+  await expect(mutedChatBell(bobChat)).toBeVisible()
+  await expect(unreadDots(bobChat)).toHaveCount(0)
+  await expect(phone).not.toHaveTitle(/^\(\d+\) /)
+
+  await openMessageSettings(phone)
+
+  const settings = messageSettings(phone)
+
+  await expect(settings).toContainText("Bob Barnacle")
+
+  await settings.getByRole("button", {name: "Unmute"}).click()
+
+  await expect(settings).toContainText("You haven't muted any conversations.")
+
+  // Leaving without saving keeps the mute
+  await settings.getByRole("button", {name: "Go back"}).click()
+
+  await expect(settings).toHaveCount(0)
+  await expect(mutedChatBell(bobChat)).toBeVisible()
+
+  await openMessageSettings(phone)
+  await settings.getByRole("button", {name: "Unmute"}).click()
+  await saveMessageSettings(phone)
+
+  // The message she never read is unread again
+  await expect(mutedChatBell(bobChat)).toHaveCount(0)
+  await expect(unreadDots(bobChat)).toBeVisible()
+  await expect(phone).toHaveTitle(/^\(1\) /)
+})
+
+test("US-182 keep messages from someone you muted in Requests", async ({seed, as}) => {
+  await seed(({relay, user, at}) => {
+    const space = relay("space")
+
+    seedPerson(space, user.alice, "Alice Anchor")
+    seedPerson(space, user.bob, "Bob Barnacle")
+    seedPerson(space, user.carol, "Carol Cutter")
+    space.messagingRelayList(user.alice)
+    space.messagingRelayList(user.bob)
+    space.messagingRelayList(user.carol)
+
+    // She follows carol and has written to her, either of which would let carol in, and mutes her anyway.
+    space.follows(user.alice, [user.bob, user.carol])
+    space.event(user.alice, () =>
+      space.kind(MuteList).writer().mutePublicly(user.carol.pubkey).renderTemplate(),
+    )
+
+    space.dm(user.bob, [user.alice], "lunch tomorrow?", at(4, HOUR))
+    space.dm(user.carol, [user.alice], "it's carol, from the boatyard", at(3, HOUR))
+    space.dm(user.alice, [user.carol], "oh hi carol", at(2, HOUR))
+    space.dm(user.bob, [user.alice, user.carol], "all three of us on the boat?", at(1, HOUR))
+  })
+
+  const page = await as(users.alice, "/chat")
+  const conversations = chatTab(page, "Conversations")
+  const requests = chatTab(page, "Requests")
+  const withCarol = chatItems(page).filter({hasText: "oh hi carol"})
+
+  await expect(chatItems(page).filter({hasText: "lunch tomorrow?"})).toBeVisible()
+  await expect(conversations).toHaveAccessibleName("Conversations 1")
+  await expect(requests).toHaveAccessibleName("Requests 2")
+
+  // A group with her in it is held back too, since every other member has to be let in
+  await requests.click()
+
+  await expect(withCarol).toBeVisible()
+  await expect(chatItems(page).filter({hasText: "all three of us on the boat?"})).toBeVisible()
+
+  await withCarol.click()
+  await pageBar(page).getByRole("button", {name: "Carol Cutter"}).click()
+  await dialog(page, "Profile details").getByRole("button", {name: "Profile actions"}).click()
+  await page.getByRole("button", {name: "Unmute User"}).click()
+
+  await expect(toast(page)).toContainText("You are no longer muting this person.")
+
+  // Unmuted, both conversations go back to where the other rules put them
+  await expect(requests).toHaveAccessibleName("Requests 0")
+  await expect(conversations).toHaveAccessibleName("Conversations 3")
+})
+
+test("US-183 choose which rules let a conversation out of Requests", async ({seed, as}) => {
+  const dave = makeTestUser("dave")
+  const eve = makeTestUser("eve")
+  const frank = makeTestUser("frank")
+  const grace = makeTestUser("grace")
+  const henry = makeTestUser("henry")
+  const outboard = "selling a spare outboard"
+
+  await seed(({relay, user, at}) => {
+    const space = relay("space")
+
+    seedPerson(space, user.alice, "Alice Anchor")
+    seedPerson(space, user.bob, "Bob Barnacle")
+    seedPerson(space, user.carol, "Carol Cutter")
+    seedPerson(space, dave, "Dave Davits")
+    seedPerson(space, eve, "Eve Eddy")
+    seedPerson(space, frank, "Frank Fender")
+    seedPerson(space, grace, "Grace Gunwale")
+    seedPerson(space, henry, "Henry Hawser")
+    space.messagingRelayList(user.alice)
+    space.messagingRelayList(frank)
+
+    // Three of her follows follow carol, which is what the web of trust asks for by default.
+    space.follows(user.alice, [user.bob, dave, eve])
+    space.follows(user.bob, [user.carol])
+    space.follows(dave, [user.carol])
+    space.follows(eve, [user.carol])
+
+    space.dm(user.bob, [user.alice], "lunch tomorrow?", at(5, HOUR))
+    space.dm(user.carol, [user.alice], "we met at the regatta", at(4, HOUR))
+    space.dm(grace, [user.alice], "is the mooring still free?", at(3, HOUR))
+    space.dm(user.alice, [grace], "it is, come by", at(2, HOUR))
+    space.dm(user.alice, [henry], "your dinghy is on my mooring", at(1, HOUR))
+  })
+
+  // Frank is a stranger to her, and the proof of work the app puts on every message is what lets him in.
+  const fromFrank = await as(frank, chatPath(users.alice.pubkey))
+
+  await sendDm(fromFrank, outboard)
+
+  await expect(bubble(fromFrank, outboard)).toBeVisible()
+
+  const page = await as(users.alice, "/chat")
+  const conversations = chatTab(page, "Conversations")
+  const requests = chatTab(page, "Requests")
+  const row = (text: string) => chatItems(page).filter({hasText: text})
+
+  // A follow, a follow of three follows, proof of work, a reply and a conversation she started
+  await expect(conversations).toHaveAccessibleName("Conversations 5")
+  await expect(requests).toHaveAccessibleName("Requests 0")
+
+  await openMessageSettings(page)
+  await messageSettings(page).getByLabel("Web of trust threshold").fill("4")
+
+  await expect(messageSettings(page)).toContainText("followed by at least 4 people you follow")
+
+  await saveMessageSettings(page)
+
+  await expect(requests).toHaveAccessibleName("Requests 1")
+  await expect(row("we met at the regatta")).toHaveCount(0)
+
+  await openMessageSettings(page)
+  await settingToggle(page, "Proof of work").uncheck()
+  await saveMessageSettings(page)
+
+  await expect(requests).toHaveAccessibleName("Requests 2")
+  await expect(row(outboard)).toHaveCount(0)
+
+  await openMessageSettings(page)
+  await settingToggle(page, "People I've replied to").uncheck()
+  await saveMessageSettings(page)
+
+  // Only the person she follows is left, which is the one rule still on
+  await expect(conversations).toHaveAccessibleName("Conversations 1")
+  await expect(row("lunch tomorrow?")).toBeVisible()
+
+  await requests.click()
+
+  await expect(chatItems(page)).toHaveCount(4)
+  await expect(row("it is, come by")).toBeVisible()
+  await expect(row("your dinghy is on my mooring")).toBeVisible()
+})
+
+test("US-184 read a message out loud from the phone's message sheet", async ({seed, as}) => {
+  // DM-2: the sheet's history.back() lands after the warning's pushState and closes the warning too
+  test.fail()
+
+  const words = "the harbour closes at dusk tonight"
+
+  let his!: SeededRumor
+
+  await seed(({relay, user, at}) => {
+    const space = relay("space")
+
+    seedPerson(space, user.alice, "Alice Anchor")
+    seedPerson(space, user.bob, "Bob Barnacle")
+    space.messagingRelayList(user.alice)
+    space.messagingRelayList(user.bob)
+    space.follows(user.alice, [user.bob])
+
+    his = space.dm(user.bob, [user.alice], words, at(20, MINUTE))
+  })
+
+  // A touch context, so a message's actions are the sheet rather than the hover popover.
+  const alice = await as(users.alice, chatPath(users.bob.pubkey), {context: {hasTouch: true}})
+  const tts = await mockOpenRouterTts(alice.context())
+
+  await expect(message(alice, his.id)).toBeVisible()
+
+  await openMessageMenu(alice, his.id)
+
+  const sheet = dialog(alice, "Message actions")
+
+  await sheet.getByRole("button", {name: "More Options"}).click()
+  await sheet.getByRole("button", {name: "Read Out Loud"}).click()
+
+  const warning = dialog(alice, "Send messages to OpenRouter?")
+
+  // The sheet goes back through history as the warning opens, so the warning has to outlast that back.
+  await expect(sheet).toHaveCount(0)
+  await alice.waitForTimeout(1000)
+  await expect(warning).toBeVisible({timeout: 5_000})
+
+  await warning.getByRole("button", {name: "Continue"}).click()
+
+  // No key is saved yet, so continuing asks for one, and saving it reads the message.
+  const enable = dialog(alice, "Enable read out loud?")
+
+  await enable.locator('input[name="flotilla-openrouter-key"]').fill("sk-or-test")
+  await enable.getByRole("button", {name: "Enable read out loud"}).click()
+
+  await expect.poll(() => tts.spoken).toEqual([expect.stringContaining(words)])
 })

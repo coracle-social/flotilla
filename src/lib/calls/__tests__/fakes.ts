@@ -104,6 +104,7 @@ export class FakePeerConnection extends EventTarget {
   transceivers: FakeTransceiver[] = []
   addedCandidates: RTCIceCandidateInit[] = []
   rollbacks = 0
+  iceRestarts = 0
   stableLocalDescription?: RTCSessionDescriptionInit
   descriptionCount = 0
 
@@ -194,6 +195,10 @@ export class FakePeerConnection extends EventTarget {
     }
 
     this.addedCandidates.push(candidate)
+  }
+
+  restartIce() {
+    this.iceRestarts++
   }
 
   close() {

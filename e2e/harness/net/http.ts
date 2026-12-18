@@ -51,9 +51,9 @@ const blockedStore = makeContextStore<BlockedRequest[]>("installHttpRoutes")
 export const installHttpRoutes = (context: BrowserContext) => {
   const blocked = blockedStore.set(context, [])
 
-  // A sveltekit page in dev is hundreds of module requests, and none of them is egress.
+  // A sveltekit page in dev is hundreds of module requests, and none of them is egress. Webkit also routes blob: urls, such as a worker's script, which never leave the page.
   return context.route(
-    url => !isDevServerUrl(url),
+    url => url.protocol.startsWith("http") && !isDevServerUrl(url),
     async route => {
       const request = route.request()
       const {origin, pathname, search} = new URL(request.url())

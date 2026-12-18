@@ -1,5 +1,5 @@
 import {describe, expect, it, vi} from "vitest"
-import {ms, now, pluck} from "@welshman/lib"
+import {ms, now, pluck, sleep} from "@welshman/lib"
 import {get} from "@welshman/store"
 import {
   CALL_ANSWER,
@@ -7,6 +7,7 @@ import {
   CALL_ICE_CANDIDATE,
   CALL_OFFER,
   CALL_REJECT,
+  CALL_RENEGOTIATE,
   getCallId,
   hexTags,
   makeCallAnswer,
@@ -256,6 +257,27 @@ describe("busy", () => {
 
     expect(get(bob.state)).toMatchObject({status: "connecting", id: getCallId(offer.event)})
   })
+
+  // DMC-4: calling each other at once leaves false busy and missed entries
+  it.fails(
+    "records only the call that went ahead when two people call each other at once",
+    async () => {
+      const net = makeNetwork()
+      const alice = net.add(ALICE)
+      const bob = net.add(BOB)
+
+      await alice.start([BOB], "voice")
+      await bob.start([ALICE], "voice")
+      await net.flush()
+      await alice.accept()
+      await net.flush()
+
+      const events = pluck("event", net.sent)
+      const outcomes = [ALICE, BOB].map(pubkey => pluck("outcome", getCallHistory(events, pubkey)))
+
+      expect(outcomes).toEqual([["completed"], ["completed"]])
+    },
+  )
 })
 
 describe("filtering", () => {
@@ -273,6 +295,31 @@ describe("filtering", () => {
     expect(get(bob.state)).toEqual({status: "idle"})
 
     await bob.receive(offer(19))
+
+    expect(get(bob.state).status).toBe("incoming")
+  })
+
+  // DMC-12: a signal's timestamp is set before a slow signer approves it
+  it.fails("rings for an offer the caller took 25 seconds to approve", async () => {
+    const net = makeNetwork()
+    let isApproved = false
+    const alice = net.add(ALICE, {
+      sign: async template => {
+        // Only the first approval is slow, as when the user has to find the signer
+        if (!isApproved) {
+          await sleep(ms(25))
+          isApproved = true
+        }
+
+        return stamp(template, ALICE)
+      },
+    })
+    const bob = net.add(BOB)
+    const starting = alice.start([BOB], "voice")
+
+    await vi.advanceTimersByTimeAsync(ms(25))
+    await starting
+    await net.flush()
 
     expect(get(bob.state).status).toBe("incoming")
   })
@@ -385,6 +432,32 @@ describe("several devices", () => {
 
     expect(get(alice.state).status).toBe("offering")
   })
+
+  // DMC-9: accepting on two devices can end the call 30 s later
+  it.fails(
+    "keeps the call when another of the callee's devices accepted too and can't connect",
+    async () => {
+      const net = makeNetwork()
+      const alice = net.add(ALICE)
+      const phone = net.add(BOB)
+      const laptop = net.add(BOB)
+      const [alicePc] = await opened(() => alice.start([BOB], "voice"))
+
+      await net.flush()
+
+      const [phonePc] = await opened(() => phone.accept())
+
+      await laptop.accept()
+      await net.flush()
+      alicePc.setConnectionState("connected")
+      phonePc.setConnectionState("connected")
+      await vi.advanceTimersByTimeAsync(ms(30))
+      await net.flush()
+
+      expect(get(alice.state).status).toBe("connected")
+      expect(get(phone.state).status).toBe("connected")
+    },
+  )
 })
 
 describe("failed connections", () => {
@@ -399,10 +472,40 @@ describe("failed connections", () => {
 
     expect(get(alice.state)).toMatchObject({status: "ended", reason: "failed"})
     expect(net.find(CALL_HANGUP, ALICE)[0].recipients).toEqual([BOB])
+  })
+
+  // DMC-5: the peer's connection failure shows as Call ended
+  it.fails("ends the call as failed for a member told the connection failed", async () => {
+    const net = makeNetwork()
+    const alice = net.add(ALICE)
+    const bob = net.add(BOB)
+    const {alicePc} = await answeredCall(net, alice, bob, "voice")
+
+    alicePc.setConnectionState("failed")
+    await net.flush()
+
+    expect(get(bob.state)).toMatchObject({status: "ended", reason: "failed"})
+  })
+
+  // DMC-2: nothing restarts ICE, so a call whose network changes never recovers
+  it.fails("restarts ICE from one side when a connection stays disconnected", async () => {
+    const net = makeNetwork()
+    const alice = net.add(ALICE)
+    const bob = net.add(BOB)
+    const {alicePc, bobPc} = await answeredCall(net, alice, bob, "voice")
+
+    alicePc.setConnectionState("connected")
+    bobPc.setConnectionState("connected")
+    alicePc.setConnectionState("disconnected")
+    bobPc.setConnectionState("disconnected")
+    await vi.advanceTimersByTimeAsync(ms(10))
+
+    expect([alicePc.iceRestarts, bobPc.iceRestarts].sort()).toEqual([0, 1])
+    expect(net.find(CALL_RENEGOTIATE)).toHaveLength(1)
 
     await net.flush()
 
-    expect(get(bob.state)).toMatchObject({status: "ended", reason: "peer-hangup"})
+    expect([alicePc.signalingState, bobPc.signalingState]).toEqual(["stable", "stable"])
   })
 
   it("records a call that never connected as failed", async () => {
@@ -631,6 +734,33 @@ describe("ICE candidates", () => {
     expect(bobToCarol.addedCandidates.map(c => c.candidate)).toEqual(["from-carol"])
   })
 
+  // DMC-10: the winner's early candidates are dropped after a glare
+  it.fails(
+    "keeps a candidate that arrives before the offer of a call that wins a glare",
+    async () => {
+      const net = makeNetwork()
+      const alice = net.add(ALICE)
+      const callId = crypto.randomUUID()
+
+      await alice.start([BOB], "voice")
+      await alice.receive(stamp(makeCallCandidate({candidate: "candidate:b"}, ALICE, callId), BOB))
+      await alice.receive(stamp(makeCallOffer("offer", [ALICE], callId, "voice"), BOB))
+
+      expect(get(alice.state)).toMatchObject({status: "incoming", id: callId})
+
+      const accepting = alice.accept()
+
+      await settle()
+
+      const alicePc = FakePeerConnection.instances.at(-1)!
+
+      expect(alicePc.addedCandidates.map(c => c.candidate)).toEqual(["candidate:b"])
+      expect(net.find(CALL_ANSWER, ALICE)).toHaveLength(1)
+
+      await accepting
+    },
+  )
+
   it("sends a connection's candidates only after its offer", async () => {
     let release = () => {}
     const gate = new Promise<void>(resolve => {
@@ -659,6 +789,42 @@ describe("ICE candidates", () => {
     await settle()
 
     expect(net.sent.map(({event}) => event.kind)).toEqual([CALL_OFFER, CALL_ICE_CANDIDATE])
+  })
+
+  // DMC-11: restart-answer candidates go out before the answer
+  it.fails("sends a connection's candidates only after its answer to a renegotiation", async () => {
+    let gate = Promise.resolve()
+    let release = () => {}
+    const net = makeNetwork()
+    const alice = net.add(ALICE)
+    const bob = net.add(BOB, {
+      sign: async template => {
+        if (template.kind === CALL_ANSWER) {
+          await gate
+        }
+
+        return stamp(template, BOB)
+      },
+    })
+    const {bobPc, callId} = await answeredCall(net, alice, bob, "voice")
+    const count = net.sent.length
+    const restart = makeCallRenegotiate("o=- 1 3 IN IP4 0.0.0.0\na=ice-ufrag:next", [BOB], callId)
+
+    gate = new Promise<void>(resolve => {
+      release = resolve
+    })
+
+    const answering = bob.receive(stamp(restart, ALICE))
+
+    await settle()
+    bobPc.emitCandidate("candidate:1")
+    await settle()
+    release()
+    await answering
+
+    const kinds = net.sent.slice(count).map(({event}) => event.kind)
+
+    expect(kinds).toEqual([CALL_ANSWER, CALL_ICE_CANDIDATE])
   })
 
   it("puts candidates in the offer instead of trickling them when asked to", async () => {

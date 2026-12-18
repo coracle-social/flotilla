@@ -29,7 +29,8 @@ export const record = async (name: string): Promise<Recorder> => {
       }
 
       // The recorder names its codec alongside the container, which an imeta or a blossom url can't carry.
-      const [type] = recorder.mimeType.split(";")
+      // Firefox leaves the recorder's mimeType empty, but its data carries the type.
+      const [type] = (recorder.mimeType || chunks[0]?.type || "").split(";")
       const extension = EXTENSIONS_BY_MIME_TYPE[type] || "webm"
 
       resolve(new File(chunks, `${name}.${extension}`, {type}))

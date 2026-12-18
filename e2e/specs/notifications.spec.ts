@@ -1,22 +1,40 @@
 import {naddrEncode, neventEncode, npubEncode} from "nostr-tools/nip19"
-import {HOUR, MINUTE} from "@welshman/lib"
-import {LONG_FORM, REACTION, displayRelayUrl, makeEvent} from "@welshman/util"
+import {HOUR, MINUTE, now, sortBy} from "@welshman/lib"
+import {
+  APP_DATA,
+  LONG_FORM,
+  MESSAGE,
+  REACTION,
+  displayRelayUrl,
+  makeEvent,
+  tagSpec,
+  tagValue,
+} from "@welshman/util"
 import {Article, FollowList, Note, Reaction, Thread} from "@welshman/domain"
+import {isRelayEvent} from "@welshman/net"
 import type {Locator, Page} from "@playwright/test"
 import {
   bubble,
+  chatItems,
   chatPath,
   composer,
+  composerEnabled,
   dialog,
   expect,
+  getPublishedEvents,
+  getTranscript,
+  homeFeed,
   homeFeedFilter,
   makeTestUser,
   message,
   messageActions,
+  mutedChatBell,
   noteEditor,
+  openNetworkTab,
   openRoomDetail,
   pageBar,
   pathPattern,
+  refuseWrites,
   roomLink,
   relayCard,
   roomPath,
@@ -50,12 +68,6 @@ const spaceMenu = (page: Page, url: string) =>
 
 // The menu closes on the next mouseup, which a click with no gap between press and release reaches.
 const openSpaceMenu = (menu: Locator) => menu.click({delay: 200})
-
-// Home's activity and network feeds are two tabs in one card, the activity one labelled Recent.
-const homeFeed = (page: Page) => page.getByRole("region", {name: "Recent"})
-
-// The network tab asks every follow's relays for their posts only once it is open.
-const openNetworkTab = (feed: Locator) => feed.getByRole("button", {name: "Network"}).click()
 
 // Interactions folds what the follows answered into the same stream, so its label carries the notes
 // it counts and it is matched by its label alone.
@@ -1324,4 +1336,332 @@ test("US-136 hear about a new message and not about a new thread", async ({seed,
   await expect
     .poll(() => notifications)
     .toEqual([{title: "New message", body: "when does the dock close?"}])
+})
+
+// The composer stays disabled until every recipient's messaging relays have been read.
+const sendDm = async (page: Page, content: string) => {
+  await composerEnabled(page)
+  await send(page, content)
+  await expect(bubble(page, content)).toBeVisible()
+}
+
+const enablePush = async (page: Page) => {
+  await settingRow(page, "Enable push notifications").getByRole("checkbox").check()
+  await page.getByRole("button", {name: "Save Changes"}).click()
+
+  await expect(toast(page)).toContainText("Your settings have been saved!")
+}
+
+// Saving closes the dialog once a relay has taken the change.
+const chooseLevel = async (page: Page, level: string) => {
+  const levels = dialog(page, "Notifications")
+  const choice = levels.getByRole("button", {name: level, exact: true})
+
+  await choice.click()
+
+  await expect(choice).toHaveAttribute("aria-pressed", "true")
+
+  await levels.getByRole("button", {name: "Save"}).click()
+
+  await expect(levels).toHaveCount(0)
+}
+
+// From the room on screen: a room link clicked on its own page navigates late and drops the dialog.
+const openRoomLevels = async (page: Page) => {
+  await openRoomDetail(page)
+  await page.getByRole("button", {name: /^Notifications/}).click()
+}
+
+const setRoomLevel = async (page: Page, level: string) => {
+  await openRoomLevels(page)
+  await chooseLevel(page, level)
+  await page.getByRole("button", {name: "Go back"}).click()
+}
+
+const enterRoom = async (page: Page, room: string) => {
+  await roomLink(page, room).click()
+  await expect(pageBar(page)).toContainText(room)
+}
+
+const setSpaceLevel = async (page: Page, url: string, level: string) => {
+  await openSpaceMenu(spaceMenu(page, url))
+  await page.getByRole("button", {name: "Notifications", exact: true}).click()
+  await chooseLevel(page, level)
+}
+
+// Every copy of the settings event the page sent, one per relay it went to.
+const settingsSends = (page: Page) =>
+  getPublishedEvents(page.context(), APP_DATA).filter(
+    event => tagValue(tagSpec("d"), event.tags) === "flotilla/settings",
+  )
+
+test("US-180 mute a conversation", async ({seed, as}) => {
+  const muted = "the boat leaves at nine"
+  const heard = "save me a seat on it"
+
+  await seed(({relay, user, at}) => {
+    const space = relay("space")
+
+    // A gift wrap goes to the space, which takes one only from a member.
+    space.join(user.alice)
+    space.join(user.bob)
+    space.join(user.carol)
+
+    seedRelays(space, user.alice)
+    seedRelays(space, user.bob)
+    seedRelays(space, user.carol)
+
+    space.profile(user.bob, {name: "Bob Barker"})
+    space.profile(user.carol, {name: "Carol Carlson"})
+    space.follows(user.alice, [user.bob, user.carol])
+    space.dm(user.bob, [user.alice], "are you down at the dock?", at(1, HOUR))
+  })
+
+  // The tab has to be in the background before a notification is raised at all.
+  const alice = await as(users.alice, "/settings/alerts", {
+    context: {permissions: ["notifications"]},
+  })
+
+  await enablePush(alice)
+  await alice.locator('.primary-nav [data-tip="Messages"]').click()
+
+  const bobChat = chatItems(alice).filter({hasText: "Bob Barker"})
+  const carolChat = chatItems(alice).filter({hasText: "Carol Carlson"})
+
+  await expect(unreadDot(bobChat)).toBeVisible()
+
+  await bobChat.click()
+  await pageBar(alice).getByRole("button", {name: "Conversation options"}).click()
+  await alice.getByRole("button", {name: "Mute conversation"}).click()
+
+  // The bell stands where the dot would be
+  await expect(mutedChatBell(bobChat)).toBeVisible()
+
+  await alice.goBack()
+
+  await expect(alice).toHaveURL(/\/chat$/)
+  await expect(unreadDot(bobChat)).toHaveCount(0)
+
+  const notifications = await captureNotifications(alice)
+  const bob = await as(users.bob, chatPath(users.alice.pubkey))
+
+  await sendDm(bob, muted)
+
+  // His message lands in the conversation she muted, which keeps its place and stays quiet
+  await expect(bobChat).toContainText(muted)
+  await expect(mutedChatBell(bobChat)).toBeVisible()
+  await expect(unreadDot(bobChat)).toHaveCount(0)
+
+  const carol = await as(users.carol, chatPath(users.alice.pubkey))
+
+  await sendDm(carol, heard)
+
+  await expect(unreadDot(carolChat)).toBeVisible()
+
+  // Bob's message reached her first, so a notification for it would be ahead of carol's.
+  await expect.poll(() => notifications).toEqual([{title: "New direct message", body: heard}])
+  await expect(alice).toHaveTitle(/^\(1\) /)
+
+  // D1: a muted conversation leaves the activity stream along with its dots.
+  await alice.goto("/home")
+
+  const feed = homeFeed(alice)
+
+  await expect(feed.getByText(heard)).toBeVisible({timeout: 20_000})
+  await expect(feed.getByText(muted)).toHaveCount(0)
+})
+
+test("US-185 hear about each room at the level it resolves to", async ({seed, as, relayServer}) => {
+  const scenario = await seed(({relay, user}) => {
+    const space = relay("space")
+    const other = relay("other")
+    const quiet = relay("delegated")
+
+    space.room("general", {name: "General"})
+    space.room("random", {name: "Random"})
+    other.room("lounge", {name: "Lounge"})
+    other.room("deck", {name: "Deck"})
+    quiet.room("hall", {name: "Hall"})
+
+    for (const member of [user.alice, user.bob]) {
+      space.join(member, "general", "random")
+      other.join(member, "lounge", "deck")
+      quiet.join(member, "hall")
+    }
+
+    seedRelays(space, user.alice)
+  })
+
+  const space = scenario.space("space")
+  const other = scenario.space("other")
+  const quiet = scenario.space("delegated")
+
+  const alice = await as(users.alice, "/settings/alerts", {
+    context: {permissions: ["notifications"]},
+  })
+
+  const defaults = alice
+    .locator("div.card")
+    .filter({has: alice.getByText("Defaults for all spaces")})
+
+  await defaults.getByRole("button", {name: "Mentions", exact: true}).click()
+  await enablePush(alice)
+
+  // Each tier set apart from the one above it: a room over the default, a space over the default, a room over its space
+  await spaceNavItem(alice, space.name).click()
+  await enterRoom(alice, "Random")
+  await setRoomLevel(alice, "All")
+
+  await spaceNavItem(alice, other.name).click()
+  await setSpaceLevel(alice, other.url, "Badges only")
+  await enterRoom(alice, "Deck")
+  await setRoomLevel(alice, "All")
+
+  await spaceNavItem(alice, quiet.name).click()
+  await setSpaceLevel(alice, quiet.url, "Off")
+
+  // Out of every space, so nothing that arrives is read on arrival
+  await alice.locator('.primary-nav [data-tip="Settings"]').click()
+
+  await expect(alice).toHaveURL(/\/settings\/profile$/)
+
+  const notifications = await captureNotifications(alice)
+
+  const say = (name: "space" | "other" | "delegated", h: string, content: string) =>
+    relayServer
+      .relay(name)
+      .event(users.bob, makeEvent(MESSAGE, {content, tags: [["h", h]], created_at: now()}))
+
+  const mention = (name: "space" | "other" | "delegated", h: string, content: string) =>
+    relayServer.relay(name).event(
+      users.bob,
+      makeEvent(MESSAGE, {
+        content,
+        tags: [
+          ["h", h],
+          ["p", users.alice.pubkey],
+        ],
+        created_at: now(),
+      }),
+    )
+
+  // A relay delivers in the order it was written to, so a quiet message ahead of a loud one has
+  // arrived by the time the loud one notifies.
+  await say("space", "general", "the tide tables are out")
+  await mention("space", "general", "are you coming to the regatta")
+  await say("space", "random", "anyone selling a dinghy")
+  await mention("other", "lounge", "can you take the morning watch")
+  await say("other", "deck", "the deck needs scrubbing")
+
+  const hall = await mention("delegated", "hall", "the hall is booked for friday")
+
+  const heard = () => sortBy(notification => notification.body, notifications)
+
+  await expect.poll(heard).toEqual([
+    {title: "New message", body: "anyone selling a dinghy"},
+    {title: "Someone mentioned you", body: "are you coming to the regatta"},
+    {title: "New message", body: "the deck needs scrubbing"},
+  ])
+
+  // Nothing on screen says the Off space's message arrived, so the relay transcript does.
+  await expect
+    .poll(() =>
+      getTranscript(alice.context()).some(
+        ({direction, message}) =>
+          direction === "toClient" && isRelayEvent(message) && message[2].id === hall.id,
+      ),
+    )
+    .toBe(true)
+
+  // latestActivityByPath is throttled to a second.
+  await alice.waitForTimeout(1500)
+
+  await expect(unreadDot(spaceNavItem(alice, quiet.name))).toHaveCount(0)
+  await expect(unreadDot(spaceNavItem(alice, other.name))).toBeVisible()
+  expect(heard()).toHaveLength(3)
+
+  // Badges only keeps the dot on the room whose mention didn't notify
+  await spaceNavItem(alice, other.name).click()
+
+  await expect(unreadDot(roomLink(alice, "Lounge"))).toBeVisible()
+})
+
+test("US-186 a room set to its space's level follows the space from then on", async ({
+  seed,
+  as,
+}) => {
+  const scenario = await seed(({relay, user}) => {
+    const space = relay("space")
+
+    space.room("general", {name: "General"})
+    space.join(user.alice, "general")
+
+    seedRelays(space, user.alice)
+  })
+
+  const space = scenario.space("space")
+  const alice = await as(users.alice, roomPath(space.url, "general"))
+
+  // Saving what is already there closes the dialog without writing anything
+  await openRoomLevels(alice)
+  await dialog(alice, "Notifications").getByRole("button", {name: "Save"}).click()
+
+  await expect(dialog(alice, "Notifications")).toHaveCount(0)
+
+  await alice.getByRole("button", {name: "Go back"}).click()
+  await setRoomLevel(alice, "Mentions")
+
+  await expect.poll(() => settingsSends(alice)).toHaveLength(1)
+
+  await setSpaceLevel(alice, space.url, "Mentions")
+  await setSpaceLevel(alice, space.url, "All")
+
+  // D7: the room's own Mentions matched its space's and was pruned, so it follows the space back to All.
+  await openRoomLevels(alice)
+
+  const levels = dialog(alice, "Notifications")
+
+  await expect(levels.getByRole("button", {name: "All", exact: true})).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  )
+  await expect(levels).toContainText("Every message notifies you.")
+})
+
+test("US-187 save a level again after the relays turned it down", async ({seed, as}) => {
+  // NTF-1: the refused change stays in the local copy, so the second Save finds nothing to send and closes
+  test.fail()
+
+  const scenario = await seed(({relay, user}) => {
+    const space = relay("space")
+
+    space.room("general", {name: "General"})
+    space.join(user.alice, "general")
+
+    seedRelays(space, user.alice)
+  })
+
+  const space = scenario.space("space")
+  const alice = await as(users.alice, roomPath(space.url, "general"))
+  const levels = dialog(alice, "Notifications")
+
+  // Her settings go to the one relay her list names, which reads as before and takes no writes.
+  refuseWrites(alice.context(), space.url)
+
+  await openRoomLevels(alice)
+  await levels.getByRole("button", {name: "Off", exact: true}).click()
+  await levels.getByRole("button", {name: "Save"}).click()
+
+  await expect(toast(alice)).toContainText("Your changes weren't saved")
+  await expect(levels).toBeVisible()
+  await expect(toast(alice)).toHaveCount(0)
+
+  const sent = settingsSends(alice).length
+
+  await levels.getByRole("button", {name: "Save"}).click()
+
+  // Saving again sends the change again, and says so when the relays still refuse it
+  await expect.poll(() => settingsSends(alice).length, {timeout: 10_000}).toBeGreaterThan(sent)
+  await expect(toast(alice)).toContainText("Your changes weren't saved")
+  await expect(levels).toBeVisible()
 })

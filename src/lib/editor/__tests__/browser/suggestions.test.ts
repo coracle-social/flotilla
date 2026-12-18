@@ -67,6 +67,43 @@ it("picks the first result when Enter comes before the search settles", async ()
   expect(await editor.read()).toMatchObject({value: "@bob", sent: 0})
 })
 
+// EDT-1: Enter picks alice from the results for "al" while the search for "alf" is held
+it.fails("picks from the results for the query at the caret, not the one before it", async () => {
+  const editor = await open({searches: "held"})
+
+  await editor.type("@al")
+  await expect.poll(() => editor.api.evaluate(({log}) => log.queries)).toContain("@al")
+  await editor.api.evaluate(({finishSearches}) => finishSearches())
+  await editor.waitForPopup("al")
+  await editor.type("f")
+  await editor.press("Enter")
+
+  await expect
+    .poll(async () => {
+      await editor.api.evaluate(({finishSearches}) => finishSearches())
+
+      return (await editor.read()).value
+    })
+    .toBe("@alfred")
+})
+
+// EDT-1: the pick that Enter left pending for "@a" lands on the results for "@al"
+it.fails("drops a pick left pending when the query changes before its search settles", async () => {
+  const editor = await open({searches: "held"})
+
+  await editor.type("@a")
+  await editor.press("Enter")
+  await editor.type("l")
+  await expect.poll(() => editor.api.evaluate(({log}) => log.queries)).toContain("@al")
+  await editor.api.evaluate(({finishSearches}) => finishSearches())
+  await editor.settle()
+
+  expect(await editor.read()).toMatchObject({
+    value: "@al",
+    popup: ["alice", "alfred", "albert", "Alice Wonder"],
+  })
+})
+
 it("closes on Escape and stays closed for that query, so Enter then submits", async () => {
   const editor = await open()
 

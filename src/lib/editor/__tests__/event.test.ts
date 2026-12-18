@@ -1,9 +1,12 @@
 import {describe, expect, it} from "vitest"
 import {naddrEncode, neventEncode, noteEncode, nprofileEncode, npubEncode} from "nostr-tools/nip19"
+import {isProfile, parse, ParsedType} from "@welshman/content"
+import {parseMarkdown} from "@welshman/content/markdown"
 import type {Attachment, Draft} from "../draft"
 import type {Entity} from "../entities"
 import {fromEvent, toEvent, toWire} from "../event"
 import {labelEntities} from "../labels"
+import {readMarkdown} from "../markdown"
 import {relabel} from "../state"
 import {ALICE, BOB, NOTE, RELAY, attachment, profile, quote} from "./fixtures"
 
@@ -122,6 +125,25 @@ describe("toEvent", () => {
     )
   })
 
+  // EDT-2: toWire pads the mention against "_", and "_ nostr:npub1… _" isn't emphasis
+  it.fails("keeps a mention that Mod+I wraps in underscores inside the article's emphasis", () => {
+    const {content} = toEvent(draft("_@alice_", [profile(1, 7)]), readMarkdown)
+    const [paragraph] = parseMarkdown({content}).children
+
+    expect(paragraph).toMatchObject({
+      children: [
+        {type: "em", children: [{type: "mark"}, {type: ParsedType.Profile}, {type: "mark"}]},
+      ],
+    })
+  })
+
+  it("keeps a mention against an underscore whole in a note, whose parser reads _nostr as a word", () => {
+    const {content} = toEvent(draft("_@alice_", [profile(1, 7)]))
+    const mention = parse({content}).find(isProfile)
+
+    expect(mention?.raw).toBe(`nostr:${npubEncode(ALICE)}`)
+  })
+
   it("writes rooms and commands without tags", () => {
     const command: Entity = {
       type: "command",
@@ -159,6 +181,13 @@ describe("fromEvent", () => {
       profile(quoteEnd + 5, content.length, ALICE, [RELAY]),
     ])
     expect(toEvent(seeded).content).toBe(content.trim())
+  })
+
+  // EDT-4: the note parser reads ")text" into the URL, so the image loses its imeta tag
+  it.fails("finds an image in markdown's syntax with text against its closing parenthesis", () => {
+    expect(fromEvent({content: `![](${IMAGE})text`, tags: [IMETA]}).entities).toEqual([
+      attachment(4, 4 + IMAGE.length, IMAGE),
+    ])
   })
 
   it("finds nothing in blank content, though the parser would read the alt tag", () => {

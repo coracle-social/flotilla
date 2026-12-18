@@ -1,6 +1,16 @@
 import {neventEncode} from "nostr-tools/nip19"
-import {DAY, HOUR, WEEK, now} from "@welshman/lib"
-import {MESSAGE, tagSpec, tagValue} from "@welshman/util"
+import {DAY, HOUR, MINUTE, WEEK, int, now, sortBy} from "@welshman/lib"
+import {
+  MESSAGE,
+  ROOM_ADD_MEMBER,
+  ROOM_CREATE,
+  ROOM_EDIT_META,
+  ROOM_META,
+  makeEvent,
+  matchTag,
+  tagSpec,
+  tagValue,
+} from "@welshman/util"
 import type {Locator, Page} from "@playwright/test"
 import {
   composer,
@@ -16,9 +26,11 @@ import {
   pageBar,
   pathPattern,
   pickEmoji,
+  readCachedEvents,
   roomLink,
   roomPath,
   send,
+  silenceRelay,
   spacePath,
   test,
   users,
@@ -52,6 +64,16 @@ const reactionPill = (page: Page, text: string) =>
   message(page, text).getByRole("button", {name: /🎉/})
 
 const react = (page: Page, opener: Locator) => pickEmoji(page, opener, "party popper")
+
+// The relay rewrites a room's kind 39000 after every edit it accepts, so the newest copy is what an edit left.
+const roomMetaTags = async (page: Page, pubkey: string, h: string) => {
+  const events = await readCachedEvents(page, pubkey)
+  const metas = events.filter(
+    event => event.kind === ROOM_META && tagValue(tagSpec("d"), event.tags) === h,
+  )
+
+  return sortBy(event => -event.created_at, metas)[0]?.tags ?? []
+}
 
 // Outbox routing resolves a person through their relay list, and a gift wrap needs one too.
 const seedChatter = (space: SeededSpace, user: TestUser) => {
@@ -657,4 +679,192 @@ test("US-028 share a message somewhere else", async ({seed, as}) => {
 
   await expect(message(alice, "heads up")).toContainText("the dock is closed on sunday")
   await expect(message(bob, "heads up")).toContainText("the dock is closed on sunday")
+})
+
+// SPC-1: only cached events inside the first week count toward the floor, so the room reads as empty.
+test.fail("US-190 read a quiet room from the cache while its relay is down", async ({seed, as}) => {
+  const scenario = await seed(({relay, user, at}) => {
+    const space = relay("space")
+
+    space.room("general", {name: "General"})
+    space.join(user.alice, "general")
+    space.join(user.bob, "general")
+    // Older than the week a room asks for first, and well inside the month the cache keeps.
+    space.message(user.bob, "general", "the lighthouse keeper left a note", at(10, DAY))
+  })
+
+  const {url} = scenario.space("space")
+  const page = await as(users.alice, roomPath(url, "general"))
+
+  await expect(message(page, "the lighthouse keeper left a note")).toBeVisible()
+
+  await expect
+    .poll(async () => {
+      const events = await readCachedEvents(page, users.alice.pubkey)
+
+      return events.some(event => event.content === "the lighthouse keeper left a note")
+    })
+    .toBe(true)
+
+  silenceRelay(page.context(), url)
+
+  await page.reload()
+
+  // Her own join is this week's and kept, so the room does draw from the cache.
+  await expect(page.getByText("joined the room")).toBeVisible()
+  await expect(message(page, "the lighthouse keeper left a note")).toBeVisible()
+})
+
+test("US-191 change or remove a room's icon and keep the rest of the room", async ({seed, as}) => {
+  const anchor = "https://images.test/anchor.png"
+  const lantern = "https://images.test/lantern.png"
+
+  const scenario = await seed(({relay, user, at}) => {
+    const space = relay("space")
+
+    space.room("general", {name: "General"})
+    space.event(
+      user.admin,
+      makeEvent(ROOM_CREATE, {tags: [["h", "watch"]], created_at: at(2, HOUR)}),
+    )
+    space.event(
+      user.admin,
+      makeEvent(ROOM_EDIT_META, {
+        created_at: at(1, HOUR),
+        tags: [
+          ["h", "watch"],
+          ["name", "Watch"],
+          ["about", "Who stands which watch"],
+          ["picture", anchor, "dim 128x128", "blurhash LEHV6nWB2yk8pyo0adR*.7kCMdnj"],
+          ["closed"],
+          ["private"],
+          ["hidden"],
+          ["restricted"],
+        ],
+      }),
+    )
+    space.join(user.admin, "general", "watch")
+  })
+
+  const {url} = scenario.space("space")
+  const admin = await as(users.admin, roomPath(url, "watch"))
+
+  const meta = () => roomMetaTags(admin, users.admin.pubkey, "watch")
+
+  const expectRestOfRoom = async () => {
+    const tags = await meta()
+
+    expect(tagValue(tagSpec("name"), tags)).toBe("Watch")
+    expect(tagValue(tagSpec("about"), tags)).toBe("Who stands which watch")
+
+    for (const flag of ["closed", "private", "hidden", "restricted"]) {
+      expect(tags).toContainEqual([flag])
+    }
+  }
+
+  const editRoom = async () => {
+    await openRoomDetail(admin)
+    await openRoomDetailMenu(admin)
+    await admin.getByRole("button", {name: "Edit Room"}).click()
+
+    const form = dialog(admin, "Edit a Room")
+
+    await expect(field(form, "Name")).toHaveValue("Watch")
+
+    return form
+  }
+
+  await expect.poll(async () => matchTag(tagSpec("picture"), await meta())).toHaveLength(4)
+
+  const replacing = await editRoom()
+
+  await replacing.getByRole("button", {name: "Add an image"}).click()
+  await dialog(admin, "Add an image").getByPlaceholder("https://").fill(lantern)
+  await dialog(admin, "Add an image").getByRole("button", {name: "Use this image"}).click()
+  await replacing.getByRole("button", {name: "Save Changes"}).click()
+
+  // The size and blurhash described the old picture, so the edit sends the new one bare.
+  await expect
+    .poll(() =>
+      getPublishedEvents(admin.context(), ROOM_EDIT_META).map(event =>
+        matchTag(tagSpec("picture"), event.tags),
+      ),
+    )
+    .toEqual([["picture", lantern]])
+
+  await expect
+    .poll(async () => matchTag(tagSpec("picture"), await meta()))
+    .toEqual(["picture", lantern])
+  await expectRestOfRoom()
+
+  const removing = await editRoom()
+
+  await removing.getByRole("button", {name: "Remove icon"}).click()
+  await removing.getByRole("button", {name: "Save Changes"}).click()
+
+  await expect.poll(async () => tagValue(tagSpec("picture"), await meta()) ?? "").toBe("")
+  await expectRestOfRoom()
+})
+
+test("US-192 keep a run of joins in place while older history loads", async ({seed, as}) => {
+  const sailors = ["dora", "ezra", "finn", "gus"].map(makeTestUser)
+
+  const scenario = await seed(({relay, user, at}) => {
+    const space = relay("space")
+    // Either side of the week a room asks for first, and on the same day, so they make one run.
+    const joinedAt = [-4, -3, 3, 4].map(minutes => at(1, WEEK) + int(minutes, MINUTE))
+
+    space.room("general", {name: "General"})
+    space.join(user.alice, "general")
+
+    sailors.forEach((sailor, i) => {
+      space.member(sailor)
+      space.event(
+        user.admin,
+        makeEvent(ROOM_ADD_MEMBER, {
+          created_at: joinedAt[i],
+          tags: [
+            ["h", "general"],
+            ["p", sailor.pubkey],
+          ],
+        }),
+      )
+    })
+  })
+
+  const {url} = scenario.space("space")
+  const page = await as(users.alice, spacePath(url) + "/about")
+
+  // Installed before the room opens, since the first window's run is replaced within a second.
+  await page.evaluate(() => {
+    const runs = {seen: [] as string[], removed: 0}
+    const isRun = (node: Node) =>
+      node instanceof HTMLElement && Boolean(node.textContent?.includes("joined the room"))
+
+    Object.assign(window, {runs})
+
+    new MutationObserver(mutations => {
+      for (const mutation of mutations) {
+        runs.removed += Array.from(mutation.removedNodes).filter(isRun).length
+      }
+
+      for (const button of document.querySelectorAll(".room__content button")) {
+        const text = button.textContent?.trim() ?? ""
+
+        if (/^\d+ people$/.test(text) && !runs.seen.includes(text)) {
+          runs.seen.push(text)
+        }
+      }
+    }).observe(document.body, {subtree: true, childList: true, characterData: true})
+  })
+
+  await roomLink(page, "General").click()
+
+  await expect(page.getByRole("button", {name: "4 people"})).toBeVisible()
+
+  const runs = await page.evaluate(() => Reflect.get(window, "runs"))
+
+  // The first week's half drew on its own before the rest arrived, and the row grew where it stood.
+  expect(runs.seen[0]).toBe("2 people")
+  expect(runs.removed).toBe(0)
 })

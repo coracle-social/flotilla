@@ -1,5 +1,9 @@
+import {neventEncode} from "nostr-tools/nip19"
 import {MINUTE} from "@welshman/lib"
+import {NOTE, makeEvent} from "@welshman/util"
+import type {SignedEvent} from "@welshman/util"
 import {Note} from "@welshman/domain"
+import type {Page} from "@playwright/test"
 import {
   dialog,
   expect,
@@ -158,3 +162,113 @@ test("goes back to the note another note was opened from", async ({seed, as}) =>
   await expect(page).toHaveURL(answered)
   await expect(topDialog(page)).toContainText(answer)
 })
+
+const quoting = "worth a read before the harbour meeting"
+const quoted = "the harbour wall needs repointing before winter"
+
+// Alice's note quotes bob's on a line of its own, which draws the quoted note in a card.
+const quoteContent = (event: SignedEvent, relay: string) =>
+  `${quoting}\n\nnostr:${neventEncode({id: event.id, author: event.pubkey, relays: [relay]})}`
+
+// The text shares its element with the quote under it, so the tap lands on the first line rather than the middle.
+const openQuotingNote = async (page: Page) => {
+  await page
+    .locator('[data-component="NoteEntry"]')
+    .getByText(quoting)
+    .click({position: {x: 4, y: 4}})
+  await expect(topDialog(page)).toContainText(quoting)
+}
+
+test("US-174 goes back to the note a quote was opened from", async ({seed, as}) => {
+  await seed(({open, user, at}) => {
+    const indexer = open("indexer")
+    const outbox = open("outbox")
+
+    indexer.relayList(user.alice, {
+      read: [indexer.url, outbox.url],
+      write: [indexer.url, outbox.url],
+    })
+    indexer.relayList(user.bob, {read: [outbox.url], write: [outbox.url]})
+    outbox.profile(user.alice, {name: "Alice Anderson"})
+    outbox.profile(user.bob, {name: "Bob Barker"})
+
+    const bobNote = outbox.note(user.bob, quoted, at(30, MINUTE))
+
+    outbox.event(
+      user.alice,
+      () => makeEvent(NOTE, {content: quoteContent(bobNote.event, outbox.url)}),
+      at(20, MINUTE),
+    )
+  })
+
+  const page = await as(users.alice, profilePath(users.alice.pubkey))
+
+  await openQuotingNote(page)
+
+  const quotingUrl = page.url()
+
+  await topDialog(page).getByText(quoted).click()
+
+  await expect(page).not.toHaveURL(quotingUrl)
+  await expect(topDialog(page)).toContainText(quoted)
+  await expect(topDialog(page)).not.toContainText(quoting)
+
+  await page.goBack()
+
+  await expect(page).toHaveURL(quotingUrl)
+  await expect(topDialog(page)).toContainText(quoting)
+})
+
+// FEED-8: a quote that loads after the tap replaces the overlay's history entry rather than pushing its own
+test.fail(
+  "US-174 goes back to the note a quote was opened from before it loaded",
+  async ({seed, as, harness}) => {
+    let bobNote!: SignedEvent
+    let outboxUrl!: string
+
+    await seed(async ({open, user, at}) => {
+      const indexer = open("indexer")
+      const outbox = open("outbox")
+
+      indexer.relayList(user.alice, {
+        read: [indexer.url, outbox.url],
+        write: [indexer.url, outbox.url],
+      })
+      indexer.relayList(user.bob, {read: [outbox.url], write: [outbox.url]})
+      outbox.profile(user.alice, {name: "Alice Anderson"})
+      outbox.profile(user.bob, {name: "Bob Barker"})
+
+      // Signed now and published later, so the quote has a pointer to an event no relay holds yet.
+      bobNote = await user.bob.signer.sign(
+        makeEvent(NOTE, {content: quoted, created_at: at(30, MINUTE)}),
+      )
+      outboxUrl = outbox.url
+
+      outbox.event(
+        user.alice,
+        () => makeEvent(NOTE, {content: quoteContent(bobNote, outbox.url)}),
+        at(20, MINUTE),
+      )
+    })
+
+    const page = await as(users.alice, profilePath(users.alice.pubkey))
+
+    await openQuotingNote(page)
+
+    const quotingUrl = page.url()
+    const missing = topDialog(page).getByText("Couldn't load this event")
+
+    // A quote asks again every few seconds, so it is left to give up before the note can arrive.
+    await expect(missing).toBeVisible()
+    await harness.relayServer.publish(outboxUrl, bobNote)
+    await missing.click()
+
+    await expect(page).not.toHaveURL(quotingUrl)
+    await expect(topDialog(page)).toContainText(quoted)
+
+    await page.goBack()
+
+    await expect(page).toHaveURL(quotingUrl)
+    await expect(topDialog(page)).toContainText(quoting)
+  },
+)

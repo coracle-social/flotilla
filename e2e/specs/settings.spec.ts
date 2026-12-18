@@ -7,6 +7,7 @@ import {
   relayCard,
   roomPath,
   settingToggle,
+  spacePath,
   test,
   toast,
   topDialog,
@@ -271,4 +272,105 @@ test("US-090 change the app's appearance", async ({seed, as}) => {
   await page.reload()
 
   await expect(page.locator("html")).toHaveAttribute("style", /font-size:\s*1\.25rem/)
+})
+
+const defaultsCard = (page: Page) =>
+  page.locator("div.card").filter({has: page.getByText("Defaults for all spaces")})
+
+const overridesCard = (page: Page) =>
+  page.locator("div.card").filter({has: page.getByText("Space and room overrides")})
+
+test("US-188 set your defaults with every alert channel off", async ({seed, as}) => {
+  // NTF-8: the defaults card greys out once no channel is on, though its levels still decide the unread dots
+  test.fail()
+
+  await seed(({relay, user}) => {
+    const space = relay("space")
+
+    space.room("general", {name: "General"})
+    space.join(user.alice, "general")
+
+    space.relayList(user.alice)
+  })
+
+  const page = await as(users.alice, "/settings/alerts")
+
+  // A browser starts with push and the badge off, so sound is the last channel on.
+  await settingToggle(page, "Play notification sounds").uncheck()
+
+  const off = defaultsCard(page).getByRole("button", {name: "Off", exact: true})
+
+  await off.click({timeout: 5_000})
+
+  await expect(off).toHaveAttribute("aria-pressed", "true")
+})
+
+test("US-189 leave a space and join it again at your default level", async ({seed, as}) => {
+  const scenario = await seed(({relay, user}) => {
+    const space = relay("space")
+
+    space.room("general", {name: "General"})
+    space.join(user.alice, "general")
+
+    space.relayList(user.alice)
+  })
+
+  const {url} = scenario.space("space")
+  const page = await as(users.alice, roomPath(url, "general"))
+  const levels = dialog(page, "Notifications")
+  const spaceMenu = page.getByRole("button", {name: /space\.test/})
+
+  const choose = async (level: string) => {
+    await levels.getByRole("button", {name: level, exact: true}).click()
+    await levels.getByRole("button", {name: "Save"}).click()
+
+    await expect(levels).toHaveCount(0)
+  }
+
+  await openRoomDetail(page)
+  await page.getByRole("button", {name: /^Notifications/}).click()
+  await choose("Off")
+  await page.getByRole("button", {name: "Go back"}).click()
+
+  await spaceMenu.click()
+  await page.getByRole("button", {name: "Notifications", exact: true}).click()
+  await choose("Mentions")
+
+  await page.locator('.primary-nav [data-tip="Settings"]').click()
+  await page.getByRole("link", {name: "Alerts"}).click()
+
+  await expect(overridesCard(page)).toContainText("General")
+
+  await page.goto(roomPath(url, "general"))
+  await spaceMenu.click()
+  await page.getByRole("button", {name: "Leave Space"}).click()
+  await page.getByRole("button", {name: "Confirm"}).click()
+
+  await expect(page).toHaveURL(/\/home/)
+
+  // In-app rather than a fresh load: leaving writes the settings in the background.
+  await page.locator('.primary-nav [data-tip="Settings"]').click()
+  await page.getByRole("link", {name: "Alerts"}).click()
+
+  // What she set for the space and its room went with it
+  await expect(overridesCard(page)).toContainText("None yet")
+
+  await page.goto(spacePath(url))
+
+  const picker = page.locator(".card").filter({hasText: "Notifications for this space"})
+
+  await expect(picker.getByRole("button", {name: "All", exact: true})).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  )
+
+  await page.getByRole("button", {name: "Join Space"}).click()
+
+  await expect(toast(page)).toContainText("Welcome to the space!")
+
+  // Joining at the default writes nothing of its own, and brings back nothing she set before
+  await page.locator('.primary-nav [data-tip="Settings"]').click()
+  await page.getByRole("link", {name: "Alerts"}).click()
+
+  await expect(overridesCard(page)).toContainText("None yet")
 })

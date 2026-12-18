@@ -1,9 +1,37 @@
 import {npubEncode} from "nostr-tools/nip19"
 import {HOUR, MINUTE} from "@welshman/lib"
-import {MESSAGE, makeEvent} from "@welshman/util"
-import {Thread} from "@welshman/domain"
-import {WEBM, expect, roomPath, spacePath, test, users} from "../harness"
-import type {SeededEvent} from "../harness"
+import {MESSAGE, getAddress, makeEvent} from "@welshman/util"
+import {Article, Thread} from "@welshman/domain"
+import {WEBM, articlePath, expect, roomPath, spacePath, test, users} from "../harness"
+import type {Harness, SeededEvent} from "../harness"
+
+// One article of alice's in the space, and the path of its page.
+const seedArticle = async (seed: Harness["seed"], content: string) => {
+  let article!: SeededEvent
+
+  const scenario = await seed(({relay, user, at}) => {
+    const space = relay("space")
+
+    space.room("general", {name: "General"})
+    space.join(user.alice, "general")
+
+    article = space.event(
+      user.alice,
+      () =>
+        space
+          .kind(Article)
+          .writer()
+          .setIdentifier("field-notes")
+          .setTitle("Field Notes")
+          .setPublishedAt(at(1, HOUR))
+          .setContent(content)
+          .renderTemplate(),
+      at(1, HOUR),
+    )
+  })
+
+  return articlePath(scenario.space("space").url, getAddress(article.event))
+}
 
 test("US-060 reveal a flagged sensitive message", async ({seed, as}) => {
   let flagged!: SeededEvent
@@ -319,4 +347,102 @@ test("US-066 see distinctive inline tokens", async ({seed, as}) => {
   await message.getByRole("button", {name: "@Bob Boberton"}).click()
 
   await expect(page.getByRole("button", {name: "View Full Profile"})).toBeVisible()
+})
+
+test("US-165 read an article whose links and images try to run script", async ({seed, as}) => {
+  const npub = npubEncode(users.bob.pubkey)
+  const path = await seedArticle(
+    seed,
+    [
+      "Links that go nowhere:",
+      "",
+      "- [plain script](javascript:alert(1))",
+      "- [html data](data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==)",
+      "- [hidden tab](java&#9;script:alert(1))",
+      "- ![svg data](data:image/svg+xml;base64,PHN2ZyBvbmxvYWQ9ImFsZXJ0KDEpIi8+)",
+      "- ![script image](javascript:alert(1))",
+      "",
+      "<script>alert(1)</script>",
+      "",
+      "<img src=x onerror=alert(1)>",
+      "",
+      "Links that work: [the docs](https://example.test/docs),",
+      `![a chart](https://images.test/chart.png) and [Bob](nostr:${npub}).`,
+    ].join("\n"),
+  )
+
+  const page = await as(users.alice, "/")
+  const alerts: string[] = []
+
+  // Registered before the article loads, since an img's onerror would fire as it renders.
+  page.on("dialog", dialog => {
+    alerts.push(dialog.message())
+    void dialog.dismiss()
+  })
+
+  await page.goto(path)
+
+  const markdown = page.locator(".content-markdown")
+
+  await expect(markdown.getByRole("link", {name: "the docs"})).toHaveAttribute(
+    "href",
+    "https://example.test/docs",
+  )
+  await expect(markdown.locator('img[src="https://images.test/chart.png"]')).toBeVisible()
+  await expect(markdown.getByRole("link", {name: "Bob"})).toHaveAttribute("href", `/${npub}`)
+  await expect(markdown.getByText("hidden tab")).toBeVisible()
+
+  const urls = await markdown.evaluate(root =>
+    [...root.querySelectorAll("[href], [src]")].map(
+      element => element.getAttribute("href") ?? element.getAttribute("src") ?? "",
+    ),
+  )
+
+  // Every url left in the markup is a web address or a page of the app's own.
+  expect(urls.filter(url => !/^(https:\/\/|\/[^/])/.test(url))).toEqual([])
+  await expect(markdown.locator("script, [onerror]")).toHaveCount(0)
+  expect(alerts).toEqual([])
+})
+
+test("US-166 read an article crossposted with raw HTML", async ({seed, as}) => {
+  // EDT-5: welshman's parser shows HTML blocks, comments and tags with attributes as literal text
+  test.fail()
+
+  const path = await seedArticle(
+    seed,
+    [
+      "The intro paragraph.",
+      "",
+      "<!-- more -->",
+      "",
+      '<div align="center">',
+      "",
+      "A centered caption.",
+      "",
+      "</div>",
+      "",
+      'Read <a href="https://example.test/original">the original post</a> beside',
+      '<img src="https://images.test/inline.png"> its photo.',
+    ].join("\n"),
+  )
+
+  const page = await as(users.alice, path)
+  const markdown = page.locator(".content-markdown")
+
+  await expect(markdown).toContainText("its photo.")
+
+  // A reader sees the words, and none of the markup around them.
+  expect(await markdown.innerText()).not.toMatch(/<!--|<\/?div|<a |<img/)
+})
+
+test("US-167 read an article that can't be drawn as plain text", async ({seed, as}) => {
+  // Its file name has a broken escape, which decodeURIComponent throws on as the image block draws.
+  const photo = "https://images.test/%E0%A4%A.png"
+  const path = await seedArticle(seed, ["## Where we met", "", "The photo:", "", photo].join("\n"))
+  const page = await as(users.alice, path)
+  const markdown = page.locator(".content-markdown")
+
+  await expect(markdown).toContainText("## Where we met")
+  await expect(markdown).toContainText(photo)
+  await expect(markdown.getByRole("heading")).toHaveCount(0)
 })

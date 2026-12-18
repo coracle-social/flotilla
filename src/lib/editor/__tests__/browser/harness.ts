@@ -1,12 +1,24 @@
-import {chromium, type Browser, type CDPSession, type JSHandle, type Page} from "@playwright/test"
+import {
+  chromium,
+  firefox,
+  webkit,
+  type Browser,
+  type CDPSession,
+  type JSHandle,
+  type Page,
+} from "@playwright/test"
 import {sleep} from "@welshman/lib"
-import {inject} from "vitest"
+import {inject, TestRunner, type RunnerTestCase} from "vitest"
 import type * as Entry from "./page"
 
 // The bundle defines this in the page, where the functions passed to evaluate run.
 declare const editorTest: typeof Entry
 
 const HTML = "<!doctype html><html><head><meta charset='utf-8'></head><body></body></html>"
+
+// EDITOR_TEST_BROWSER=firefox or webkit runs the tests in that engine instead of Chromium.
+const browserType =
+  [firefox, webkit].find(type => type.name() === process.env.EDITOR_TEST_BROWSER) ?? chromium
 
 // Chrome at EDITOR_TEST_CDP serves one connection at a time, so this waits while the last test file lets go of it.
 const connectOverCDP = async (url: string, tries = 40): Promise<Browser> => {
@@ -23,7 +35,18 @@ const connectOverCDP = async (url: string, tries = 40): Promise<Browser> => {
   }
 }
 
-const makeEditor = (page: Page, api: JSHandle<Entry.Api>, cdp: CDPSession) => {
+const makeEditor = (page: Page, api: JSHandle<Entry.Api>, cdp?: CDPSession) => {
+  // Firefox and WebKit have no CDP, so a test that drives input through it is skipped there.
+  const getCDP = () => {
+    if (cdp) {
+      return cdp
+    }
+
+    return TestRunner.getCurrentTest<RunnerTestCase>().context.skip(
+      `${browserType.name()} has no CDP`,
+    )
+  }
+
   const settle = async () => {
     await page.evaluate(
       () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))),
@@ -87,27 +110,28 @@ const makeEditor = (page: Page, api: JSHandle<Entry.Api>, cdp: CDPSession) => {
     await settle()
   }
 
+  // Firefox gives a synthetic clipboard event an empty clipboardData of its own, so each event here is handed the test's.
   const paste = (text: string) =>
     api.evaluate(({textarea}, text) => {
       const clipboardData = new DataTransfer()
+      const event = new ClipboardEvent("paste", {bubbles: true, cancelable: true})
 
       clipboardData.setData("text/plain", text)
-      textarea.dispatchEvent(
-        new ClipboardEvent("paste", {clipboardData, bubbles: true, cancelable: true}),
-      )
+      Object.defineProperty(event, "clipboardData", {value: clipboardData})
+      textarea.dispatchEvent(event)
     }, text)
 
   const pasteFiles = (names: string[]) =>
     api.evaluate(({textarea}, names) => {
       const clipboardData = new DataTransfer()
+      const event = new ClipboardEvent("paste", {bubbles: true, cancelable: true})
 
       for (const name of names) {
         clipboardData.items.add(new File([name], name, {type: "image/png"}))
       }
 
-      textarea.dispatchEvent(
-        new ClipboardEvent("paste", {clipboardData, bubbles: true, cancelable: true}),
-      )
+      Object.defineProperty(event, "clipboardData", {value: clipboardData})
+      textarea.dispatchEvent(event)
     }, names)
 
   const dropFiles = (names: string[]) =>
@@ -125,10 +149,10 @@ const makeEditor = (page: Page, api: JSHandle<Entry.Api>, cdp: CDPSession) => {
   const clip = (type: "copy" | "cut") =>
     api.evaluate(({textarea}, type) => {
       const clipboardData = new DataTransfer()
+      const event = new ClipboardEvent(type, {bubbles: true, cancelable: true})
 
-      textarea.dispatchEvent(
-        new ClipboardEvent(type, {clipboardData, bubbles: true, cancelable: true}),
-      )
+      Object.defineProperty(event, "clipboardData", {value: clipboardData})
+      textarea.dispatchEvent(event)
 
       return clipboardData.getData("text/plain")
     }, type)
@@ -137,7 +161,7 @@ const makeEditor = (page: Page, api: JSHandle<Entry.Api>, cdp: CDPSession) => {
     text: string,
     replacement: {replacementStart?: number; replacementEnd?: number} = {},
   ) =>
-    cdp.send("Input.imeSetComposition", {
+    getCDP().send("Input.imeSetComposition", {
       text,
       selectionStart: text.length,
       selectionEnd: text.length,
@@ -145,13 +169,13 @@ const makeEditor = (page: Page, api: JSHandle<Entry.Api>, cdp: CDPSession) => {
     })
 
   const insertText = async (text: string) => {
-    await cdp.send("Input.insertText", {text})
+    await page.keyboard.insertText(text)
     await settle()
   }
 
   // An Android keyboard sends keyCode 229 and no key for most of what it does. A command makes the edit a key would.
   const key229 = (type: "rawKeyDown" | "keyUp", commands: string[] = []) =>
-    cdp.send("Input.dispatchKeyEvent", {
+    getCDP().send("Input.dispatchKeyEvent", {
       type,
       windowsVirtualKeyCode: 229,
       key: "Unidentified",
@@ -167,9 +191,12 @@ const makeEditor = (page: Page, api: JSHandle<Entry.Api>, cdp: CDPSession) => {
       return {x: rect.x + rect.width / 2, y: rect.y + rect.height / 2}
     })
 
-    await cdp.send("Input.dispatchTouchEvent", {type: "touchStart", touchPoints: [{x, y}]})
-    await cdp.send("Input.dispatchTouchEvent", {type: "touchMove", touchPoints: [{x, y: y - 40}]})
-    await cdp.send("Input.dispatchTouchEvent", {type: "touchEnd", touchPoints: []})
+    await getCDP().send("Input.dispatchTouchEvent", {type: "touchStart", touchPoints: [{x, y}]})
+    await getCDP().send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [{x, y: y - 40}],
+    })
+    await getCDP().send("Input.dispatchTouchEvent", {type: "touchEnd", touchPoints: []})
     await settle()
   }
 
@@ -177,8 +204,8 @@ const makeEditor = (page: Page, api: JSHandle<Entry.Api>, cdp: CDPSession) => {
   const command = async (name: string) => {
     const key = {key: "F2", code: "F2", windowsVirtualKeyCode: 113}
 
-    await cdp.send("Input.dispatchKeyEvent", {type: "rawKeyDown", ...key, commands: [name]})
-    await cdp.send("Input.dispatchKeyEvent", {type: "keyUp", ...key})
+    await getCDP().send("Input.dispatchKeyEvent", {type: "rawKeyDown", ...key, commands: [name]})
+    await getCDP().send("Input.dispatchKeyEvent", {type: "keyUp", ...key})
     await settle()
   }
 
@@ -214,13 +241,13 @@ const makeEditor = (page: Page, api: JSHandle<Entry.Api>, cdp: CDPSession) => {
 
 export type Editor = ReturnType<typeof makeEditor>
 
-// Opens Chrome for one test file, headless or at EDITOR_TEST_CDP. Each open gives a fresh page with a composer on it.
+// Opens a browser for one test file, headless or at EDITOR_TEST_CDP. Each open gives a fresh page with a composer on it.
 export const launch = async () => {
   const url = process.env.EDITOR_TEST_CDP
   // Playwright hides scrollbars in headless Chrome, and the overlay has to line up beside one.
   const browser = url
     ? await connectOverCDP(url)
-    : await chromium.launch({ignoreDefaultArgs: ["--hide-scrollbars"]})
+    : await browserType.launch({ignoreDefaultArgs: ["--hide-scrollbars"]})
   const context = browser.contexts()[0] ?? (await browser.newContext())
 
   let page: Page | undefined
@@ -233,7 +260,7 @@ export const launch = async () => {
     await page.addScriptTag({content: inject("bundle")})
 
     const api = await page.evaluateHandle(options => editorTest.mount(options), options)
-    const cdp = await context.newCDPSession(page)
+    const cdp = browser.browserType() === chromium ? await context.newCDPSession(page) : undefined
 
     page.on("pageerror", error => console.error(error))
     await page.click("textarea")

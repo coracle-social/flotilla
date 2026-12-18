@@ -32,6 +32,12 @@ export const pickEmoji = async (page: Page, opener: Locator, annotation: string)
     .click()
 }
 
+// Home's activity and network feeds are two tabs in one card, the activity one labelled Recent.
+export const homeFeed = (page: Page) => page.getByRole("region", {name: "Recent"})
+
+// The network tab asks every follow's relays for their posts only once it is open.
+export const openNetworkTab = (feed: Locator) => feed.getByRole("button", {name: "Network"}).click()
+
 // Every home feed filter carries a count, so its name is the label and a number.
 export const homeFeedFilter = (scope: Locator, label: string) =>
   scope.getByRole("button", {name: new RegExp(`^${label} \\d+$`)})
@@ -125,6 +131,9 @@ export const chatList = (page: Page) => page.locator(".secondary-nav .overflow-a
 
 // One conversation in the sidebar list is one button; nothing inside it is one.
 export const chatItems = (page: Page) => chatList(page).locator("button")
+
+// A muted conversation draws a faded bell in its row, where an unread one draws a dot.
+export const mutedChatBell = (item: Locator) => item.locator("div.shrink-0.opacity-50")
 
 // The composer in a form, such as a post, a thread or a comment, rather than the one under a room.
 export const noteEditor = (scope: Locator | Page) => scope.locator(".note-editor textarea")

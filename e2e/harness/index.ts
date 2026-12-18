@@ -24,6 +24,7 @@ import {
   assertNoLeaks,
   formatTranscript,
   installWebSocketRoutes,
+  refuseStaleAuth,
   silenceRelay,
   withholdEose,
 } from "./net/websocket"
@@ -51,9 +52,13 @@ export {
   getPublished,
   getPublishedEvents,
   getTranscript,
+  refuseStaleAuth,
+  refuseWrites,
   silenceRelay,
   withholdEose,
 } from "./net/websocket"
+export {CALL_RELAY_URL, makeCallRelay} from "./net/calls"
+export type {CallRelay} from "./net/calls"
 export {readCachedEvents} from "./app/cache"
 export {mockLocalStt} from "./app/stt"
 export {
@@ -67,14 +72,17 @@ export {
   composerMarks,
   dialog,
   emojiButton,
+  homeFeed,
   homeFeedFilter,
   longDate,
   menuButton,
+  mutedChatBell,
   message,
   messageActions,
   messages,
   noteEditor,
   openMessageMenu,
+  openNetworkTab,
   openRoomDetail,
   pageBar,
   pickEmoji,
@@ -141,6 +149,10 @@ export const spacePath = (url: string) => `/spaces/${encodeRelay(url)}`
 
 export const roomPath = (url: string, h: string) => `${spacePath(url)}/${h}`
 
+// An article's page in a space, by its kind:pubkey:identifier address.
+export const articlePath = (url: string, address: string) =>
+  `${spacePath(url)}/articles/${encodeURIComponent(address)}`
+
 // Mirrors makeConversationId in src/app/features/messages.ts.
 export const chatPath = (...pubkeys: string[]) => `/chat/${[...pubkeys].sort().join(",")}`
 
@@ -171,6 +183,8 @@ export type PageOptions = {
   silent?: string[]
   // Relay urls that serve events and never eose, so every request runs out its own deadline.
   eoseless?: string[]
+  // Relay urls that read the first auth event as expired; refuseStaleAuth does the same mid-test.
+  staleAuth?: string[]
 }
 
 export type Harness = {
@@ -276,6 +290,10 @@ export const test = base.extend<HarnessFixtures, HarnessWorkerFixtures>({
         withholdEose(context, url)
       }
 
+      for (const url of options.staleAuth ?? []) {
+        refuseStaleAuth(context, url)
+      }
+
       await mockRelayInfo(context, options.relayInfo ?? {})
       await mockAnalytics(context)
       await mockDufflepud(context)
@@ -303,6 +321,15 @@ export const test = base.extend<HarnessFixtures, HarnessWorkerFixtures>({
             get: () => "granted",
           })
           Notification.requestPermission = () => Promise.resolve("granted")
+        })
+      } else {
+        // Specs are written against chromium's "denied", and webkit's "default" opens the app's own prompts over them.
+        await context.addInitScript(() => {
+          Object.defineProperty(Notification, "permission", {
+            configurable: true,
+            get: () => "denied",
+          })
+          Notification.requestPermission = () => Promise.resolve("denied")
         })
       }
 

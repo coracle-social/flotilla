@@ -44,4 +44,9 @@ describe("breakContent", () => {
     expect(breakContent(state("```\nab\n```"))).toBeUndefined()
     expect(breakContent(state("plain"))).toBeUndefined()
   })
+
+  // EDT-7: every triple backtick before the caret counts, though this one opens no code
+  it.fails("leaves Enter alone after a triple backtick inside a line", () => {
+    expect(breakContent(state("wrap it in ``` like this"))).toBeUndefined()
+  })
 })

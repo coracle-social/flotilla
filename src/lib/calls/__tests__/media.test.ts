@@ -2,7 +2,14 @@ import {describe, expect, it} from "vitest"
 import {get} from "@welshman/store"
 import {CALL_ANSWER, CALL_RENEGOTIATE, getCallId} from "@welshman/util"
 import type {CallType} from "@welshman/util"
-import {ALICE, BOB, FakeTrack, answeredCall, makeNetwork} from "@lib/calls/__tests__/fakes"
+import {
+  ALICE,
+  BOB,
+  FakeTrack,
+  answeredCall,
+  makeNetwork,
+  makeStream,
+} from "@lib/calls/__tests__/fakes"
 
 // Alice calls Bob, Bob answers, and both connect.
 const connectedCall = async (type: CallType) => {
@@ -106,5 +113,29 @@ describe("camera", () => {
     expect(bobPc.remoteDescription).toEqual({type: "offer", sdp: renegotiates[2].event.content})
     expect(alicePc.remoteDescription).toEqual({type: "answer", sdp: answers[1].event.content})
     expect([alicePc.signalingState, bobPc.signalingState]).toEqual(["stable", "stable"])
+  })
+
+  // DMC-1: a failed camera ends the call
+  it.fails("answers a video call with the camera off when the camera can't be used", async () => {
+    const net = makeNetwork()
+    const alice = net.add(ALICE)
+    const bob = net.add(BOB, {
+      capture: async constraints => {
+        if (constraints.video) {
+          throw new DOMException("Requested device not found", "NotFoundError")
+        }
+
+        return makeStream(constraints)
+      },
+    })
+
+    await alice.start([BOB], "video")
+    await net.flush()
+    await bob.accept()
+    await net.flush()
+
+    expect(get(bob.state)).toMatchObject({status: "connecting", type: "video"})
+    expect(get(bob.isCameraOn)).toBe(false)
+    expect(get(alice.state).status).toBe("connecting")
   })
 })

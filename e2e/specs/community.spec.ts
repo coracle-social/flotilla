@@ -29,19 +29,22 @@ import {
   emojiButton,
   expect,
   getTranscript,
+  homeFeed,
   longDate,
   makeTestUser,
   menuButton,
   mockDufflepud,
   noteEditor,
+  openNetworkTab,
   pickEmoji,
   pollOption,
   roomPath,
   spacePath,
   test,
+  topDialog,
   users,
 } from "../harness"
-import type {TestUser} from "../harness"
+import type {Scenario, SeededSpace, TestUser} from "../harness"
 
 // A handle to a seeded event, which only reads once seed() has drained its queue.
 type Seeded = {readonly id: string; readonly event: SignedEvent}
@@ -66,6 +69,32 @@ const pollResponses = (page: Page, pollId: string) =>
     .map(({message}) => tagValues(tagSpec("response"), message[1].tags))
 
 const pickParty = (page: Page, opener: Locator) => pickEmoji(page, opener, "party popper")
+
+const meetup = "Where should we meet?"
+
+// Single choice, so every option is a radio, with its votes kept on the space.
+const writeMeetup = (space: SeededSpace) => () =>
+  space
+    .kind(Poll)
+    .writer()
+    .setTitle(meetup)
+    .setPollType("singlechoice")
+    .addOption("The park", "meet-park")
+    .addOption("The pub", "meet-pub")
+    .setUrls([space.url])
+    .renderTemplate()
+
+// Bob posts outside any room, so his poll is a post in alice's network feed.
+const followBobsPoll = (space: SeededSpace, at: Scenario["at"]) => {
+  space.room("general", {name: "General"})
+  space.join(users.alice, "general")
+  space.join(users.bob, "general")
+  space.relayList(users.alice)
+  space.relayList(users.bob)
+  space.profile(users.bob, {name: "Bob Barker"})
+  space.follows(users.alice, [users.bob])
+  space.event(users.bob, writeMeetup(space), at(2, HOUR))
+}
 
 test("US-046 create and browse a calendar event", async ({seed, as}) => {
   const scenario = await seed(({relay, user, at}) => {
@@ -214,6 +243,150 @@ test("US-048 create a poll and vote on it", async ({seed, as}) => {
   await expect(pollOption(alice, "Chips")).toContainText("1 vote")
   await expect(pollOption(alice, "Salsa")).toContainText("1 vote")
   await expect.poll(() => pollResponses(alice, snacks.id)).toEqual([["snack-chips", "snack-salsa"]])
+})
+
+test("US-173 vote from a space's poll list without leaving it", async ({seed, as}) => {
+  const scenario = await seed(({relay, user, at}) => {
+    const space = relay("space")
+
+    space.room("general", {name: "General"})
+    space.join(user.alice, "general")
+    space.event(user.alice, writeMeetup(space), at(1, HOUR))
+  })
+
+  const list = `${spacePath(scenario.space("space").url)}/polls`
+  const page = await as(users.alice, list)
+  const loads: string[] = []
+
+  // A full load swaps the document, which voting never needs.
+  page.on("load", () => loads.push(page.url()))
+
+  await pollOption(page, "The park").getByRole("radio").check()
+
+  await expect(pollOption(page, "The park")).toContainText("1 vote")
+
+  // The option's label picks it as well as its radio does.
+  await pollOption(page, "The pub").getByText("The pub").click()
+
+  await expect(pollOption(page, "The pub")).toContainText("1 vote")
+  await expect(pollOption(page, "The park")).toContainText("0 votes")
+  await expect(page).toHaveURL(new RegExp(`${list}$`))
+  expect(loads).toEqual([])
+})
+
+// FEED-1: the option stops the click reaching the poll's link, so the browser follows the link itself
+test.fail(
+  "US-173 tap a poll option's count or bar in the poll list without a reload",
+  async ({seed, as}) => {
+    const scenario = await seed(({relay, user, at}) => {
+      const space = relay("space")
+
+      space.room("general", {name: "General"})
+      space.join(user.alice, "general")
+      space.event(user.alice, writeMeetup(space), at(1, HOUR))
+    })
+
+    const list = `${spacePath(scenario.space("space").url)}/polls`
+    const page = await as(users.alice, list)
+    const park = pollOption(page, "The park")
+    const parts = {
+      "vote count": park.getByText("0 votes"),
+      "progress bar": park.locator("progress"),
+    }
+    const reloadedBy: string[] = []
+
+    // Each part is tapped on a fresh list, since a reload lands on the poll's own page.
+    for (const [name, part] of Object.entries(parts)) {
+      await page.goto(list)
+      await expect(part).toBeVisible()
+
+      const reloaded = page.waitForEvent("load", {timeout: 5_000}).then(
+        () => true,
+        () => false,
+      )
+
+      await part.click()
+
+      if (await reloaded) {
+        reloadedBy.push(name)
+      }
+    }
+
+    expect(reloadedBy).toEqual([])
+  },
+)
+
+test("US-173 vote on a poll in the network feed without opening it", async ({seed, as}) => {
+  let snacks!: Seeded
+
+  await seed(({relay, user, at}) => {
+    const space = relay("space")
+
+    followBobsPoll(space, at)
+
+    snacks = space.event(
+      user.bob,
+      () =>
+        space
+          .kind(Poll)
+          .writer()
+          .setTitle("Which snacks should we order?")
+          .setPollType("multiplechoice")
+          .addOption("Chips", "snack-chips")
+          .addOption("Salsa", "snack-salsa")
+          .addOption("Olives", "snack-olives")
+          .setUrls([space.url])
+          .renderTemplate(),
+      at(1, HOUR),
+    )
+  })
+
+  const page = await as(users.alice, "/home")
+  const feed = homeFeed(page)
+
+  await openNetworkTab(feed)
+  await pollOption(feed, "The park").getByRole("radio").check()
+
+  await expect(pollOption(feed, "The park")).toContainText("1 vote")
+
+  // Two boxes checked inside the delay window go out as one vote for both.
+  await pollOption(feed, "Chips").getByRole("checkbox").check()
+  await pollOption(feed, "Salsa").getByRole("checkbox").check()
+
+  await expect(pollOption(feed, "Salsa")).toContainText("1 vote")
+  await expect.poll(() => pollResponses(page, snacks.id)).toEqual([["snack-chips", "snack-salsa"]])
+
+  // A vote is a tap on the option rather than on the card the poll is drawn in.
+  await expect(page.getByRole("dialog")).toHaveCount(0)
+  await expect(page).not.toHaveURL(/[?&]note=/)
+})
+
+// FEED-6: an option's radio group is named for the poll, so the card and its overlay share one group
+test.fail("US-173 keep a vote checked on the card and in the poll it opens", async ({seed, as}) => {
+  await seed(({relay, at}) => followBobsPoll(relay("space"), at))
+
+  const page = await as(users.alice, "/home")
+  const feed = homeFeed(page)
+
+  await openNetworkTab(feed)
+  await feed.getByText(meetup).click()
+
+  const overlay = topDialog(page)
+
+  await pollOption(overlay, "The pub").getByRole("radio").click()
+
+  await expect(pollOption(overlay, "The pub")).toContainText("1 vote")
+
+  // The card's radio and the overlay's, read in one go, since a group holds one checked radio at a time.
+  const radios = pollOption(page, "The pub").locator('input[type="radio"]')
+
+  await expect
+    .poll(() =>
+      radios.evaluateAll(inputs =>
+        inputs.map(input => input instanceof HTMLInputElement && input.checked),
+      ),
+    )
+    .toEqual([true, true])
 })
 
 test("US-050 create a funding goal and track its progress", async ({seed, as}) => {

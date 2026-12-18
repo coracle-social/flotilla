@@ -1,7 +1,8 @@
 import {describe, expect, it} from "vitest"
 import {createComposer} from "../composer"
+import {fromEvent, toEvent} from "../event"
 import type {Names} from "../labels"
-import {embedImage} from "../markdown"
+import {embedImage, readMarkdown} from "../markdown"
 import {ALICE, profile} from "./fixtures"
 
 const names: Names = {profile: () => "alice", room: () => undefined}
@@ -56,6 +57,23 @@ describe("options", () => {
     composer.remove({type: "attachment", value: {id: "1"}, start: 4, end: 14})
 
     expect(composer.getDraft().text).toBe(" notes.pdf")
+  })
+
+  // EDT-4: "![](a.png)![](b.png)" reads as one URL, so editing the article loses both images
+  it.fails("keeps images added together apart, so editing the article finds both", () => {
+    const composer = createComposer({names, embed: embedImage})
+    const files = ["a", "b"].map(id => ({id, name: `${id}.png`, mime: "image/png"}))
+
+    files.forEach(composer.addAttachment)
+    files.forEach(file =>
+      composer.updateAttachment({...file, imeta: ["imeta", `url https://x.example/${file.name}`]}),
+    )
+
+    const event = toEvent(composer.getDraft(), readMarkdown)
+    const edited = fromEvent(event)
+
+    expect(edited.attachments).toHaveLength(2)
+    expect(toEvent(edited, readMarkdown)).toEqual(event)
   })
 })
 

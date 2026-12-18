@@ -1,4 +1,4 @@
-import {defineConfig, devices} from "@playwright/test"
+import {defineConfig, devices, type LaunchOptions} from "@playwright/test"
 
 // One engine per run rather than a project per engine: these specs exercise protocol behaviour —
 // sockets, auth, sync — so a third copy of each buys much less than it costs. Run the whole suite
@@ -19,11 +19,20 @@ const device = devices[deviceNames[browserName]]
 
 // Dictation records from a microphone, and headless chromium has none. The fake device answers
 // getUserMedia with a generated tone and the fake ui grants it without a prompt. Both are launch
-// arguments rather than context options, so they belong to the whole run.
-const launchOptions =
-  browserName === "chromium"
-    ? {args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"]}
-    : {}
+// arguments rather than context options, so they belong to the whole run. Firefox's prefs do the same.
+const launchOptionsByBrowser: Record<string, LaunchOptions> = {
+  chromium: {args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"]},
+  firefox: {
+    firefoxUserPrefs: {
+      "media.navigator.streams.fake": true,
+      "media.navigator.permission.disabled": true,
+    },
+  },
+  webkit: {},
+}
+
+// Only chromium's permission list has the microphone, and firefox and webkit refuse a context that names it.
+const permissions = browserName === "chromium" ? ["microphone"] : []
 
 // vite.config.ts's port, and what the harness lets past its block-all. Overridable so a run can
 // stand up its own dev server next to one that is already holding the default port.
@@ -51,10 +60,10 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${port}`,
     trace: "on-first-retry",
-    launchOptions,
+    launchOptions: launchOptionsByBrowser[browserName],
     // Granted for every context: the fake device is the only one there is, so nothing is reachable
     // through it that a spec has not asked for.
-    permissions: ["microphone"],
+    permissions,
   },
   // Boots the SvelteKit dev server before the suite and reuses one if already running locally. The
   // app resolves its VITE_ values against a key the harness injects per browser context, so any

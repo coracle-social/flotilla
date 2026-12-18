@@ -383,4 +383,13 @@ describe("readMarkdown", () => {
 
     expect(entities.map(parsed => parsed.raw)).toEqual([alice, note])
   })
+
+  // Review nit: the renderer shows a link's text as plain text, so these tag what no reader sees
+  it.fails("reads no topic or mention in a link's text", () => {
+    const content = `[#nostr](https://x.example) [nostr:${npubEncode(ALICE)}](https://x.example)`
+    const types = readMarkdown(content).map(parsed => parsed.type)
+
+    expect(types).not.toContain(ParsedType.Topic)
+    expect(types).not.toContain(ParsedType.Profile)
+  })
 })

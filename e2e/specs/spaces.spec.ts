@@ -1,8 +1,26 @@
 import {DAY, HOUR, int, sortBy} from "@welshman/lib"
-import {ROOMS} from "@welshman/util"
+import {
+  CLASSIFIED,
+  COMMENT,
+  DELETE,
+  EVENT_TIME,
+  LONG_FORM,
+  MESSAGE,
+  PINBOARD,
+  POLL,
+  POLL_RESPONSE,
+  REACTION,
+  REPORT,
+  ROOMS,
+  THREAD,
+  ZAP_GOAL,
+  ZAP_RECEIPT,
+} from "@welshman/util"
+import type {Filter} from "@welshman/util"
+import {isClientNegOpen, isClientReq} from "@welshman/net"
 import type {Page} from "@playwright/test"
 import type {SeededSpace} from "../harness"
-import {expect, readCachedEvents, spacePath, test, users} from "../harness"
+import {expect, getTranscript, readCachedEvents, spacePath, test, users} from "../harness"
 
 // A reload starts from what reached the database, so a spec about one waits for the room list there.
 const cachedFirstSpace = async (page: Page, pubkey: string) => {
@@ -365,4 +383,93 @@ test("US-017 search across a space", async ({seed, as}) => {
   await page.getByRole("button").filter({hasText: "kraken jokes only in here"}).click()
 
   await expect(page).toHaveURL(/\/spaces\/space\.test\/random\?at=/)
+})
+
+// What a space holds for its members, as opposed to who its members are and what its rooms are called.
+const contentKinds = [
+  MESSAGE,
+  COMMENT,
+  REACTION,
+  DELETE,
+  REPORT,
+  POLL_RESPONSE,
+  ZAP_RECEIPT,
+  THREAD,
+  POLL,
+  ZAP_GOAL,
+  EVENT_TIME,
+  CLASSIFIED,
+  PINBOARD,
+  LONG_FORM,
+]
+
+// Every filter the page read this relay with, by REQ or by negentropy.
+const readFilters = (page: Page, url: string): Filter[] =>
+  getTranscript(page.context())
+    .filter(entry => entry.url === url && entry.direction === "toRelay")
+    .flatMap(({message}) => {
+      if (isClientReq(message)) {
+        const [, , ...filters] = message
+
+        return filters
+      }
+
+      if (isClientNegOpen(message)) {
+        return [message[2]]
+      }
+
+      return []
+    })
+
+const contentFilters = (page: Page, url: string) =>
+  readFilters(page, url).filter(filter => filter.kinds?.some(kind => contentKinds.includes(kind)))
+
+test("US-193 open a closed or paid space without asking it for what it won't serve", async ({
+  seed,
+  as,
+}) => {
+  const scenario = await seed(({relay, user, at}) => {
+    const space = relay("space")
+    const closed = relay("closed")
+    const other = relay("other")
+
+    space.room("general", {name: "General"})
+    space.join(user.alice, "general")
+
+    closed.room("lobby", {name: "Lobby"})
+    other.room("lounge", {name: "Lounge"})
+    other.join(user.bob, "lounge")
+    other.message(user.bob, "lounge", "members only in here", at(1, HOUR))
+  })
+
+  const space = scenario.space("space")
+  const closed = scenario.space("closed")
+  const paid = scenario.space("other")
+
+  const relayInfo = {
+    [paid.url]: {
+      limitation: {payment_required: true},
+      fees: {subscription: [{amount: 500, unit: "USD", period: int(30, DAY)}]},
+      payments_url: "https://other.test/pay",
+    },
+  }
+
+  const page = await as(users.alice, spacePath(closed.url), {relayInfo})
+
+  await expect(page.getByRole("button", {name: "Join Space"})).toBeVisible()
+
+  // A refusal is read as one after a few seconds, so the page is given longer than that to ask.
+  await page.waitForTimeout(5000)
+
+  // Her own space is asked for its content by then, so an empty list below is a gate rather than a quiet page.
+  expect(contentFilters(page, space.url)).not.toEqual([])
+  expect(contentFilters(page, closed.url)).toEqual([])
+
+  await page.goto(spacePath(paid.url))
+
+  await expect(page.getByRole("dialog", {name: "Paid space"})).toBeVisible()
+
+  await page.waitForTimeout(5000)
+
+  expect(contentFilters(page, paid.url)).toEqual([])
 })

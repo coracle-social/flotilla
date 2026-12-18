@@ -149,6 +149,37 @@ Acceptance:
   logs alice out and returns her to the sign-in gate.
 - bob viewing alice's profile afterward sees her name blanked out.
 
+### US-194 — Keep a larger text size from the first paint of a restart
+
+As alice, who reads with a larger font size, I want a restart to draw text at my
+size from the start, so that the screen doesn't jump between sizes as it opens.
+
+Acceptance:
+
+- With the font size at 1.3 and saved, a reload never sets the document's font
+  size to anything but 1.3, from the first script that runs to after the app
+  has settled.
+
+### US-195 — See an error when the app can't load
+
+As alice, I want a start that fails to show me that it failed, so that I am not
+left watching the logo pulse forever.
+
+Acceptance:
+
+- When a module the root layout needs fails to load, the splash goes away rather
+  than covering the page.
+
+### US-196 — Keep working after coming back with Back
+
+As alice, I want the app to keep reading and saving after I leave it for another
+page in the same tab and press Back, so that the restored page isn't a dead one.
+
+Acceptance:
+
+- After the page is hidden into the back/forward cache and shown again, a
+  message she sends appears and reaches her local database.
+
 ## Spaces
 
 ### US-009 — Browse and search spaces, and reorder your own
@@ -263,6 +294,19 @@ Acceptance:
   Hours / Last 7 Days / Older, each labeled with the room it came from.
 - Clicking a result navigates into that room at the matching message.
 - A term with no matches shows a "No results found" state.
+
+### US-193 — Open a closed or paid space without asking it for content
+
+As alice, I want a space that won't serve me to be asked only what it will
+answer, so that opening it doesn't fill the connection with refused requests.
+
+Acceptance:
+
+- Opening by url a space that refuses reads to non-members shows its join
+  prompt, and in the seconds after, the client asks it for no messages, threads,
+  reactions or other content.
+- Opening a paid space shows the "Paid space" gate, and the client asks it for
+  no content either.
 
 ## Rooms & chat
 
@@ -504,6 +548,40 @@ Acceptance:
 - The zap dialog behind it drops the prompt, offers "Send Zap" instead, and
   still holds the amount that was typed before the detour.
 
+### US-190 — Read a quiet room from the cache while its relay is down
+
+As alice, I want a room I have read before to show what it held when its relay
+stops answering, so that a quiet week doesn't make the room look empty.
+
+Acceptance:
+
+- A message ten days old, read once while the relay answered, is still shown
+  after a reload with the relay silent.
+
+### US-191 — Change or remove a room's icon and keep the rest of the room
+
+As admin, I want to replace or remove a room's icon without touching anything
+else about it, so that a new picture doesn't cost the room its name or settings.
+
+Acceptance:
+
+- Replacing the icon with a linked image sends the new picture without the old
+  one's size and blurhash, and the relay's metadata names the new picture alone.
+- Removing the icon clears the relay's picture.
+- After each edit the room keeps its name, description, and its closed,
+  private, hidden and restricted settings.
+
+### US-192 — Keep a run of joins in place while older history loads
+
+As alice, I want the line that sums up a run of joins to grow where it stands
+when older history arrives, so that scrolling back doesn't make it flicker.
+
+Acceptance:
+
+- A run of joins split across the first week's edge shows its newer half first,
+  then counts the older joins into the same line without it ever leaving the
+  page.
+
 ## Direct messages
 
 ### US-029 — Start a one-on-one chat
@@ -660,6 +738,148 @@ Acceptance:
 - A chat I have written in appears under Conversations whatever I know about the other person,
   so answering a request moves it there.
 
+### US-180 — Mute a conversation
+
+As alice, I want to mute one conversation, so that a chatty contact stops interrupting me without leaving my list.
+
+Acceptance:
+
+- The conversation's header menu offers Mute conversation, which shows a spinner until the settings are saved and then draws a bell-off icon in the list where the unread dot would be.
+- A new message in a muted conversation updates its row under Conversations and raises no dot, no notification and no count in the title, while a message in a conversation she hasn't muted raises all three.
+- A muted conversation's messages leave Home's activity stream as well (decision D1).
+
+### US-181 — Unmute a conversation from message settings
+
+As alice, I want my mutes to reach my other devices and to undo them from one list, so that I don't have to find each conversation again.
+
+Acceptance:
+
+- Muting a conversation on one device takes its unread dot off the list and its count off the title on another the next time that one opens, although the message is still unread.
+- Message settings lists every muted conversation with an Unmute button. Unmuting there and going back keeps the mute, and unmuting and saving lifts it, so an unread message shows its dot again.
+
+### US-182 — Keep messages from someone I muted in Requests
+
+As alice, I want messages from someone I muted held in Requests, so that muting a person also keeps them out of my conversations.
+
+Acceptance:
+
+- A conversation with a muted person stays under Requests even when alice follows them and has written to them.
+- A group conversation with a muted person in it stays under Requests too, since every other member has to be let in.
+- Unmuting the person from their profile moves both back to Conversations.
+
+### US-183 — Choose which rules let a conversation out of Requests
+
+As alice, I want to choose which connections count, so that I decide what reaches my conversations.
+
+Acceptance:
+
+- Message settings, in the chat menu, has a toggle each for people she has replied to, people she follows, the web of trust and proof of work, and a threshold slider for the last two whose value shows in the rule's description.
+- With every rule on, a follow, someone three of her follows follow, a stranger who sent from the app (which adds 16 bits of proof of work), a stranger she answered and a stranger she wrote to first all land under Conversations.
+- Raising the web-of-trust threshold above a sender's score, turning proof of work off and turning "People I've replied to" off each move the conversations that rule let in to Requests once the settings are saved, and leave a follow where it is.
+
+### US-184 — Read a message out loud from the phone's message sheet
+
+As alice on a phone, I want Read Out Loud in a message's sheet to work the first time, so that the OpenRouter warning doesn't vanish before I can answer it.
+
+Acceptance:
+
+- Read Out Loud in a message's long-press sheet closes the sheet and opens "Send messages to OpenRouter?", which stays open.
+- Continuing with no key saved asks for one, and saving it reads the message.
+
+### US-200 — Call someone from a conversation
+
+As alice, I want to call bob from our conversation, so that we can talk when typing is too slow.
+
+Acceptance:
+
+- The call button in the conversation's header shows her "Ringing…" while bob's client rings: over the conversation when he has it open, and otherwise as a banner whose Open button takes him there, offering Accept and Decline.
+- Accepting connects them, and both sides show a running timer.
+- The microphone button mutes and unmutes her, and its label says which it will do.
+- Minimizing the call leaves a banner carrying its timer, and opening the banner brings the call back.
+- Hanging up shows "Call ended" on both sides, and both conversations keep a "Voice call" entry with how long it lasted, which is still there after a restart.
+
+### US-201 — Only a conversation that fits in a call offers one
+
+As alice, I want the call button only where a call can be placed, so that I'm not offered one that can't work.
+
+Acceptance:
+
+- A one-to-one conversation has a call button, and Note to self has none.
+- A conversation with five others has one, and one with six has none.
+- In a conversation with someone who has never enabled direct messages the button is disabled, and its tooltip says "Everyone here needs direct messages enabled to call".
+
+### US-202 — Decline a call
+
+As bob, I want to decline a call, so that alice knows I can't talk now.
+
+Acceptance:
+
+- Declining shows alice "Call declined".
+- Her conversation records "Voice call declined" and his "Declined voice call".
+- While bob's own call rings or runs, his client turns hers away for him: she sees "They're on another call" and her conversation records "Voice call, busy".
+
+### US-203 — A call nobody answers stops ringing
+
+As bob, I want a call I didn't pick up to stop ringing on its own, so that a call alice gave up on doesn't keep ringing.
+
+Acceptance:
+
+- Alice hanging up while it rings stops bob's ringing.
+- A call nobody answers for 30 seconds shows her "No answer" and stops his ringing.
+- Each of those calls reads "Voice call, no answer" for her and "Missed voice call" for him.
+
+### US-204 — A muted conversation or person doesn't ring
+
+As bob, I want calls from a conversation or person I muted not to ring, so that muting someone silences their calls too.
+
+Acceptance:
+
+- With his conversation with alice muted, her call never rings, and it reads "Missed voice call" there.
+- With alice on his mute list, her call doesn't ring either.
+
+### US-205 — A call from a stranger doesn't ring
+
+As bob, I want calls from people whose messages wait in Requests not to ring, so that a stranger can't ring me.
+
+Acceptance:
+
+- A call from someone whose conversation is under Requests doesn't ring and reads "Missed voice call".
+- No busy reply goes back, so the caller's call runs out with "No answer" as though he were away.
+
+### US-206 — A call rings with message alerts off
+
+As bob, I want to know whether calls ring after I turn message alerts off.
+
+Acceptance:
+
+- With alerts disabled from the chat menu, a call from someone he follows still rings. Decision D2 is open, so this records today's behavior.
+
+### US-207 — Answer or decline on one of two devices
+
+As bob signed in on a phone and a laptop, I want a call to ring on both and stop on both, so that I can pick it up on either.
+
+Acceptance:
+
+- Both devices ring.
+- Accepting on one connects the call and shows "Answered on another device" on the other.
+- Declining on one shows "Call declined" on the other and on alice's.
+
+### US-208 — Answer a video call without a camera
+
+As bob, I want to answer a video call when my camera can't be used, so that we can still talk.
+
+Acceptance:
+
+- Accepting a video call while the camera fails answers it with the camera off, and both sides show a running timer (finding DMC-1: today the call fails).
+
+### US-209 — A call that can't connect says so on both sides
+
+As alice, I want to be told when a call couldn't connect, so that I don't think bob hung up on me.
+
+Acceptance:
+
+- When a call is answered but no connection forms, both sides show "The call couldn't connect" after 30 seconds, rather than the side whose timer runs out second showing "Call ended" (finding DMC-5).
+
 ## Articles & threads
 
 ### US-037 — Write and publish an article
@@ -747,6 +967,76 @@ Acceptance:
 - The page carries the article's title, body and comments, and no prompt to
   join a space.
 - An article on a space alice has joined still opens inside that space.
+
+### US-160 — Edit an article you wrote
+
+As alice, I want to change an article after publishing it, so that I can fix it
+without losing where and when it went out.
+
+Acceptance:
+
+- "Edit Article" in the menu beside the title opens the form filled with the
+  article's title, teaser and body.
+- Publishing an edit keeps the article's identifier, room, publication date,
+  title, teaser, cover and topics, and reads a hashtag in the new text into its
+  topics.
+- Clearing the teaser and removing the cover takes both off the article.
+
+### US-161 — Edit an article another client wrote
+
+As alice, I want an edit to leave alone what my other client put on an article,
+so that a sensitive article keeps its warning.
+
+Acceptance:
+
+- Publishing an edit, even with no change, keeps the article's content warning,
+  zap splits, alt text, client, labels and event references.
+
+### US-162 — Keep a room's article in its room
+
+As alice, I want the network's article page to open only articles outside a
+room, so that a room's article is never read or edited away from its members.
+
+Acceptance:
+
+- An article outside any room opens on its network page, and its "Edit Article"
+  opens the network edit form filled with its title.
+- A room's article opened by its network address, or at that address's edit
+  page, shows "Failed to load article." even though the relay sent it.
+
+### US-163 — Italicize a mention in an article
+
+As alice, I want to put a mention in italics, so that readers see it emphasized
+rather than wrapped in underscores.
+
+Acceptance:
+
+- Selecting a mention and pressing Italic publishes it wrapped in underscores
+  with nothing between them and the mention, and readers see it in italics.
+
+### US-164 — Add several images to an article at once
+
+As alice, I want to pick several images in one go, so that a photo set doesn't
+take one trip to the file picker each.
+
+Acceptance:
+
+- Two images picked together from "Add an image" are published with an imeta
+  tag each and shown in the article.
+- Editing the article shows both as image cards, and publishing the edit keeps
+  both imeta tags.
+
+### US-168 — Go back from an article on a phone
+
+As alice, I want a back arrow on an article on my phone, so that I can leave it
+without a hardware back button.
+
+Acceptance:
+
+- The back arrow above an article opened from the articles list returns to the
+  list.
+- Opened from a link with no history behind it, the back arrow still leaves the
+  article for a page of the app.
 
 ### US-154 — Review the spaces and rooms that differ from your defaults
 
@@ -875,6 +1165,22 @@ Acceptance:
   voting controls.
 - Counts and progress bars still render from the votes already cast.
 - No radio or checkbox inputs appear on its options.
+
+### US-173 — Vote on a poll where it is listed
+
+As alice, I want to vote on a poll wherever I come across it, so that voting
+never takes me away from the list or feed I am reading.
+
+Acceptance:
+
+- In a space's Polls list, tapping an option's radio or its label casts the
+  vote, and tapping its vote count or progress bar neither reloads the page nor
+  leaves the list.
+- In the Network tab, voting on a follow's poll casts the vote without opening
+  the poll, and two boxes ticked together on a multiple-choice poll go out as one
+  response.
+- With the poll opened over the Network tab, the option voted for in it stays
+  checked there and on the card underneath.
 
 ### US-050 — Create a funding goal and track its progress
 
@@ -1230,6 +1536,18 @@ Acceptance:
 - A quote whose event has to be fetched opens that event once it arrives.
 - Clicking the label of a quoted thread opens that thread's page.
 
+### US-174 — Go back from a quote to the note that quoted it
+
+As alice, I want Back to return to the note I opened a quote from, so that
+following a quote never loses my place.
+
+Acceptance:
+
+- Tapping a quote inside an open note opens the quoted note, and Back returns
+  to the note that quoted it.
+- The same holds for a quote that had not loaded when it was tapped and opens
+  once it arrives.
+
 ### US-066 — See distinctive inline tokens
 
 As alice, I want hashtags, mentions, emoji, code, and addresses to look
@@ -1258,6 +1576,42 @@ Acceptance:
 - Tapping the chip copies the full string and shows a "Copied to clipboard!"
   toast.
 - A cashu token renders and copies the same way.
+
+### US-165 — Read an article whose links try to run script
+
+As alice, I want an article's links and images to be safe to click and load, so
+that reading one can't run its author's code.
+
+Acceptance:
+
+- Links and images whose url is `javascript:`, `data:text/html`, an svg `data:`
+  url, or a scheme split by an encoded tab render without an href or src.
+- `<script>` and `<img onerror>` in the text never become elements, and no
+  alert fires.
+- An https link, an https image and a `nostr:` link beside them keep working,
+  the `nostr:` one as a link inside the app.
+
+### US-166 — Read an article crossposted with raw HTML
+
+As alice, I want an article written as HTML on a blog to read as prose, so that
+markup meant for another site doesn't show.
+
+Acceptance:
+
+- HTML comments, block tags such as `<div align="center">`, and inline
+  `<a href>` and `<img src>` don't show as literal markup, and the text inside
+  them reads as prose.
+
+### US-167 — Read an article that fails to render
+
+As alice, I want an article that can't be drawn to still show its text, so that
+one bad reference doesn't blank the page.
+
+Acceptance:
+
+- An article whose content throws while it is drawn, such as an image link
+  whose file name has a broken percent escape, shows its raw text in place of
+  the markdown.
 
 ## Message delivery & reliability
 
@@ -1517,6 +1871,36 @@ Acceptance:
 - His profile then says "You have muted this person." where his notes were.
 - Removing his badge and saving makes his notes display normally again.
 
+### US-170 — Mute words in what the network shows
+
+As alice, I want to mute words, so that public posts about things I don't want
+to read stay out of my network feed.
+
+Acceptance:
+
+- Under Settings › Content, a word entered into Muted Words becomes a removable
+  badge, and Save Changes keeps it across a reload, including a word still being
+  typed when Save is pressed.
+- A follow's note holding a muted word as a whole word, in any case or
+  alphabet, is left out of the Network tab: muting "ass" leaves out "you ASS!"
+  and keeps "first class all the way", and muting "кот" leaves out "мой кот
+  спит" and keeps "смотри, котик".
+- A room message holding a muted word shows as usual.
+
+### US-171 — Mute people by a word in their name
+
+As alice, I want a muted word to catch the names people go by, so that an
+account calling itself a giveaway is muted whatever it posts.
+
+Acceptance:
+
+- A follow whose display name holds a muted word has his notes left out of the
+  Network tab when his profile is already loaded.
+- When his name only arrives after his note is drawn, the card turns into "This
+  person's name contains a word you muted." in place.
+- The domain of a NIP-05 address is not part of the name, so muting "primal"
+  leaves a follow named "Dave Diver" at `dave@primal.net` in the feed.
+
 ## Settings & preferences
 
 ### US-084 — Block a relay you never want used
@@ -1630,6 +2014,23 @@ Acceptance:
   shows an error and does not save.
 - The last remaining preset cannot be removed, and saved amounts persist across
   a reload.
+
+### US-188 — Set my defaults with every alert channel off
+
+As alice, I want to set my default levels with push, sound and badge all off, so that I still choose which rooms show unread dots.
+
+Acceptance:
+
+- With every alert channel off, the defaults card on Settings › Alerts can still be changed, since its levels also decide the unread dots. This replaces US-086's greyed-out card if finding NTF-8 is accepted.
+
+### US-189 — Leave a space and join it again at my default level
+
+As alice, I want leaving a space to forget how I had it set, so that joining it again starts from my defaults.
+
+Acceptance:
+
+- Leaving a space removes its own setting and its rooms' settings from the overrides on Settings › Alerts.
+- Joining it again offers the default level in the join dialog, and joining at the default brings none of the old settings back.
 
 ## Admin, moderation & hosting
 
@@ -2090,6 +2491,19 @@ Acceptance:
   and counted under both. A mute drops none of them, since a muted person's
   answer still brings the note it named.
 
+### US-172 — Keep a muted person's answers off the network and home
+
+As alice, I want what a muted person answers to stay off my screen, so that
+muting someone quiets the conversations they join as well as their own posts.
+
+Acceptance:
+
+- A muted follow's reply to a stranger's note leaves that note out of the
+  Network tab, while an unmuted follow's reply to the same stranger still brings
+  their note in.
+- A muted person's zap on alice's note puts no "zapped this" in her activity
+  stream, while an unmuted person's reaction to the same note still shows.
+
 ### US-133 — Keep the search relays that work
 
 As alice, I want the search health check to leave alone the relays that do
@@ -2237,6 +2651,35 @@ Acceptance:
 - A search above the list keeps the bookmarks whose text matches, and hides every
   folder left with nothing in it.
 - Removing a bookmark from the page empties the folder it was in.
+
+### US-185 — Hear about each room at the level it resolves to
+
+As alice, I want a room's level to beat its space's and a space's to beat my default, so that I can quiet the places I don't care about and keep the ones I do.
+
+Acceptance:
+
+- Under a Mentions default, a plain message raises no notification and a message that tags alice does.
+- A room set to All under a Mentions default, and a room set to All in a Badges only space, notify for every message.
+- A space at Badges only notifies for nothing, mentions included, and keeps its rooms' unread dots.
+- A space at Off notifies for nothing and puts no dot on the rail.
+
+### US-186 — Save a room's notifications
+
+As alice, I want the Notifications dialog to write only what I changed, so that saving costs nothing when nothing changed and a room follows its space unless I set it apart.
+
+Acceptance:
+
+- Saving the dialog with nothing changed closes it without writing the settings.
+- A room set to the level its space already has keeps no setting of its own, so it follows the space when the space changes again (decision D7).
+
+### US-187 — Save a notification level again after it failed
+
+As alice, I want a save that no relay took to stay failed until one does, so that I am never left believing a level is saved when it isn't.
+
+Acceptance:
+
+- When every relay refuses the settings, the Notifications dialog stays open and says "Your changes weren't saved".
+- Saving again sends the change again and reports the refusal again, rather than closing as though it were saved.
 
 ## Out of scope
 
