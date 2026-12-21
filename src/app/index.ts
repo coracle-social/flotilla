@@ -1,4 +1,5 @@
 import {registerAuth} from "@app/core/auth"
+import {registerDufflepud} from "@app/core/dufflepud"
 import {registerIngest} from "@app/core/ingest"
 import {registerNotify} from "@app/core/notify"
 import {registerRelays} from "@app/core/relays"
@@ -34,6 +35,7 @@ export const registerAll = () => {
     registerRelays()
     registerNotify()
     registerSettings()
+    registerDufflepud()
     registerUser()
     registerBookmarks()
     registerMessages()

@@ -1,10 +1,9 @@
 <script module lang="ts">
   import {postJson, simpleCache} from "@welshman/lib"
-  import {dufflepud} from "@app/core/env"
 
-  // Cache previews by url so the same link isn't re-fetched across renders/instances.
-  const loadPreview = simpleCache(async ([url]: [string]) => {
-    const json = await postJson(dufflepud("link/preview"), {url})
+  // Cache previews by server and url so the same link isn't re-fetched across renders/instances.
+  const loadPreview = simpleCache(async ([dufflepudUrl, url]: [string, string]) => {
+    const json = await postJson(`${dufflepudUrl}/link/preview`, {url})
 
     if (!json?.title && !json?.image) {
       throw new Error("Failed to load link preview")
@@ -33,6 +32,7 @@
   import ContentLinkBlockImage from "@app/components/ContentLinkBlockImage.svelte"
   import ContentLinkFile from "@app/components/ContentLinkFile.svelte"
   import {pushModal} from "@app/navigation/dialogs"
+  import {dufflepudUrl} from "@app/core/dufflepud"
   import {PLATFORM_URL, THUMBNAIL_URL} from "@app/core/env"
   import {isRoomId} from "@app/areas/spaces/rooms"
 
@@ -114,8 +114,8 @@
   </Link>
 {:else if fileType}
   <ContentLinkFile {url} {event} />
-{:else}
-  {#await loadPreview(url)}
+{:else if $dufflepudUrl}
+  {#await loadPreview($dufflepudUrl, url)}
     <Link {external} {href} class="my-2 block max-w-xl">
       <div
         class="border border-solid flex flex-col overflow-hidden leading-normal rounded-2xl border-line">
@@ -147,4 +147,6 @@
   {:catch}
     <ContentLinkUrl {url} class="link-content whitespace-normal wrap-anywhere" />
   {/await}
+{:else}
+  <ContentLinkUrl {url} class="link-content whitespace-normal wrap-anywhere" />
 {/if}

@@ -99,6 +99,8 @@ concepts (`conversation.css`, `room.css`, `role-badge.css`, `space-menu.css`), w
 - `domain.ts`: the `reader`/`writer`/`command` shortcuts
 - `session.ts`: the `session` store, `login`, restoring the saved session at boot, `logout`, and
   `registerLogoutHandler`
+- `dufflepud.ts`: `dufflepudUrl`, the server the user chose, or empty when it's off, and the app
+  policy that keeps it and welshman's `config.dufflepudUrl` in step with the settings
 - `ingest.ts`: what the app accepts from a relay. It checks signatures, lets a relay in
   `trusted_relays` strip them, and holds back unsigned events from any other in
   `relaysPendingTrust` until the user decides
@@ -209,7 +211,7 @@ Lib code takes app state as options only when that makes it reusable. The push a
 - `audio/`: `recorder.ts` (recording from the microphone), `devices.ts` (device lists and a live
   input level), `codec.ts` (decoding to mono samples at a model's rate, and WAV encoding),
   `playback.ts` (keeping Android awake while media plays), and `voice.ts` with `providers/` (the
-  voice provider contract, `resolveVoiceProvider`, and the on-device and OpenRouter providers,
+  voice provider contract, `resolveVoiceProvider`, and the on-device and OpenAI-compatible API providers,
   configured with options). Speech to text takes a `File`, and text to speech returns one
 - `push/permission.ts`: the push permission states and the message for each
 - `stt/`: the on-device stt model (Whistle over a wasm engine, run in a worker), its download and

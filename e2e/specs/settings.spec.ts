@@ -1,8 +1,10 @@
 import {MINUTE} from "@welshman/lib"
 import type {Page} from "@playwright/test"
 import {
+  DUFFLEPUD_ORIGIN,
   dialog,
   expect,
+  mockDufflepud,
   openRoomDetail,
   relayCard,
   roomPath,
@@ -228,6 +230,40 @@ test("US-089 configure privacy preferences", async ({seed, as}) => {
 
   await expect(settingToggle(page, "Authenticate with unknown relays?")).toBeChecked()
   await expect(settingToggle(page, "Report usage?")).not.toBeChecked()
+})
+
+test("US-089 use another Dufflepud server", async ({seed, as}) => {
+  await seed(({relay, user}) => {
+    const space = relay("space")
+
+    space.room("general", {name: "General"})
+    space.join(user.alice, "general")
+
+    space.relayList(user.alice)
+  })
+
+  const page = await as(users.alice, "/settings/privacy")
+  const custom = "https://dufflepud.test"
+  const requests: string[] = []
+
+  await mockDufflepud(page.context(), {}, custom)
+
+  page.on("request", request => requests.push(request.url()))
+
+  await page.getByRole("textbox", {name: "Dufflepud server"}).fill(`${custom}/`)
+  await page.getByRole("button", {name: "Save Changes"}).click()
+
+  await expect(page.getByRole("alert")).toContainText("Your settings have been saved!")
+  await expect.poll(() => requests).toContain(`${custom}/kv/checked`)
+
+  await waitForToastToClear(page)
+
+  requests.length = 0
+  await page.reload()
+
+  await expect(page.getByRole("textbox", {name: "Dufflepud server"})).toHaveValue(custom)
+  await expect.poll(() => requests).toContain(`${custom}/kv/checked`)
+  expect(requests.filter(url => url.startsWith(DUFFLEPUD_ORIGIN))).toEqual([])
 })
 
 test("US-090 change the app's appearance", async ({seed, as}) => {

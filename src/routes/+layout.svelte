@@ -31,6 +31,7 @@
   import {restoreSession, syncLogout} from "@app/core/session"
   import {wallet} from "@app/tools/wallet"
   import {EventDatabase} from "@app/core/database"
+  import {dufflepudUrl} from "@app/core/dufflepud"
   import {device} from "@app/core/device"
   import {forceHealthChecks} from "@app/areas/home/healthChecks"
   import {setupShareIntents} from "@app/components/flows/share"
@@ -104,6 +105,9 @@
 
   const unsubscribe = lib.call(async () => {
     const unsubscribers: Unsubscriber[] = []
+
+    // Building the app reads this
+    await dufflepudUrl.ready
 
     // Attach the user before anything reads or decrypts on their behalf
     unsubscribers.push(await restoreSession())

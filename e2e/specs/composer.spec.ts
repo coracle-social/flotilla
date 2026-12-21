@@ -16,7 +16,7 @@ import {
   makeTestUser,
   messageActions,
   mockBlossom,
-  mockOpenRouterStt,
+  mockTranscriptions,
   roomLink,
   roomPath,
   sendButton,
@@ -454,7 +454,7 @@ test("US-125 dictate a message", async ({seed, as}) => {
 
   const {url} = scenario.space("space")
   const alice = await as(users.alice, roomPath(url, "general"))
-  const transcription = await mockOpenRouterStt(alice.context(), "the tide turns at six")
+  const transcription = await mockTranscriptions(alice.context(), "the tide turns at six")
 
   // Recording asks for nothing. The first transcript offers the speech model, since no provider is set up.
   const recorder = await record(alice)
@@ -467,9 +467,9 @@ test("US-125 dictate a message", async ({seed, as}) => {
   // Nothing would leave the device yet, so the offer comes without a warning, over the recorder.
   await expect(offer).toHaveCount(1)
   await expect(recorder).toHaveCount(1)
-  await offer.getByRole("button", {name: "Use OpenRouter instead"}).click()
+  await offer.getByRole("button", {name: "Use an online service instead"}).click()
 
-  // Turning the model down swaps the offer for the OpenRouter prompt, still over the recorder.
+  // Turning the model down swaps the offer for the speech service prompt, still over the recorder.
   await expect(offer).toHaveCount(0)
   await expect(enable).toHaveCount(1)
   await expect(recorder).toHaveCount(1)
@@ -480,14 +480,15 @@ test("US-125 dictate a message", async ({seed, as}) => {
   await expect(enable).toHaveCount(0)
   await expect(recorder.locator("audio")).toBeVisible()
   await recorder.getByRole("button", {name: "Transcribe"}).click()
-  await offer.getByRole("button", {name: "Use OpenRouter instead"}).click()
+  await offer.getByRole("button", {name: "Use an online service instead"}).click()
 
-  await enable.locator('input[name="flotilla-openrouter-key"]').fill("sk-or-test")
+  await enable.getByLabel("Speech service").selectOption({label: "OpenRouter"})
+  await enable.getByLabel("API key").fill("sk-or-test")
   await enable.getByRole("button", {name: "Enable voice input"}).click()
 
   await expect(alice.getByRole("alert")).toContainText("Voice input is ready to use!")
 
-  // With a key saved the recording would go to OpenRouter, so it warns before sending it.
+  // With a service saved the recording would go to OpenRouter, so it warns before sending it.
   const warning = dialog(alice, "Send recordings to OpenRouter?")
 
   await expect(warning).toHaveCount(1)
@@ -497,7 +498,7 @@ test("US-125 dictate a message", async ({seed, as}) => {
   // The recording is still waiting behind those prompts, so continuing spends it.
   await expect(composer(alice)).toHaveValue(/the tide turns at six/)
 
-  // OpenRouter picks its decoder off the extension, so the upload has to name the format.
+  // A service can pick its decoder off the extension, so the upload has to name the format.
   expect(transcription.uploads).toEqual([expect.stringMatching(/^dictation\.\w+$/)])
 
   await composer(alice).press("Enter")

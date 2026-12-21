@@ -1,16 +1,16 @@
 import {sttModel} from "@lib/stt/models"
 import type {VoiceProviders} from "@lib/audio/voice"
+import {makeApiProvider} from "@lib/audio/providers/api"
 import {makeLocalProvider} from "@lib/audio/providers/local"
-import {makeOpenRouterProvider} from "@lib/audio/providers/openrouter"
 import {ENABLE_LOCAL_STT} from "@app/core/env"
-import {getSetting} from "@app/core/settings"
+import {getVoiceApi, userVoiceService} from "@app/tools/audio/service"
 
 const local = makeLocalProvider({
-  declinedMessage: `This device reads ${sttModel.languages}. Add an OpenRouter key in Content Settings to transcribe anything else.`,
+  declinedMessage: `This device reads ${sttModel.languages}. Set up a speech service in Content Settings to transcribe anything else.`,
 })
 
-const openrouter = makeOpenRouterProvider({getKey: () => getSetting("openrouter_key")})
+const api = makeApiProvider({getApi: () => getVoiceApi(userVoiceService.get())})
 
 export const voiceProviders: VoiceProviders = ENABLE_LOCAL_STT
-  ? {runOrder: [local, openrouter], setupOrder: [local, openrouter]}
-  : {runOrder: [openrouter], setupOrder: [openrouter]}
+  ? {runOrder: [local, api], setupOrder: [local, api]}
+  : {runOrder: [api], setupOrder: [api]}

@@ -5,6 +5,7 @@
   import ForbiddenCircle from "@assets/icons/forbidden-circle.svg?dataurl"
   import {preventDefault} from "@lib/html"
   import {createForm} from "@lib/form"
+  import Field from "@lib/components/Field.svelte"
   import FieldInline from "@lib/components/FieldInline.svelte"
   import ToggleInput from "@lib/components/ToggleInput.svelte"
   import Icon from "@lib/components/Icon.svelte"
@@ -17,13 +18,14 @@
   import {blockedRelayLists} from "@app/core/plugins"
   import {pushModal} from "@app/navigation/dialogs"
   import {pushToast} from "@app/navigation/toast"
-  import {PLATFORM_NAME, HIDE_NOSTR} from "@app/core/env"
+  import {normalizeDufflepudUrl} from "@app/core/dufflepud"
+  import {DUFFLEPUD_URL, PLATFORM_NAME, HIDE_NOSTR} from "@app/core/env"
   import {analyticsAvailable} from "@app/shell/analytics"
   import {sendLogs} from "@app/core/logger"
   import {RelayAuthMode, deriveSettings, updateSettings} from "@app/core/settings"
   import {trackSubmit} from "@app/components/flows/submit"
 
-  const savedSettings = deriveSettings(["relay_auth", "report_usage"])
+  const savedSettings = deriveSettings(["relay_auth", "report_usage", "dufflepud_url"])
 
   const reset = () => {
     settings.set({...$savedSettings})
@@ -47,6 +49,10 @@
     $settings.relay_auth = checked ? RelayAuthMode.Aggressive : RelayAuthMode.Conservative
   }
 
+  const useDefaultDufflepud = () => {
+    $settings.dufflepud_url = DUFFLEPUD_URL
+  }
+
   const showBlockedRelays = () =>
     pushModal(RelayList, {
       title: "Blocked Relays",
@@ -59,7 +65,10 @@
   const {loading, submit: save} = trackSubmit(
     () => "Failed to save your settings.",
     async () => {
-      const values = $settings
+      const values = {...$settings, dufflepud_url: normalizeDufflepudUrl($settings.dufflepud_url)}
+
+      $settings = values
+
       const publication = await updateSettings(() => values)
       const error = await publication?.getFatalError()
 
@@ -128,6 +137,35 @@
           {/snippet}
         </FieldInline>
       {/if}
+      <Field>
+        {#snippet label()}
+          <p>Dufflepud server</p>
+        {/snippet}
+        {#snippet secondary()}
+          {#if $settings.dufflepud_url !== DUFFLEPUD_URL}
+            <Button class="button button-neutral button-xs" onclick={useDefaultDufflepud}>
+              Use default
+            </Button>
+          {/if}
+        {/snippet}
+        {#snippet input()}
+          <input
+            bind:value={$settings.dufflepud_url}
+            class="input w-full"
+            type="text"
+            inputmode="url"
+            autocapitalize="off"
+            autocomplete="off"
+            spellcheck="false"
+            aria-label="Dufflepud server"
+            placeholder="https://" />
+        {/snippet}
+        {#snippet info()}
+          {PLATFORM_NAME} uses this server for link previews, map tiles, location search, syncing what
+          you've read between your devices, and looking up Nostr and lightning addresses. Leave it blank
+          to turn these off. Addresses are then looked up directly from each site.
+        {/snippet}
+      </Field>
       <FieldInline>
         {#snippet label()}
           <p>Something went wrong?</p>

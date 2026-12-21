@@ -51,7 +51,8 @@ MaintainerNotes: |-
   with the distribution key, at Binaries.
 
   The Reports tab entries for the microphone and the camera are expected: voice rooms,
-  calls and voice notes need them.
+  calls and voice notes need them. FOREGROUND_SERVICE_MICROPHONE, new since 1.16.0, keeps a
+  call running while the app is in the background.
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^[0-9]+\.[0-9]+\.[0-9]+$

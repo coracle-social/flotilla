@@ -5,7 +5,9 @@ Firebase, Google Services, Plausible, and the ACINQ native secp256k1 library.
 Welshman's optional `nostr-wasm` accelerator uses its pure JavaScript verifier.
 The normal Play/Zapstore build is unchanged.
 
-The build sets `VITE_ENABLE_LOCAL_STT=false`, which removes on-device dictation, since its speech engine is a prebuilt wasm downloaded from Hugging Face. Dictation still works with an OpenRouter key.
+The build sets `VITE_ENABLE_LOCAL_STT=false`, which turns off on-device dictation, since its speech engine is a prebuilt wasm downloaded from Hugging Face. Preparation also replaces `src/lib/stt` and its download dialog with the stubs in `fdroid/overlay`, so the engine's code and urls aren't in the app. Dictation and read-aloud still work with a speech service the user adds.
+
+The build also sets an empty `VITE_PLATFORM_TERMS`, so the landing dialog links the privacy policy without asking for consent to terms, which F-Droid objects to.
 
 Background notifications use `AndroidPushFallbackWorker`: WorkManager polls the
 configured relays about every 15 minutes and posts local notifications. Android
@@ -87,7 +89,7 @@ marker, and the fastlane listing. Most of it is informational. What we have had 
   of `libjnidispatch.so`.
 - `Cleartext Traffic Permitted` is settled by `android:usesCleartextTraffic="false"`, which costs
   `ws://` relays and `http://` blossom servers.
-- The microphone and camera permissions, and the missing JDK, are explained in the recipe's
+- The microphone and camera permissions, the microphone foreground service, and the missing JDK, are explained in the recipe's
   `MaintainerNotes`. The recipe installs no JDK because the buildserver image's
   `default-jdk-headless` is openjdk-21, which Capacitor needs. fdroiddata's CI installs JDK 21 on
   the runner before `fdroid build`, so a green pipeline never shows whether the recipe needs one.
@@ -96,4 +98,6 @@ Findings belong to the version the recipe builds, so a fix in the app clears the
 recipe points at a tag that contains it.
 
 The initial `fdroiddata` submission must still review scanner exceptions for FLOSS
-build tools and optional OpenRouter use for a possible `NonFreeNet` declaration.
+build tools and the optional speech services for a possible `NonFreeNet` declaration. The
+listing's `full_description.txt` names the services the app contacts, so a change to those goes
+there too.

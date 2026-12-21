@@ -1,6 +1,6 @@
 import type {VoiceProvider, VoiceTask} from "@lib/audio/voice"
 import LocalSttEnable from "@app/components/LocalSttEnable.svelte"
-import OpenRouterEnable from "@app/components/OpenRouterEnable.svelte"
+import VoiceServiceEnable from "@app/components/VoiceServiceEnable.svelte"
 import VoiceWarning from "@app/components/VoiceWarning.svelte"
 import {pushModal} from "@app/navigation/dialogs"
 import {getVoiceWarning} from "@app/tools/audio/warning"
@@ -11,11 +11,12 @@ export const setupVoice = (task: VoiceTask, provider: VoiceProvider, {nested = f
     const onReady = () => resolve(true)
     const onCancel = () => resolve(false)
 
-    const enableOpenRouter = () => {
+    const enableService = () => {
       if (task === "stt") {
         pushModal(
-          OpenRouterEnable,
+          VoiceServiceEnable,
           {
+            task,
             feature: "Voice input",
             subtitle: "Say what you want to write and have it typed for you.",
             onReady,
@@ -25,8 +26,9 @@ export const setupVoice = (task: VoiceTask, provider: VoiceProvider, {nested = f
         )
       } else {
         pushModal(
-          OpenRouterEnable,
+          VoiceServiceEnable,
           {
+            task,
             feature: "Read out loud",
             subtitle: "Have a message read to you instead of reading it yourself.",
             onReady,
@@ -38,13 +40,13 @@ export const setupVoice = (task: VoiceTask, provider: VoiceProvider, {nested = f
     }
 
     if (provider.name === "local") {
-      pushModal(LocalSttEnable, {onReady, onCancel, onUseOpenRouter: enableOpenRouter}, {nested})
+      pushModal(LocalSttEnable, {onReady, onCancel, onUseService: enableService}, {nested})
     } else {
-      enableOpenRouter()
+      enableService()
     }
   })
 
-// Warns once per task, before the user's words first go off the device.
+// Warns once per task and service, before the user's words first go off the device.
 export const confirmVoiceWarning = async ({
   task,
   nested = false,

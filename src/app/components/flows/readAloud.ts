@@ -16,7 +16,7 @@ const read = async (event: TrustedEvent) => {
     const setup = await readAloud({id: event.id, title}, renderEventAsText(event))
 
     if (setup && (await setupVoice("tts", setup))) {
-      await read(event)
+      await readEventAloud(event)
     }
   } catch (error) {
     console.error(error)

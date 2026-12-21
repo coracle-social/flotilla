@@ -525,7 +525,7 @@ without looking at the screen.
 
 Acceptance:
 
-- "Read Out Loud" with no OpenRouter key saved asks for one, the same prompt
+- "Read Out Loud" with no speech service set up asks for one, the same prompt
   dictation uses, and saving it reads the message that was asked for.
 - A player sits at the bottom of the app naming whose message is being read,
   and closing it stops a read whose audio is still in flight.
@@ -533,7 +533,7 @@ Acceptance:
 - The player starts on its own, pauses, scrubs, and closes, and closing it takes
   it away.
 - Read Out Loud is also in a direct message's menu, for text messages but not file messages.
-- The first Read Out Loud on a device warns that the message's text goes to OpenRouter, before any key prompt. Going back reads nothing, and continuing doesn't warn again.
+- The first Read Out Loud on a device warns that the message's text goes to the speech service, by name, once one is set up and before anything is sent. Going back reads nothing, and continuing doesn't warn again until the service changes.
 
 ### US-115 — Connect a wallet while sending a zap
 
@@ -779,12 +779,12 @@ Acceptance:
 
 ### US-184 — Read a message out loud from the phone's message sheet
 
-As alice on a phone, I want Read Out Loud in a message's sheet to work the first time, so that the OpenRouter warning doesn't vanish before I can answer it.
+As alice on a phone, I want Read Out Loud in a message's sheet to work the first time, so that the speech service prompt doesn't vanish before I can answer it.
 
 Acceptance:
 
-- Read Out Loud in a message's long-press sheet closes the sheet and opens "Send messages to OpenRouter?", which stays open.
-- Continuing with no key saved asks for one, and saving it reads the message.
+- Read Out Loud in a message's long-press sheet closes the sheet and opens "Enable read out loud?", which stays open.
+- Picking a service and saving its key warns that messages go to that service, and continuing reads the message.
 
 ### US-200 — Call someone from a conversation
 
@@ -1396,9 +1396,9 @@ Acceptance:
 
 - The dictation button opens a recording dialog, which records from the moment
   it opens and shows the microphone level while it runs.
-- Asking for a transcript with no provider set up offers to download the speech model, and "Use OpenRouter instead" opens the OpenRouter prompt that reading a message out loud uses. Recording and sending a voice note asks for nothing.
-- Both prompts sit over the dialog, and choosing OpenRouter swaps the offer for its prompt. Leaving that prompt returns to the dialog, with the recording still waiting.
-- The first transcript on a device that would send the recording to OpenRouter warns about it first, over the recorder. The speech model offer doesn't warn, since nothing has left the device yet, so the warning comes once an OpenRouter key is saved, before the recording is sent. Going back returns to the recorder with the recording still waiting, and continuing doesn't warn again.
+- Asking for a transcript with no provider set up offers to download the speech model, and "Use an online service instead" opens the speech service prompt that reading a message out loud uses. Recording and sending a voice note asks for nothing.
+- Both prompts sit over the dialog, and choosing an online service swaps the offer for its prompt. Leaving that prompt returns to the dialog, with the recording still waiting.
+- The first transcript on a device that would send the recording to a speech service warns about it first, over the recorder. The speech model offer doesn't warn, since nothing has left the device yet, so the warning comes once a service is set up, before the recording is sent. Going back returns to the recorder with the recording still waiting, and continuing doesn't warn again until the service changes.
 - The dialog stays open while a transcription is out, with the button that asked
   for it busy, rather than handing the wait to the composer.
 - A transcription that fails or comes back empty hands the recording back to
@@ -1418,12 +1418,12 @@ Acceptance:
 - Content Settings offers a dictation model to download, and shows how far the
   download has got.
 - With the model downloaded, dictation transcribes on the device and asks for no
-  OpenRouter key.
-- A recording the model cannot read goes to OpenRouter rather than being
+  speech service.
+- A recording the model cannot read goes to the speech service rather than being
   transcribed as something else.
-- With no OpenRouter key saved, it says which languages the device reads.
-- With the model downloaded and no OpenRouter key saved, dictation shows no privacy warning.
-- Removing the model hands dictation back to OpenRouter.
+- With no speech service set up, it says which languages the device reads.
+- With the model downloaded and no speech service set up, dictation shows no privacy warning.
+- Removing the model hands dictation back to the speech service.
 
 ### US-126 — Send a voice note
 
@@ -1973,6 +1973,8 @@ Acceptance:
 - Turning on "Authenticate with unknown relays" and saving persists across a
   reload.
 - Turning off "Report usage" and saving persists across a reload.
+- Saving another Dufflepud server moves the app to it, and the default server isn't contacted
+  again, including after a reload.
 - "Discard Changes" reverts unsaved toggles.
 - On a phone, "Save Changes" can be tapped rather than sitting under the mobile
   nav.

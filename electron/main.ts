@@ -133,12 +133,12 @@ createCapacitorElectronApp({
   csp: {
     // SvelteKit's meta CSP owns scripts; the platform default would block its hashed bootstrap.
     policy: "base-uri 'self'; object-src 'none'",
-    // Capawesome 0.1.1's dev policy, plus Flotilla's analytics origin, blob workers and map tiles.
+    // Capawesome 0.1.1's dev policy, plus Flotilla's analytics origin, blob workers and images from any host, since the user picks the server map tiles come from.
     devPolicy: [
       "default-src 'self'",
       "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://plausible.coracle.social",
       "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' data: blob: https://dufflepud.coracle.social",
+      "img-src 'self' data: blob: https: http:",
       "font-src 'self' data:",
       "media-src 'self' blob:",
       "connect-src 'self' https: wss: ws: http:",

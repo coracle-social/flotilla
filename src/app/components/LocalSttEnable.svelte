@@ -11,9 +11,10 @@
   import ModalFooter from "@lib/components/ModalFooter.svelte"
   import {popModal} from "@app/navigation/dialogs"
   import {pushToast} from "@app/navigation/toast"
+  import {canServeVoice, getVoiceServiceName, userVoiceService} from "@app/tools/audio/service"
 
-  type Props = {onReady?: () => void; onCancel?: () => void; onUseOpenRouter?: () => void}
-  const {onReady, onCancel, onUseOpenRouter}: Props = $props()
+  type Props = {onReady?: () => void; onCancel?: () => void; onUseService?: () => void}
+  const {onReady, onCancel, onUseService}: Props = $props()
   const controller = new AbortController()
 
   const megabytes = Math.round(sttModelBytes / 1024 / 1024)
@@ -37,10 +38,10 @@
     }
   }
 
-  const useOpenRouter = () => {
+  const useService = () => {
     pending = false
     popModal()
-    onUseOpenRouter?.()
+    onUseService?.()
   }
 
   let pending = true
@@ -65,18 +66,22 @@
     <p>
       Dictation can run on this device using Whistle (about {megabytes} MB), which reads {sttModel.languages}.
       Recordings it's confident in are transcribed without leaving this device. Any it isn't
-      confident in, such as one in another language, go to OpenRouter when an OpenRouter key is
-      saved.
+      confident in, such as one in another language,
+      {#if canServeVoice($userVoiceService, "stt")}
+        go to {getVoiceServiceName($userVoiceService)}.
+      {:else}
+        only go anywhere if you set up a speech service.
+      {/if}
     </p>
     <p>
       The model downloads once and is cached on this device. Downloads can be large; use Wi-Fi if
       needed.
     </p>
     <p>You can remove it again in Content Settings.</p>
-    {#if onUseOpenRouter && !loading}
+    {#if onUseService && !loading}
       <p>
-        Rather not download it? <Button class="link" onclick={useOpenRouter}
-          >Use OpenRouter instead</Button
+        Rather not download it? <Button class="link" onclick={useService}
+          >Use an online service instead</Button
         >.
       </p>
     {/if}

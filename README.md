@@ -38,7 +38,7 @@ Create an `.env.local` file to override any of the values in `.env`:
 - `VITE_PLATFORM_ACCENT` - A hex color for the app's accent color (used only for generated manifest, for more control create a custom theme file)
 - `VITE_PLATFORM_DESCRIPTION` - A description of the app
 - `VITE_PLATFORM_ABOUT` - URL to your marketing or about page
-- `VITE_PLATFORM_TERMS` - URL to your terms of service page
+- `VITE_PLATFORM_TERMS` - URL to your terms of service page. Leave it empty to link only the privacy policy on the landing dialog.
 - `VITE_PLATFORM_PRIVACY` - URL to your privacy policy page
 - `VITE_PLATFORM_LOGEE` - A hex pubkey which will receive logs users send from their privacy settings
 - `VITE_THEME` - The visual preset components are styled with: `clay`, `flat`, `navy`, or `nature`
@@ -317,18 +317,14 @@ docker run -d -p 3000:3000 flotilla
 
 Read Out Loud and dictation go through a provider. `src/lib/audio/providers` holds one adapter per provider, and `src/app/tools/audio/providers.ts` sets the order the app tries them in. A provider declares the tasks it can serve, so adding one is a file there and a line in that list.
 
-OpenRouter serves both tasks and needs an API key, which flotilla keeps in your
-encrypted settings and asks for the first time you use either feature. Content
-Settings holds that key too, so you can replace or clear it there. Speech is
-Kokoro-82M with the English `am_michael` voice; transcription is Whisper Large v3
-Turbo. Each use costs a fraction of a cent.
+The online provider talks to any server with OpenAI's `audio/speech` and `audio/transcriptions` endpoints. Flotilla asks for one the first time you use either feature, and Content Settings changes or removes it. The presets are in `src/app/tools/audio/service.ts`: OpenRouter serves both tasks, while OpenAI and Groq serve dictation only. A custom server takes a URL, a model for each task it serves, a voice, and a key if it needs one, and has to accept cross-origin requests. The choice is kept in your encrypted settings with the preset's URL and models copied in, so a change to a preset's defaults applies only once you pick it again.
 
 This device serves transcription only, since generating speech on a phone is slower than playing it. Content Settings downloads Whistle and removes it again, and a downloaded model keeps the recordings it's confident in on the device, transcribed where they were made. Sending a voice note still uploads the recording to your media server.
 
 Whistle reads English, German, French, Spanish, Italian, Dutch and Polish, and
 answers any other language as fluent nonsense in one of those. A transcript it is
 not confident in is therefore refused rather than used, and the recording goes to
-OpenRouter when a key is saved. With no key, dictation says which languages the
+your online service when one is set up. With none, dictation says which languages the
 device reads.
 
 That download is 17 MB from Hugging Face, the engine and the weights together,
@@ -342,7 +338,7 @@ recording can still be sent as a voice note.
 The model is a pinned revision of `Cactus-Compute/whistle`, run by the
 `Cactus-Compute/needle3` wasm engine, both Apache-2.0.
 
-Read Out Loud sends the message's text, with the names of the people it mentions and the hosts of its links, to OpenRouter on every platform, since nothing makes speech on the device. Dictation sends a recording to OpenRouter when no model is downloaded, when the model isn't confident in it and a key is saved, and always in the F-Droid build, which has no on-device model. The first time each feature would send something off the device, the app warns about it, in rooms and DMs alike. The warning is remembered per device and shows again after logging out. Dictation with a model and no key sends nothing, so it never warns.
+Read Out Loud sends the message's text, with the names of the people it mentions and the hosts of its links, to your online service on every platform, since nothing makes speech on the device. Dictation sends a recording to that service when no model is downloaded, when the model isn't confident in it, and always in the F-Droid build, which has no on-device model. The first time each feature would send something off the device, the app names the service and warns about it, in rooms and DMs alike. The warning is remembered per device and shows again after changing service or logging out. Dictation with a model and no service sends nothing, so it never warns.
 
 ## License
 

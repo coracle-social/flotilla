@@ -278,7 +278,7 @@ See `.env.template` for all options.
 **Capacitor Integration:**
 
 - Android: Full support, release builds via `pnpm release:local` (see README for the release flow)
-- F-Droid: before a build, `fdroid/prepare.mjs` copies the files in `fdroid/overlay/` over `src/app/shell/analytics.ts` and `src/app/tools/push/adapters/capacitor.ts`. `pnpm run check` doesn't type-check the overlays. A change that moves either target or changes its exports needs the same change in the overlay and in the script. To type-check an overlay, copy it over its target, run the check, and restore the original
+- F-Droid: before a build, `fdroid/prepare.mjs` copies the files in `fdroid/overlay/` over `src/app/shell/analytics.ts`, `src/app/tools/push/adapters/capacitor.ts`, `src/lib/stt/{index,models}.ts` and `src/app/components/LocalSttEnable.svelte`, and removes `src/lib/stt/worker.ts`. `pnpm run check` doesn't type-check the overlays. A change that moves a target or changes its exports needs the same change in the overlay and in the script. To type-check an overlay, copy it over its target, run the check, and restore the original
 - iOS: Full support (zaps disabled due to App Store policy)
 - PWA: Progressive Web App with service worker
 

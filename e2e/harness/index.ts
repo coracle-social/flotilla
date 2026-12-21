@@ -101,21 +101,21 @@ export {GIF, GIF_BASE64, WEBM, WEBP, attachFile, chooseFile, gifFile, heicFile} 
 export type {TestFile} from "./files"
 export {
   DEFAULT_BLOSSOM_ORIGIN,
+  DUFFLEPUD_ORIGIN,
   assertNoBlockedRequests,
   getHosting,
   mockBlossom,
   mockDufflepud,
-  mockGeocoding,
   mockLivekit,
-  mockOpenRouterStt,
-  mockOpenRouterTts,
+  mockTranscriptions,
+  mockSpeech,
 } from "./net/http"
 export type {
   DufflepudFixtures,
-  GeocodedPlace,
   HostingFixtures,
   HostingHandle,
   HostingRecord,
+  Place,
   Stt,
   Tts,
 } from "./net/http"

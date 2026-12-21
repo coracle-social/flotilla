@@ -20,6 +20,10 @@ await replace(
 
 await cp("fdroid/overlay/analytics.ts", "src/app/shell/analytics.ts")
 await cp("fdroid/overlay/capacitor.ts", "src/app/tools/push/adapters/capacitor.ts")
+await cp("fdroid/overlay/stt/index.ts", "src/lib/stt/index.ts")
+await cp("fdroid/overlay/stt/models.ts", "src/lib/stt/models.ts")
+await cp("fdroid/overlay/LocalSttEnable.svelte", "src/app/components/LocalSttEnable.svelte")
+await rm("src/lib/stt/worker.ts")
 await cp(
   "fdroid/overlay/FallbackSecp256k1Provider.kt",
   "android/app/src/main/java/social/flotilla/notifications/FallbackSecp256k1Provider.kt",

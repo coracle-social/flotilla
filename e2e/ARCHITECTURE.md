@@ -194,8 +194,9 @@ Grepping the repo for hostnames accounts for all of them, and there are only thr
 `href` in help text — nostr.com, nostrapps.com, nsec.app, nosta.me, nostr.how, github.com,
 fountain.fm, cal.com, figma.com, coracle.tools, gitea.coracle.social, nwc.getalby.com, and the
 `coracle.social` entity links `src/app/core/env.ts` builds — reachable only by clicking, and routed if
-clicked. Two are fetched: dufflepud, whose origin is the one service url hard-coded rather than read
-from `VITE_`, and the plausible tag in `src/app.html`. Both are mocked. The rest are in comments.
+clicked. Two are fetched: dufflepud, whose default origin is hard-coded rather than read from
+`VITE_` and which the user can change in the privacy settings, and the plausible tag in
+`src/app.html`. Both are mocked. The rest are in comments.
 Under `e2e` the only hostnames are the four service origins `net/http.ts` matches on, the virtual
 relays' own `.test` names, and the loopback address `relay/transport.ts` dials.
 

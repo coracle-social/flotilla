@@ -7,6 +7,7 @@
   import Spinner from "@lib/components/Spinner.svelte"
   import {displayPlace, placeGeohash, searchPlaces} from "@lib/location"
   import type {Place} from "@lib/location"
+  import {dufflepudUrl} from "@app/core/dufflepud"
 
   type Props = {
     location?: string
@@ -17,7 +18,7 @@
 
   const search = debounce(400, async (value: string) => {
     try {
-      const places = await searchPlaces(value)
+      const places = await searchPlaces($dufflepudUrl, value)
 
       if (value === term.trim()) {
         results = places
@@ -81,7 +82,7 @@
       <Icon size={4} icon={CloseCircle} />
     </Button>
   </div>
-{:else}
+{:else if $dufflepudUrl}
   <div class="flex flex-col gap-2">
     <label class="input flex w-full items-center gap-2">
       <Icon icon={MapPoint} />
@@ -108,4 +109,8 @@
       </ul>
     {/if}
   </div>
+{:else}
+  <p class="text-sm opacity-75">
+    Location search is off. To use it, add a Dufflepud server in your privacy settings.
+  </p>
 {/if}

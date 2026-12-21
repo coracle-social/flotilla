@@ -1,5 +1,6 @@
 <style>
   div {
+    mask-image: var(--icon);
     mask-repeat: no-repeat;
     mask-size: 100% 100%;
   }
@@ -20,6 +21,6 @@
 
 <div
   class="inline-block {restProps.class}"
-  style="mask-image: url({icon}); width: {px}px; height: {px}px; min-width: {px}px; min-height: {px}px; background-color: currentcolor; {restProps.style ??
+  style="--icon: url({icon}); width: {px}px; height: {px}px; min-width: {px}px; min-height: {px}px; background-color: currentcolor; {restProps.style ??
     ''}">
 </div>

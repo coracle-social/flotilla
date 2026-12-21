@@ -27,7 +27,7 @@ PascalCase. This is what the qualifiers mean, drawn from the ~320 components the
 | `Button` | a self-contained trigger | `ZapButton`, `DictationButton`, `RoomItemEmojiButton` |
 | `Name`, `Image`, `Icon`, `Link`, `Circle` | one identifier rendered | `RoomName`, `RelayIcon`, `ProfileLink`, `ProfileCircle` |
 | `Page` | the body of a route, when the page file delegates | `ProfilePage`, `ProfilePageNotes` |
-| `Enable` | a gate that sets a feature up before letting you in | `MessagesEnable`, `OpenRouterEnable` |
+| `Enable` | a gate that sets a feature up before letting you in | `MessagesEnable`, `VoiceServiceEnable` |
 
 Verbs also work as qualifiers where no noun fits: `SpaceJoin`, `SpaceExit`, `SpaceInvite`,
 `ProfileDelete`, `RoomSearch`.

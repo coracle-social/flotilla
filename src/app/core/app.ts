@@ -21,13 +21,7 @@ import {
   appPolicyWraps,
 } from "@welshman/app"
 import type {AppOptions, AppPolicy, PluginClass} from "@welshman/app"
-import {
-  DEFAULT_RELAYS,
-  DEFAULT_SEARCH_RELAYS,
-  DUFFLEPUD_URL,
-  INDEXER_RELAYS,
-  PLATFORM_RELAYS,
-} from "@app/core/env"
+import {DEFAULT_RELAYS, DEFAULT_SEARCH_RELAYS, INDEXER_RELAYS, PLATFORM_RELAYS} from "@app/core/env"
 
 // Flotilla's own policies depend on this module, so the first app is built after they push themselves in.
 export const appPolicies: AppPolicy[] = [
@@ -64,7 +58,6 @@ const makeApp = (user?: User, stores: AppStores = {}) => {
     user,
     ...stores,
     config: {
-      dufflepudUrl: DUFFLEPUD_URL,
       getDefaultRelays: always(DEFAULT_RELAYS),
       getIndexerRelays: always(INDEXER_RELAYS),
       // Search falls back to the defaults so it works before the user has a search relay list.

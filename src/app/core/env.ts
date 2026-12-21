@@ -91,5 +91,3 @@ export const HOSTING_RELAY_DOMAIN = env("VITE_HOSTING_RELAY_DOMAIN")
 export const DUFFLEPUD_URL = "https://dufflepud.coracle.social"
 
 export const THUMBNAIL_URL = env("VITE_THUMBNAIL_URL")
-
-export const dufflepud = (path: string) => DUFFLEPUD_URL + "/" + path

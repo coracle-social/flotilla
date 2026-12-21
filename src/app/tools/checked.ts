@@ -1,9 +1,10 @@
-import {get, writable} from "svelte/store"
+import {derived, get, writable} from "svelte/store"
 import {page} from "$app/stores"
 import {assoc, gt, int, now, parseJson, throttle, HOUR} from "@welshman/lib"
-import {synced, withGetter} from "@welshman/store"
+import {merged, synced, withGetter} from "@welshman/store"
 import {app} from "@app/core/app"
-import {dufflepud, DUFFLEPUD_URL} from "@app/core/env"
+import {dufflepudUrl} from "@app/core/dufflepud"
+import {Settings} from "@app/core/settings"
 import {getHttpAuthHeader} from "@app/core/signer"
 import {kv} from "@app/core/storage"
 import {registerLoginHandler} from "@app/core/session"
@@ -79,11 +80,12 @@ export const syncChecked = () => {
 }
 
 const CHECKED_KV_KEY = "checked"
-const getAuthHeader = () => getHttpAuthHeader(DUFFLEPUD_URL, int(23, HOUR))
 
-const pullCheckedRemote = async () => {
-  const authorization = await getAuthHeader()
-  const res = await fetch(dufflepud(`kv/${CHECKED_KV_KEY}`), {headers: {authorization}})
+const getAuthHeader = (url: string) => getHttpAuthHeader(url, int(23, HOUR))
+
+const pullCheckedRemote = async (url: string) => {
+  const authorization = await getAuthHeader(url)
+  const res = await fetch(`${url}/kv/${CHECKED_KV_KEY}`, {headers: {authorization}})
 
   if (!res.ok) {
     return
@@ -106,45 +108,62 @@ const pullCheckedRemote = async () => {
   })
 }
 
-const pushCheckedRemote = throttle(3000, async () => {
-  const authorization = await getAuthHeader()
+const pushCheckedRemote = throttle(3000, async (url: string) => {
+  // The user may have changed servers since the push was scheduled
+  if (url === dufflepudUrl.get()) {
+    const authorization = await getAuthHeader(url)
 
-  try {
-    await fetch(dufflepud(`kv/${CHECKED_KV_KEY}`), {
-      method: "POST",
-      headers: {authorization},
-      body: JSON.stringify(checked.get()),
-    })
-  } catch {
-    // pass
+    try {
+      await fetch(`${url}/kv/${CHECKED_KV_KEY}`, {
+        method: "POST",
+        headers: {authorization},
+        body: JSON.stringify(checked.get()),
+      })
+    } catch {
+      // pass
+    }
   }
 })
 
-export const syncCheckedRemote = () => {
-  let ready = false
+// The server this device has pulled from, which a push can then overwrite
+const pulledUrl = derived(
+  [app, dufflepudUrl],
+  ([$app, $dufflepudUrl], set: (url: string) => void) => {
+    let isCurrent = true
 
-  const unsubscribeUser = app.subscribe($app => {
-    ready = false
+    const pull = async (pubkey: string) => {
+      // A new login learns which server the user chose before contacting one
+      await $app.use(Settings).load(pubkey)
 
-    if ($app.user) {
-      pullCheckedRemote().then(() => {
-        ready = true
-        pushCheckedRemote()
+      if (isCurrent) {
+        await pullCheckedRemote($dufflepudUrl)
+      }
+
+      if (isCurrent) {
+        set($dufflepudUrl)
+      }
+    }
+
+    set("")
+
+    if ($app.user && $dufflepudUrl) {
+      pull($app.user.pubkey).catch(error => {
+        console.error("Failed to load what was read on other devices", error)
       })
     }
-  })
 
-  const unsubscribeChecked = checked.subscribe(() => {
-    if (ready && app.get().user?.pubkey) {
-      pushCheckedRemote()
+    return () => {
+      isCurrent = false
+    }
+  },
+)
+
+export const syncCheckedRemote = () =>
+  merged([pulledUrl, checked]).subscribe(([$pulledUrl]) => {
+    if ($pulledUrl) {
+      pushCheckedRemote($pulledUrl)
     }
   })
-
-  return () => {
-    unsubscribeUser()
-    unsubscribeChecked()
-  }
-}
 
 // A device that logs in would otherwise show everything the account ever received as unread.
 export const registerChecked = () => {

@@ -8,6 +8,7 @@
   import {pushModal} from "@app/navigation/dialogs"
   import {pushToast} from "@app/navigation/toast"
   import {trackSubmit} from "@app/components/flows/submit"
+  import {canServeVoice, getVoiceServiceName, userVoiceService} from "@app/tools/audio/service"
 
   const refresh = async () => {
     try {
@@ -50,11 +51,14 @@
   {#snippet info()}
     <p>
       {#if ready}
-        Recordings the model is confident in are transcribed on this device. Any it isn't confident
-        in go to OpenRouter when a key is saved.
+        Recordings the model is confident in are transcribed on this device.
       {:else}
-        Download a model to transcribe recordings on this device. Any it isn't confident in go to
-        OpenRouter when a key is saved.
+        Download a model to transcribe recordings on this device.
+      {/if}
+      {#if canServeVoice($userVoiceService, "stt")}
+        Any it isn't confident in go to {getVoiceServiceName($userVoiceService)}.
+      {:else}
+        Any it isn't confident in need a speech service.
       {/if}
     </p>
   {/snippet}

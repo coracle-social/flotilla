@@ -9,4 +9,5 @@ pnpm exec tsc --module esnext --moduleResolution bundler --target es2020 \
   .fdroid/signer/src/index.ts
 export VITE_BUILD_HASH=$(cat .fdroid/build-hash)
 export VITE_ENABLE_LOCAL_STT=false
+export VITE_PLATFORM_TERMS=
 source scripts/build/app.sh

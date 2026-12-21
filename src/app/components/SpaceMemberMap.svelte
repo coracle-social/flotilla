@@ -15,7 +15,7 @@
   import type {Maybe} from "@welshman/lib"
   import ProfileCircle from "@app/components/ProfileCircle.svelte"
   import ProfileDetail from "@app/components/ProfileDetail.svelte"
-  import {dufflepud} from "@app/core/env"
+  import {dufflepudUrl} from "@app/core/dufflepud"
   import {pushModal} from "@app/navigation/dialogs"
   import {activeTheme} from "@app/tools/theme"
 
@@ -56,9 +56,9 @@
   $effect(() => {
     let tile: Maybe<TileLayer>
 
-    if (leaflet && map) {
+    if (leaflet && map && $dufflepudUrl) {
       tile = leaflet
-        .tileLayer(dufflepud(`basemap/${basemap}/{z}/{x}/{y}.png`), {
+        .tileLayer(`${$dufflepudUrl}/basemap/${basemap}/{z}/{x}/{y}.png`, {
           maxZoom: 12,
           attribution:
             '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, &copy; <a href="https://carto.com/attribution/">CARTO</a>',
@@ -115,5 +115,10 @@
   })
 </script>
 
+{#if !$dufflepudUrl}
+  <p class="border-b border-line p-4 text-sm opacity-75">
+    The map background is off. To show it, add a Dufflepud server in your privacy settings.
+  </p>
+{/if}
 <!-- Leaflet's panes sit at z-index 400, which covers a modal without a stacking context here. -->
 <div bind:this={element} class="isolate min-h-96 flex-1 overflow-hidden"></div>

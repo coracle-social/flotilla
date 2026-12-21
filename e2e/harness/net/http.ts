@@ -9,7 +9,7 @@ import {requestHost} from "../relay/transport"
 import {makeContextStore} from "./context"
 
 // Mirrors the service urls in src/app/core/env.ts, which reads import.meta.env and pulls in Capacitor.
-const DUFFLEPUD_ORIGIN = "https://dufflepud.coracle.social"
+export const DUFFLEPUD_ORIGIN = "https://dufflepud.coracle.social"
 const PUSH_SERVER_ORIGIN = "https://nps.flotilla.social"
 export const HOSTING_ORIGIN = "https://api.hosting.coracle.social"
 
@@ -140,6 +140,16 @@ export const mockAnalytics = (context: BrowserContext) =>
     route.fulfill({contentType: "application/javascript", body: ""}),
   )
 
+// Mirrors Place in src/lib/location.ts.
+export type Place = {
+  type: "city" | "state" | "country"
+  name: string
+  state?: string
+  country?: string
+  latitude: number
+  longitude: number
+}
+
 export type DufflepudFixtures = {
   // The remote half of the read-state sync in src/app/features/checked.ts, keyed by path.
   checked?: Record<string, number>
@@ -148,11 +158,17 @@ export type DufflepudFixtures = {
   handles?: {handle: string; info?: Handle}[]
   // `lnurl` is hex here rather than bech32, which is the encoding dufflepud speaks.
   zappers?: {lnurl: string; info?: Omit<ZapperValues, "lnurl">}[]
+  // What the profile's location field finds, whatever the term.
+  places?: Place[]
 }
 
-/** Dufflepud, the one service url the app hard-codes. `as()` installs it with no fixtures, so a spec calls this again. */
-export const mockDufflepud = (context: BrowserContext, fixtures: DufflepudFixtures = {}) =>
-  context.route(`${DUFFLEPUD_ORIGIN}/**`, route => {
+/** Dufflepud, at the default origin or one the user set. `as()` installs the default with no fixtures, so a spec calls this again. */
+export const mockDufflepud = (
+  context: BrowserContext,
+  fixtures: DufflepudFixtures = {},
+  origin = DUFFLEPUD_ORIGIN,
+) =>
+  context.route(`${origin}/**`, route => {
     const {pathname} = new URL(route.request().url())
 
     if (pathname === "/link/preview") {
@@ -165,6 +181,10 @@ export const mockDufflepud = (context: BrowserContext, fixtures: DufflepudFixtur
 
     if (pathname === "/zapper/info") {
       return route.fulfill({json: {data: fixtures.zappers ?? []}})
+    }
+
+    if (pathname === "/place/search") {
+      return route.fulfill({json: {places: fixtures.places ?? []}})
     }
 
     if (pathname === "/kv/checked") {
@@ -207,14 +227,17 @@ export type Tts = {
   release(): void
 }
 
-/** OpenRouter's text to speech, answering every request with the same silence. Raw pcm is refused. */
-export const mockOpenRouterTts = async (context: BrowserContext, seconds = 3): Promise<Tts> => {
+// The OpenRouter preset in src/app/tools/audio/service.ts, which is the service the specs pick.
+const VOICE_API_URL = "https://openrouter.ai/api/v1"
+
+/** The speech service's text to speech, answering every request with the same silence. Raw pcm is refused. */
+export const mockSpeech = async (context: BrowserContext, seconds = 3): Promise<Tts> => {
   const spoken: string[] = []
 
   let held: Maybe<Promise<void>>
   let release: Maybe<() => void>
 
-  await context.route("https://openrouter.ai/api/v1/audio/speech", async route => {
+  await context.route(`${VOICE_API_URL}/audio/speech`, async route => {
     const {input, response_format} = JSON.parse(route.request().postData() ?? "{}")
 
     // The harness has no mp3 encoder, so it answers a wav, which the app decodes either way.
@@ -247,7 +270,7 @@ export const mockOpenRouterTts = async (context: BrowserContext, seconds = 3): P
 }
 
 export type Stt = {
-  // OpenRouter picks a decoder off the extension, so this is how a spec reads what the recorder made.
+  // A service can pick a decoder off the extension, so this is how a spec reads what the recorder made.
   uploads: string[]
   // Answers with this from here on, so a spec can exercise an empty transcript.
   setTranscript(value: string): void
@@ -258,15 +281,15 @@ export type Stt = {
   release(): void
 }
 
-/** OpenRouter's speech to text, answering every recording with the same transcript. */
-export const mockOpenRouterStt = async (context: BrowserContext, text: string): Promise<Stt> => {
+/** The speech service's speech to text, answering every recording with the same transcript. */
+export const mockTranscriptions = async (context: BrowserContext, text: string): Promise<Stt> => {
   const uploads: string[] = []
 
   let held: Maybe<Promise<void>>
   let release: Maybe<() => void>
   let failure: Maybe<string>
 
-  await context.route("https://openrouter.ai/api/v1/audio/transcriptions", async route => {
+  await context.route(`${VOICE_API_URL}/audio/transcriptions`, async route => {
     const body = route.request().postData() ?? ""
 
     uploads.push(body.match(/filename="([^"]+)"/)?.[1] ?? "")
@@ -666,29 +689,6 @@ export const mockLivekit = (context: BrowserContext, {serverUrl, token}: Livekit
       // The support probe in src/lib/livekit.ts reads support off the status alone.
       return route.fulfill({status: 204, body: ""})
     },
-  )
-
-// One row of Photon's answer. Anything but a city, state or country is left out of the results.
-export type GeocodedPlace = {
-  type: string
-  name: string
-  state?: string
-  country?: string
-  latitude: number
-  longitude: number
-}
-
-/** The place search behind the profile's location field, answering every term with the same places. */
-export const mockGeocoding = (context: BrowserContext, places: GeocodedPlace[]) =>
-  context.route("https://photon.komoot.io/**", route =>
-    route.fulfill({
-      json: {
-        features: places.map(({type, name, state, country, latitude, longitude}) => ({
-          geometry: {coordinates: [longitude, latitude]},
-          properties: {type, name, state, country},
-        })),
-      },
-    }),
   )
 
 /** Serves a png for anything loaded as an image, so a fixture's avatar and blob urls are never fetched. */

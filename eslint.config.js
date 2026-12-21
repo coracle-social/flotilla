@@ -90,6 +90,12 @@ export default [
           selector: "BinaryExpression[operator='in']",
           message: "Don't use the in operator.",
         },
+        {
+          selector:
+            "SvelteAttribute[key.name='style'] :matches(SvelteLiteral, Literal)[value=/mask/], SvelteAttribute[key.name='style'] TemplateElement[value.raw=/mask/], SvelteStyleDirective[key.name.name=/mask/]",
+          message:
+            "Set masks in a stylesheet or a class. The build adds the -webkit- prefix that Chromium before 120 needs there, but not to inline styles.",
+        },
       ],
       "svelte/valid-compile": "off",
       "svelte/no-at-html-tags": "off",

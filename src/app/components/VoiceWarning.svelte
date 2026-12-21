@@ -12,6 +12,7 @@
   import ModalFooter from "@lib/components/ModalFooter.svelte"
   import {ENABLE_LOCAL_STT, PLATFORM_NAME} from "@app/core/env"
   import {popModal} from "@app/navigation/dialogs"
+  import {getVoiceServiceName, userVoiceService} from "@app/tools/audio/service"
   import {setVoiceWarned} from "@app/tools/audio/warning"
 
   type Props = {
@@ -23,8 +24,11 @@
 
   const {task, providers, onContinue, onCancel}: Props = $props()
 
+  const service = userVoiceService.get()
+  const serviceName = getVoiceServiceName(service)
+
   const proceed = () => {
-    setVoiceWarned(task)
+    setVoiceWarned(task, service.url)
     pending = false
     popModal()
     onContinue()
@@ -45,39 +49,39 @@
     <ModalHeader>
       <ModalTitle>
         {#if task === "tts"}
-          Send messages to OpenRouter?
+          Send messages to {serviceName}?
         {:else}
-          Send recordings to OpenRouter?
+          Send recordings to {serviceName}?
         {/if}
       </ModalTitle>
     </ModalHeader>
     {#if task === "tts"}
       <p>
         {PLATFORM_NAME} can't make speech on this device, so Read Out Loud sends the message's text to
-        OpenRouter to be read aloud, including the names of anyone it mentions and the sites it links
+        {serviceName} to be read aloud, including the names of anyone it mentions and the sites it links
         to. This is the same on the web and in every app.
       </p>
       <p>In a direct message, that's text only you and the people in it could read.</p>
     {:else}
       {#if providers[0].isRemote}
-        <p>Transcribing sends your recording to OpenRouter to be turned into text.</p>
+        <p>Transcribing sends your recording to {serviceName} to be turned into text.</p>
         {#if ENABLE_LOCAL_STT}
           <p>
             To keep recordings on this device, download the speech model in Content Settings.
             Recordings it's confident in then stay here, and any it isn't confident in still go to
-            OpenRouter while an OpenRouter key is saved.
+            {serviceName} while it's set up.
           </p>
         {:else}
           <p>
             This version of {PLATFORM_NAME} has no speech model of its own, so every recording you transcribe
-            goes to OpenRouter.
+            goes to {serviceName}.
           </p>
         {/if}
       {:else}
         <p>
           The speech model on this device transcribes your recording first. A recording it isn't
-          confident in, such as one in another language, goes to OpenRouter instead, because an
-          OpenRouter key is saved.
+          confident in, such as one in another language, goes to {serviceName} instead, because you set
+          it up as your speech service.
         </p>
       {/if}
       <p>

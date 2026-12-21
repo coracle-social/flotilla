@@ -13,7 +13,7 @@ import {
   dialog,
   expect,
   makeTestUser,
-  mockOpenRouterTts,
+  mockSpeech,
   mutedChatBell,
   pageBar,
   pathPattern,
@@ -688,7 +688,7 @@ test("US-183 choose which rules let a conversation out of Requests", async ({see
 })
 
 test("US-184 read a message out loud from the phone's message sheet", async ({seed, as}) => {
-  // DM-2: the sheet's history.back() lands after the warning's pushState and closes the warning too
+  // DM-2: the sheet's history.back() lands after the prompt's pushState and closes the prompt too
   test.fail()
 
   const words = "the harbour closes at dusk tonight"
@@ -709,7 +709,7 @@ test("US-184 read a message out loud from the phone's message sheet", async ({se
 
   // A touch context, so a message's actions are the sheet rather than the hover popover.
   const alice = await as(users.alice, chatPath(users.bob.pubkey), {context: {hasTouch: true}})
-  const tts = await mockOpenRouterTts(alice.context())
+  const tts = await mockSpeech(alice.context())
 
   await expect(message(alice, his.id)).toBeVisible()
 
@@ -720,20 +720,24 @@ test("US-184 read a message out loud from the phone's message sheet", async ({se
   await sheet.getByRole("button", {name: "More Options"}).click()
   await sheet.getByRole("button", {name: "Read Out Loud"}).click()
 
-  const warning = dialog(alice, "Send messages to OpenRouter?")
-
-  // The sheet goes back through history as the warning opens, so the warning has to outlast that back.
-  await expect(sheet).toHaveCount(0)
-  await alice.waitForTimeout(1000)
-  await expect(warning).toBeVisible({timeout: 5_000})
-
-  await warning.getByRole("button", {name: "Continue"}).click()
-
-  // No key is saved yet, so continuing asks for one, and saving it reads the message.
+  // No service is set up yet, so reading asks for one.
   const enable = dialog(alice, "Enable read out loud?")
 
-  await enable.locator('input[name="flotilla-openrouter-key"]').fill("sk-or-test")
+  // The sheet goes back through history as the prompt opens, so the prompt has to outlast that back.
+  await expect(sheet).toHaveCount(0)
+  await alice.waitForTimeout(1000)
+  await expect(enable).toBeVisible({timeout: 5_000})
+
+  await enable.getByLabel("Speech service").selectOption({label: "OpenRouter"})
+  await enable.getByLabel("API key").fill("sk-or-test")
   await enable.getByRole("button", {name: "Enable read out loud"}).click()
+
+  // The text would go to the service just chosen, so the app names it before sending anything.
+  const warning = dialog(alice, "Send messages to OpenRouter?")
+
+  await expect(warning).toBeVisible()
+  expect(tts.spoken).toEqual([])
+  await warning.getByRole("button", {name: "Continue"}).click()
 
   await expect.poll(() => tts.spoken).toEqual([expect.stringContaining(words)])
 })

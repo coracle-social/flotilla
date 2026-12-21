@@ -8,7 +8,9 @@ import {makeAppData} from "@welshman/domain"
 import type {AppDataReader} from "@welshman/domain"
 import {DerivedPlugin, Domain, Edits, Network, User, publish} from "@welshman/app"
 import type {IApp, Publication} from "@welshman/app"
+import type {VoiceApi} from "@lib/audio/providers/api"
 import {app, fromApp} from "@app/core/app"
+import {DUFFLEPUD_URL} from "@app/core/env"
 import {usePlugin} from "@app/core/plugins"
 import {registerRetention} from "@app/core/database"
 
@@ -59,18 +61,24 @@ export type LegacySpaceAlerts = {
   muted?: string[]
 }
 
+// Where read aloud and dictation send requests, with the preset it was filled in from.
+export type VoiceService = VoiceApi & {preset: string}
+
 export type SettingsValues = {
   show_media: boolean
   hide_sensitive: boolean
   trusted_relays: string[]
   report_usage: boolean
+  dufflepud_url: string
   relay_auth: RelayAuthMode
   send_delay: number
   font_size: number
   alerts: LegacySpaceAlerts[]
   notifications?: NotificationSettings
   zap_amounts: number[]
+  // The key from before `voice_service`, which older app versions still read.
   openrouter_key: string
+  voice_service?: VoiceService
   dm_accept_rules: MessageAcceptRules
   min_dm_pow: number
   min_dm_wot: number
@@ -81,6 +89,7 @@ export const defaultSettings: SettingsValues = {
   hide_sensitive: true,
   trusted_relays: [],
   report_usage: true,
+  dufflepud_url: DUFFLEPUD_URL,
   relay_auth: RelayAuthMode.Conservative,
   send_delay: 0,
   font_size: 1.1,

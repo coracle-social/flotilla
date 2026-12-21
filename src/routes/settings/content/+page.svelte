@@ -5,7 +5,6 @@
   import NotesMinimalistic from "@assets/icons/notes-minimalistic.svg?dataurl"
   import Accessibility from "@assets/icons/accessibility.svg?dataurl"
   import AddCircle from "@assets/icons/add-circle.svg?dataurl"
-  import Lock from "@assets/icons/lock-keyhole.svg?dataurl"
   import Monitor from "@assets/icons/monitor.svg?dataurl"
   import Moon from "@assets/icons/moon.svg?dataurl"
   import Palette from "@assets/icons/palette.svg?dataurl"
@@ -20,30 +19,27 @@
   import Button from "@lib/components/Button.svelte"
   import Spinner from "@lib/components/Spinner.svelte"
   import PageContent from "@lib/components/PageContent.svelte"
-  import Link from "@app/components/Link.svelte"
   import LocalSttSettings from "@app/components/LocalSttSettings.svelte"
   import SettingsFooter from "@app/components/SettingsFooter.svelte"
   import ProfileMultiSelect from "@app/components/ProfileMultiSelect.svelte"
+  import VoiceServiceFields from "@app/components/VoiceServiceFields.svelte"
   import WordListInput from "@app/components/WordListInput.svelte"
   import {deriveUserItem, userMuteList} from "@app/core/user"
   import {blossomServerLists, muteLists} from "@app/core/plugins"
   import {pushToast} from "@app/navigation/toast"
   import {PLATFORM_NAME, HIDE_NOSTR, ENABLE_LOCAL_STT} from "@app/core/env"
+  import {parseVoiceService, setVoiceService, userVoiceService} from "@app/tools/audio/service"
   import {flTheme, flThemes, theme} from "@app/tools/theme"
   import {deriveSettings, updateSettings, userSettingsValues} from "@app/core/settings"
   import {trackSubmit} from "@app/components/flows/submit"
 
   const userBlossomServerList = deriveUserItem(BlossomServerLists)
 
-  const savedSettings = deriveSettings([
-    "hide_sensitive",
-    "show_media",
-    "send_delay",
-    "openrouter_key",
-  ])
+  const savedSettings = deriveSettings(["hide_sensitive", "show_media", "send_delay"])
 
   const reset = () => {
     settings.set({...$savedSettings})
+    voiceService.set({...$userVoiceService})
     mutedPubkeys = $userMuteList?.pubkeys() ?? []
     mutedWords = $userMuteList?.words() ?? []
     blossomServers = $userBlossomServerList?.urls() ?? []
@@ -91,7 +87,14 @@
     () => "Failed to save your settings.",
     async () => {
       const values = $settings
-      const publications = removeUndefined([await updateSettings(() => values)])
+      const service = parseVoiceService($voiceService)
+
+      // The form takes the cleaned values, so it matches the settings once they're saved.
+      voiceService.set(service)
+
+      const publications = removeUndefined([
+        await updateSettings(() => values, setVoiceService(service)),
+      ])
 
       const previousPubkeys = $userMuteList?.pubkeys() ?? []
       const addedPubkeys = difference(mutedPubkeys, previousPubkeys)
@@ -137,6 +140,7 @@
   const onsubmit = preventDefault(save)
 
   const settings = createForm(savedSettings)
+  const voiceService = createForm(userVoiceService)
   let mutedPubkeys = $state($userMuteList?.pubkeys() ?? [])
   let mutedWords = $state($userMuteList?.words() ?? [])
   let blossomServers = $state($userBlossomServerList?.urls() ?? [])
@@ -149,6 +153,7 @@
 
   const dirty = $derived(
     !equals($settings, $savedSettings) ||
+      !equals($voiceService, $userVoiceService) ||
       !equals(mutedPubkeys, $userMuteList?.pubkeys() ?? []) ||
       !equals(mutedWords, $userMuteList?.words() ?? []) ||
       !equals(blossomServers, $userBlossomServerList?.urls() ?? []),
@@ -348,31 +353,7 @@
     </div>
     <div class="card flex flex-col gap-4">
       <strong class="text-lg">Model Settings</strong>
-      <Field>
-        {#snippet label()}
-          <p>OpenRouter API Key</p>
-        {/snippet}
-        {#snippet input()}
-          <label class="input flex w-full items-center gap-2">
-            <Icon icon={Lock} />
-            <input
-              bind:value={$settings.openrouter_key}
-              autocomplete="off"
-              name="flotilla-openrouter-key"
-              class="grow"
-              type="password" />
-          </label>
-        {/snippet}
-        {#snippet info()}
-          <p>
-            Read out loud and dictation go through <Link
-              external
-              href="https://openrouter.ai"
-              class="text-primary">OpenRouter</Link
-            >, which charges a fraction of a cent for each use.
-          </p>
-        {/snippet}
-      </Field>
+      <VoiceServiceFields bind:service={$voiceService} />
       {#if ENABLE_LOCAL_STT}
         <LocalSttSettings />
       {/if}

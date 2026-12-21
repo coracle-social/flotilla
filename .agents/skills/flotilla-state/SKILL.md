@@ -349,8 +349,8 @@ in `alertSettings` (`@app/tools/alerts/settings`). Per-space alert preferences a
 push permission is not.
 
 `checked`, the read markers behind badges, lives in `kv`, and `syncCheckedRemote` mirrors it to
-dufflepud's `kv/checked` with NIP-98 auth. That makes it cross-device without publishing an
-event on every read.
+`kv/checked` on the user's Dufflepud server with NIP-98 auth, once the settings that name the
+server have loaded. That makes it cross-device without publishing an event on every read.
 
 ### Drafts (`src/app/tools/drafts.ts`)
 

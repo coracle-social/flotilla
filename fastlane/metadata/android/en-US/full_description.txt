@@ -1,3 +1,11 @@
 Flotilla is a Nostr client for community chat, in the style of Discord. Each space is a relay, and its rooms are NIP-29 groups inside it. It also has encrypted direct messages, threads, a calendar, classifieds and goals.
 
 This build leaves out Firebase, Google Services and analytics. Instead of push notifications it checks your relays in the background about every 15 minutes, and Android may delay that further.
+
+Flotilla connects to the relays and media servers you and your spaces use, along with some public ones it starts you off with. Images and videos load from wherever they were posted.
+
+Link previews, read-state sync, map tiles, location search and address lookups come from Dufflepud, our open source (MIT) helper server. You can change it or turn it off in Privacy settings. We also run a server that makes thumbnails for shared videos, and one that hosts spaces, which the app asks for any that you own.
+
+Email login uses Pomade signers, most of them run by others. Direct calls use Google's and Cloudflare's public STUN servers to connect the two sides. Posts you schedule outside a space are held by a scheduler relay until they're due.
+
+Read-aloud and dictation are off until you add your own speech service, such as OpenRouter, OpenAI, Groq or a self-hosted server.

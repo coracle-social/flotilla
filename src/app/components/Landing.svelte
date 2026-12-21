@@ -69,10 +69,14 @@
       </CardButton>
     </Button>
     <p class="text-center text-xs opacity-75">
-      By using <Link external class="link" href={PLATFORM_ABOUT}>{PLATFORM_NAME}</Link>, you consent
-      to our
-      <Link external class="link" href={PLATFORM_TERMS}>Terms of Service</Link> and
-      <Link external class="link" href={PLATFORM_PRIVACY}>Privacy Policy</Link>.
+      {#if PLATFORM_TERMS}
+        By using <Link external class="link" href={PLATFORM_ABOUT}>{PLATFORM_NAME}</Link>, you
+        consent to our
+        <Link external class="link" href={PLATFORM_TERMS}>Terms of Service</Link> and
+        <Link external class="link" href={PLATFORM_PRIVACY}>Privacy Policy</Link>.
+      {:else}
+        Read our <Link external class="link" href={PLATFORM_PRIVACY}>Privacy Policy</Link>.
+      {/if}
     </p>
   </ModalBody>
 </Modal>

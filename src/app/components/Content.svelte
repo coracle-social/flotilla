@@ -1,4 +1,5 @@
 <script lang="ts">
+  import cx from "classnames"
   import {EventRef, tagSpec, tagValue} from "@welshman/util"
   import {
     parse,
@@ -148,8 +149,9 @@
     </div>
   {:else}
     <div
-      class="overflow-hidden text-ellipsis wrap-anywhere"
-      style={expandBlock ? "mask-image: linear-gradient(0deg, transparent 0px, black 100px)" : ""}>
+      class={cx("overflow-hidden text-ellipsis wrap-anywhere", {
+        "mask-[linear-gradient(0deg,transparent_0px,black_100px)]": expandBlock,
+      })}>
       {#each shortContent as parsed, i (i)}
         {#if isCommand(parsed)}
           {@const command = getCommandsForInvocation($available, parsed.value)[0]}
