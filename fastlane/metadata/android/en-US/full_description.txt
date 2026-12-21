@@ -8,4 +8,4 @@ Link previews, read-state sync, map tiles, location search and address lookups c
 
 Email login uses Pomade signers, most of them run by others. Direct calls use Google's and Cloudflare's public STUN servers to connect the two sides. Posts you schedule outside a space are held by a scheduler relay until they're due.
 
-Read-aloud and dictation are off until you add your own speech service, such as OpenRouter, OpenAI, Groq or a self-hosted server.
+Read-aloud and dictation are off until you add your own speech service, such as OpenRouter, PPQ, Together AI, Venice or a self-hosted server.

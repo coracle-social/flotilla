@@ -1,6 +1,5 @@
 <script lang="ts">
   import Lock from "@assets/icons/lock-keyhole.svg?dataurl"
-  import {hasVoiceModel} from "@lib/audio/providers/api"
   import type {VoiceTask} from "@lib/audio/voice"
   import Field from "@lib/components/Field.svelte"
   import Icon from "@lib/components/Icon.svelte"
@@ -22,7 +21,6 @@
 
   let {service = $bindable(), task}: Props = $props()
 
-  const presets = $derived(voicePresets.filter(({api}) => !task || hasVoiceModel(api, task)))
   const preset = $derived(getVoicePreset(service.preset))
   const isCustom = $derived(service.preset === CUSTOM_VOICE_SERVICE)
 
@@ -57,7 +55,7 @@
       value={service.preset}
       onchange={onPresetChange}>
       <option value={NO_VOICE_SERVICE}>{task ? "Choose a service" : "None"}</option>
-      {#each presets as { id, name } (id)}
+      {#each voicePresets as { id, name } (id)}
         <option value={id}>{name}</option>
       {/each}
       <option value={CUSTOM_VOICE_SERVICE}>Custom</option>
@@ -67,9 +65,6 @@
     {#if isCustom}
       Any server with OpenAI-compatible audio endpoints works, as long as it accepts requests from
       other origins. The mobile apps need an https URL.
-    {:else if preset && !hasVoiceModel(preset.api, "tts")}
-      {preset.name} transcribes dictation here, but doesn't read messages out loud. It charges your account
-      for each use.
     {:else if preset}
       {preset.name} charges your account for each use.
     {:else if !task}

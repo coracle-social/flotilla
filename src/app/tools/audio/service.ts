@@ -34,27 +34,36 @@ export const voicePresets: VoicePreset[] = [
     },
   },
   {
-    id: "openai",
-    name: "OpenAI",
-    keyUrl: "https://platform.openai.com/api-keys",
-    // OpenAI shuts down every model on its speech endpoint on 2027-01-06.
+    id: "ppq",
+    name: "PPQ",
+    keyUrl: "https://ppq.ai/api-keys",
     api: {
-      url: "https://api.openai.com/v1",
-      transcriptionModel: "gpt-transcribe",
-      speechModel: "",
-      speechVoice: "",
+      url: "https://api.ppq.ai/v1",
+      transcriptionModel: "nova-3",
+      speechModel: "tinfoil-voxtral-tts",
+      speechVoice: "neutral_male",
     },
   },
   {
-    id: "groq",
-    name: "Groq",
-    keyUrl: "https://console.groq.com/keys",
-    // Groq's speech endpoint takes at most 200 characters, less than many messages.
+    id: "together",
+    name: "Together AI",
+    keyUrl: "https://api.together.ai/settings/projects/~current/api-keys",
     api: {
-      url: "https://api.groq.com/openai/v1",
-      transcriptionModel: "whisper-large-v3-turbo",
-      speechModel: "",
-      speechVoice: "",
+      url: "https://api.together.ai/v1",
+      transcriptionModel: "openai/whisper-large-v3",
+      speechModel: "hexgrad/Kokoro-82M",
+      speechVoice: "am_michael",
+    },
+  },
+  {
+    id: "venice",
+    name: "Venice",
+    keyUrl: "https://venice.ai/settings/api",
+    api: {
+      url: "https://api.venice.ai/api/v1",
+      transcriptionModel: "openai/whisper-large-v3",
+      speechModel: "tts-kokoro",
+      speechVoice: "am_michael",
     },
   },
 ]

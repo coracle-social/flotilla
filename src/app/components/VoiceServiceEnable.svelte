@@ -1,7 +1,6 @@
 <script lang="ts">
   import {onDestroy} from "svelte"
   import {preventDefault} from "@lib/html"
-  import {hasVoiceModel} from "@lib/audio/providers/api"
   import type {VoiceTask} from "@lib/audio/voice"
   import AltArrowLeft from "@assets/icons/alt-arrow-left.svg?dataurl"
   import AltArrowRight from "@assets/icons/alt-arrow-right.svg?dataurl"
@@ -22,12 +21,9 @@
   import {pushToast} from "@app/navigation/toast"
   import {trackSubmit} from "@app/components/flows/submit"
   import {
-    CUSTOM_VOICE_SERVICE,
-    NO_VOICE_SERVICE,
     canServeVoice,
     getVoiceApi,
     getVoiceServiceName,
-    makeVoiceService,
     parseVoiceService,
     setVoiceService,
     userVoiceService,
@@ -65,11 +61,7 @@
   )
 
   let pending = true
-  let service = $state(
-    current.preset === CUSTOM_VOICE_SERVICE || hasVoiceModel(current, task)
-      ? {...current}
-      : makeVoiceService(NO_VOICE_SERVICE),
-  )
+  let service = $state({...current})
 
   // Leaving without a service hands the decision back to whoever asked for it.
   onDestroy(() => {
