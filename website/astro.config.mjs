@@ -9,6 +9,7 @@ export default defineConfig({
   site: 'https://flotilla.social',
   integrations: [icon(), mdx(), sitemap()],
   vite: {
+    css: { postcss: {} },
     plugins: [tailwindcss()],
   },
 });
