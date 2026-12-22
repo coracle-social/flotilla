@@ -315,11 +315,11 @@ docker run -d -p 3000:3000 flotilla
 
 ## Speech
 
-Read Out Loud and dictation go through a provider. `src/lib/audio/providers` holds one adapter per provider, and `src/app/tools/audio/providers.ts` sets the order the app tries them in. A provider declares the tasks it can serve, so adding one is a file there and a line in that list.
+Read Out Loud and dictation go through a speech provider. `src/lib/speech` holds the provider contract and one adapter per provider, and `src/app/tools/speech/providers.ts` sets the order the app tries them in. A provider declares the tasks it can serve, transcribe or speak, so adding one is a file there and a line in that list.
 
-The online provider talks to any server with OpenAI's `audio/speech` and `audio/transcriptions` endpoints. Flotilla asks for one the first time you use either feature, and Content Settings changes or removes it. The presets are in `src/app/tools/audio/service.ts`: OpenRouter, PPQ, Together AI and Venice, which each serve both tasks. A custom server takes a URL, a model for each task it serves, a voice, and a key if it needs one, and has to accept cross-origin requests. The choice is kept in your encrypted settings with the preset's URL and models copied in, so a change to a preset's defaults applies only once you pick it again.
+The online provider talks to any server with OpenAI's `audio/speech` and `audio/transcriptions` endpoints. Flotilla asks for one the first time you use either feature, and Content Settings changes or removes it. The presets are in `src/app/tools/speech/service.ts`: OpenRouter, PPQ, Together AI and Venice, which each serve both tasks. A custom server takes a URL, a model for each task it serves, a voice, and a key if it needs one, and has to accept cross-origin requests. The choice is kept in your encrypted settings with the preset's URL and models copied in, so a change to a preset's defaults applies only once you pick it again.
 
-This device serves transcription only, since generating speech on a phone is slower than playing it. Content Settings downloads Whistle and removes it again, and a downloaded model keeps the recordings it's confident in on the device, transcribed where they were made. Sending a voice note still uploads the recording to your media server.
+This device serves transcription only, since generating speech on a phone is slower than playing it. Content Settings downloads Whistle, the dictation model, and removes it again, and a downloaded model keeps the recordings it can read on the device, transcribed where they were made. Sending a voice note still uploads the recording to your media server.
 
 Whistle reads English, German, French, Spanish, Italian, Dutch and Polish, and
 answers any other language as fluent nonsense in one of those. A transcript it is

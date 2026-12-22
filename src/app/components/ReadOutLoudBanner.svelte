@@ -7,7 +7,8 @@
   import Button from "@lib/components/Button.svelte"
   import Spinner from "@lib/components/Spinner.svelte"
   import Banner from "@app/components/Banner.svelte"
-  import {reading, stopReadingAloud} from "@app/tools/audio/tts"
+  import {isCallJoined} from "@app/tools/calls"
+  import {reading, stopReading} from "@app/tools/speech/reading"
 
   let audio: HTMLAudioElement | undefined = $state()
   let playing = $state(false)
@@ -34,6 +35,12 @@
 
     return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`
   }
+
+  $effect(() => {
+    if ($isCallJoined) {
+      stopReading()
+    }
+  })
 
   $effect(() => {
     const url = src
@@ -90,7 +97,7 @@
     <Button
       aria-label="Stop reading"
       class="button button-circle button-sm button-neutral shrink-0"
-      onclick={stopReadingAloud}>
+      onclick={stopReading}>
       <Icon icon={Close} size={4} />
     </Button>
   </Banner>

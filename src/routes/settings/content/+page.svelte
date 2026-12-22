@@ -22,13 +22,13 @@
   import LocalSttSettings from "@app/components/LocalSttSettings.svelte"
   import SettingsFooter from "@app/components/SettingsFooter.svelte"
   import ProfileMultiSelect from "@app/components/ProfileMultiSelect.svelte"
-  import VoiceServiceFields from "@app/components/VoiceServiceFields.svelte"
+  import SpeechServiceFields from "@app/components/SpeechServiceFields.svelte"
   import WordListInput from "@app/components/WordListInput.svelte"
   import {deriveUserItem, userMuteList} from "@app/core/user"
   import {blossomServerLists, muteLists} from "@app/core/plugins"
   import {pushToast} from "@app/navigation/toast"
   import {PLATFORM_NAME, HIDE_NOSTR, ENABLE_LOCAL_STT} from "@app/core/env"
-  import {parseVoiceService, setVoiceService, userVoiceService} from "@app/tools/audio/service"
+  import {parseSpeechService, setSpeechService, userSpeechService} from "@app/tools/speech/service"
   import {flTheme, flThemes, theme} from "@app/tools/theme"
   import {deriveSettings, updateSettings, userSettingsValues} from "@app/core/settings"
   import {trackSubmit} from "@app/components/flows/submit"
@@ -39,7 +39,7 @@
 
   const reset = () => {
     settings.set({...$savedSettings})
-    voiceService.set({...$userVoiceService})
+    speechService.set({...$userSpeechService})
     mutedPubkeys = $userMuteList?.pubkeys() ?? []
     mutedWords = $userMuteList?.words() ?? []
     blossomServers = $userBlossomServerList?.urls() ?? []
@@ -87,13 +87,13 @@
     () => "Failed to save your settings.",
     async () => {
       const values = $settings
-      const service = parseVoiceService($voiceService)
+      const service = parseSpeechService($speechService)
 
       // The form takes the cleaned values, so it matches the settings once they're saved.
-      voiceService.set(service)
+      speechService.set(service)
 
       const publications = removeUndefined([
-        await updateSettings(() => values, setVoiceService(service)),
+        await updateSettings(() => values, setSpeechService(service)),
       ])
 
       const previousPubkeys = $userMuteList?.pubkeys() ?? []
@@ -140,7 +140,7 @@
   const onsubmit = preventDefault(save)
 
   const settings = createForm(savedSettings)
-  const voiceService = createForm(userVoiceService)
+  const speechService = createForm(userSpeechService)
   let mutedPubkeys = $state($userMuteList?.pubkeys() ?? [])
   let mutedWords = $state($userMuteList?.words() ?? [])
   let blossomServers = $state($userBlossomServerList?.urls() ?? [])
@@ -153,7 +153,7 @@
 
   const dirty = $derived(
     !equals($settings, $savedSettings) ||
-      !equals($voiceService, $userVoiceService) ||
+      !equals($speechService, $userSpeechService) ||
       !equals(mutedPubkeys, $userMuteList?.pubkeys() ?? []) ||
       !equals(mutedWords, $userMuteList?.words() ?? []) ||
       !equals(blossomServers, $userBlossomServerList?.urls() ?? []),
@@ -352,8 +352,8 @@
       {/if}
     </div>
     <div class="card flex flex-col gap-4">
-      <strong class="text-lg">Model Settings</strong>
-      <VoiceServiceFields bind:service={$voiceService} />
+      <strong class="text-lg">Speech</strong>
+      <SpeechServiceFields bind:service={$speechService} />
       {#if ENABLE_LOCAL_STT}
         <LocalSttSettings />
       {/if}

@@ -16,6 +16,7 @@ import {
   makeTestUser,
   messageActions,
   mockBlossom,
+  mockLocalStt,
   mockTranscriptions,
   roomLink,
   roomPath,
@@ -427,13 +428,12 @@ const record = async (page: Page) => {
   return recorder
 }
 
-// A transcription that came back with nothing hands the recording back to the recorder.
+// A transcription that failed leaves its recording in the recorder, to try again.
 const retryTranscribe = async (page: Page) => {
   const recorder = dialog(page, "Record a message")
 
-  await expect(recorder).toHaveCount(1)
   await expect(recorder.locator("audio")).toBeVisible()
-  await recorder.getByRole("button", {name: "Transcribe"}).click()
+  await recorder.getByRole("button", {name: "Try again"}).click()
   await expect(composer(page)).toHaveValue(/the tide turns at six/)
 
   // The recorder is still animating out over the composer, so wait for it to go before touching it.
@@ -455,16 +455,14 @@ test("US-125 dictate a message", async ({seed, as}) => {
   const {url} = scenario.space("space")
   const alice = await as(users.alice, roomPath(url, "general"))
   const transcription = await mockTranscriptions(alice.context(), "the tide turns at six")
+  const offer = dialog(alice, "Download the dictation model?")
+  const enable = dialog(alice, "Enable dictation?")
 
-  // Recording asks for nothing. The first transcript offers the speech model, since no provider is set up.
+  // Recording asks for nothing. The first transcript offers the dictation model, since no provider is set up.
   const recorder = await record(alice)
 
   await recorder.getByRole("button", {name: "Transcribe"}).click()
 
-  const offer = dialog(alice, "Download a speech model?")
-  const enable = dialog(alice, "Enable voice input?")
-
-  // Nothing would leave the device yet, so the offer comes without a warning, over the recorder.
   await expect(offer).toHaveCount(1)
   await expect(recorder).toHaveCount(1)
   await offer.getByRole("button", {name: "Use an online service instead"}).click()
@@ -484,19 +482,11 @@ test("US-125 dictate a message", async ({seed, as}) => {
 
   await enable.getByLabel("Speech service").selectOption({label: "OpenRouter"})
   await enable.getByLabel("API key").fill("sk-or-test")
-  await enable.getByRole("button", {name: "Enable voice input"}).click()
+  await enable.getByRole("button", {name: "Enable dictation"}).click()
 
-  await expect(alice.getByRole("alert")).toContainText("Voice input is ready to use!")
-
-  // With a service saved the recording would go to OpenRouter, so it warns before sending it.
-  const warning = dialog(alice, "Send recordings to OpenRouter?")
-
-  await expect(warning).toHaveCount(1)
-  await expect(recorder).toHaveCount(1)
-  await warning.getByRole("button", {name: "Continue"}).click()
-
-  // The recording is still waiting behind those prompts, so continuing spends it.
+  // Saving the service is agreeing to send it recordings, so the transcript follows without a warning.
   await expect(composer(alice)).toHaveValue(/the tide turns at six/)
+  await expect(dialog(alice, "Send recordings to OpenRouter?")).toHaveCount(0)
 
   // A service can pick its decoder off the extension, so the upload has to name the format.
   expect(transcription.uploads).toEqual([expect.stringMatching(/^dictation\.\w+$/)])
@@ -505,55 +495,115 @@ test("US-125 dictate a message", async ({seed, as}) => {
 
   await expect(timeline(alice)).toContainText("the tide turns at six")
 
-  // A transcription that fails says so and hands the recording back to the recorder.
+  // A transcription that fails says so in the recorder, which keeps the recording.
   transcription.failNext("The model is overloaded")
 
-  await (await record(alice)).getByRole("button", {name: "Transcribe"}).click()
+  const failing = await record(alice)
 
-  await expect(alice.getByRole("alert")).toContainText("The model is overloaded")
+  await failing.getByRole("button", {name: "Transcribe"}).click()
+
+  await expect(failing).toContainText("The model is overloaded")
   await retryTranscribe(alice)
 
   // An empty transcript is silence rather than a failure, and the recording survives it too.
   transcription.setTranscript(" ")
 
-  await (await record(alice)).getByRole("button", {name: "Transcribe"}).click()
+  const silent = await record(alice)
 
-  await expect(alice.getByRole("alert")).toContainText("No speech was detected")
+  await silent.getByRole("button", {name: "Transcribe"}).click()
+
+  await expect(silent).toContainText("No speech was detected")
 
   transcription.setTranscript("the tide turns at six")
 
   await retryTranscribe(alice)
 
-  // A transcription that is still out holds the recorder open, with its own button busy.
+  // A transcription outlives the recorder and the composer, and the composer's button shows the wait.
   transcription.hold()
 
-  const transcribing = await record(alice)
-  const transcribeButton = transcribing.getByRole("button", {name: "Transcribe"})
+  const backgrounded = await record(alice)
 
-  await transcribeButton.click()
+  await backgrounded.getByRole("button", {name: "Transcribe"}).click()
+  await backgrounded.getByRole("button", {name: "Close dialog"}).click()
 
-  await expect(transcribeButton.locator(".spinner")).toBeVisible()
-  await expect(transcribeButton).toBeDisabled()
-  await expect(dictateButton(alice).locator(".spinner")).toHaveCount(0)
+  await expect(backgrounded).toHaveCount(0)
+  await expect(dictateButton(alice).locator(".spinner")).toBeVisible()
 
-  // Leaving the recorder keeps the transcription, so the recording is not thrown away with it.
-  await transcribing.getByRole("button", {name: "Close dialog"}).click()
-
-  await expect(transcribing).toHaveCount(0)
-
-  // A transcription outlives the composer that asked for it, and waits for whichever comes next.
   await roomLink(alice, "Lounge").click()
 
   await expect(composer(alice)).toBeVisible()
 
   await roomLink(alice, "General").click()
 
-  // The composer it comes back to shows the wait the recorder was showing.
   await expect(dictateButton(alice).locator(".spinner")).toBeVisible()
 
   transcription.release()
 
   await expect(composer(alice)).toHaveValue(/the tide turns at six/)
+})
+
+test("US-218 transcribe a recording on this device", async ({seed, as}) => {
+  const scenario = await seed(({relay, user}) => {
+    const space = relay("space")
+
+    space.room("general", {name: "General"})
+    space.join(user.alice, "general")
+  })
+
+  const {url} = scenario.space("space")
+  const alice = await as(users.alice, roomPath(url, "general"))
+  const localStt = await mockLocalStt(alice.context(), {text: "the tide turns at six"})
+  const transcription = await mockTranscriptions(alice.context(), "and the gulls came in")
+  const recorder = dialog(alice, "Record a message")
+  const offer = dialog(alice, "Download the dictation model?")
+  const enable = dialog(alice, "Enable dictation?")
+
+  // The first transcript offers the model, which shows how far its download has got.
+  await (await record(alice)).getByRole("button", {name: "Transcribe"}).click()
+
+  localStt.hold()
+
+  await offer.getByRole("button", {name: "Download model"}).click()
+
+  await expect(offer.locator("progress")).toHaveJSProperty("value", 40)
+
+  localStt.release()
+
+  // Nothing leaves the device, so the transcript follows the download without a warning.
+  await expect(composer(alice)).toHaveValue(/the tide turns at six/)
+  await expect(recorder).toHaveCount(0)
+
+  // The model reads the samples the recorder made rather than uploading a file anywhere.
+  expect(localStt.recordings).toEqual([expect.any(Number)])
+  expect(transcription.uploads).toEqual([])
+
+  await clearComposer(alice)
+
+  // A recording the model can't read names the languages it can, and offers a speech service instead.
+  localStt.setConfidence(0.5)
+
+  await (await record(alice)).getByRole("button", {name: "Transcribe"}).click()
+
+  await expect(recorder).toContainText("This device reads English")
+  await recorder.getByRole("button", {name: "Use a speech service"}).click()
+  await enable.getByLabel("Speech service").selectOption({label: "OpenRouter"})
+  await enable.getByLabel("API key").fill("sk-or-test")
+  await enable.getByRole("button", {name: "Enable dictation"}).click()
+
+  // The service transcribes it, and the model isn't asked again.
+  await expect(composer(alice)).toHaveValue(/and the gulls came in/)
+  await expect(recorder).toHaveCount(0)
+  expect(localStt.recordings).toHaveLength(2)
+  expect(transcription.uploads).toHaveLength(1)
+
+  await clearComposer(alice)
+
+  // With a service set up, a recording the model can't read goes to it unasked.
+  await (await record(alice)).getByRole("button", {name: "Transcribe"}).click()
+
+  await expect(composer(alice)).toHaveValue(/and the gulls came in/)
+  await expect(recorder).toHaveCount(0)
+  expect(transcription.uploads).toHaveLength(2)
 })
 
 test("US-126 send a voice note", async ({seed, as}) => {

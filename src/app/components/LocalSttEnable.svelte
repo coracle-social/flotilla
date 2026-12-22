@@ -11,7 +11,7 @@
   import ModalFooter from "@lib/components/ModalFooter.svelte"
   import {popModal} from "@app/navigation/dialogs"
   import {pushToast} from "@app/navigation/toast"
-  import {canServeVoice, getVoiceServiceName, userVoiceService} from "@app/tools/audio/service"
+  import {getSpeechServiceName, isServiceReady, userSpeechService} from "@app/tools/speech/service"
 
   type Props = {onReady?: () => void; onCancel?: () => void; onUseService?: () => void}
   const {onReady, onCancel, onUseService}: Props = $props()
@@ -61,14 +61,14 @@
 <Modal>
   <ModalBody>
     <ModalHeader>
-      <ModalTitle>Download a speech model?</ModalTitle>
+      <ModalTitle>Download the dictation model?</ModalTitle>
     </ModalHeader>
     <p>
       Dictation can run on this device using Whistle (about {megabytes} MB), which reads {sttModel.languages}.
-      Recordings it's confident in are transcribed without leaving this device. Any it isn't
-      confident in, such as one in another language,
-      {#if canServeVoice($userVoiceService, "stt")}
-        go to {getVoiceServiceName($userVoiceService)}.
+      Recordings it can read are transcribed without leaving this device. Any it can't read, such as
+      one in another language or over five minutes long,
+      {#if isServiceReady($userSpeechService, "transcribe")}
+        go to {getSpeechServiceName($userSpeechService)}.
       {:else}
         only go anywhere if you set up a speech service.
       {/if}

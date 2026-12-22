@@ -149,7 +149,11 @@ export const endDirectCall = async () => {
   }
 }
 
-export const directCall: CallSource = {isActive: isDirectCallActive, end: endDirectCall}
+export const directCall: CallSource = {
+  isActive: isDirectCallActive,
+  isIncoming: derived(directCallState, state => state.status === "incoming"),
+  end: endDirectCall,
+}
 
 // Starting a call ends the user's call in a voice room, if any.
 export const startDirectCall = async (pubkeys: string[], type: CallType) => {

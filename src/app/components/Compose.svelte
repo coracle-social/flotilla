@@ -2,7 +2,7 @@
   import {onMount} from "svelte"
   import type {Snippet} from "svelte"
   import cx from "classnames"
-  import {call, equals} from "@welshman/lib"
+  import {call, equals, includes} from "@welshman/lib"
   import type {MaybeAsync} from "@welshman/lib"
   import {MESSAGE} from "@welshman/util"
   import type {EventContent, TrustedEvent} from "@welshman/util"
@@ -35,7 +35,7 @@
   import {makeComposer} from "@app/components/editor/composer"
   import {resolveMentions} from "@app/components/editor/mentions"
   import {app} from "@app/core/app"
-  import {getDictation} from "@app/tools/audio/stt"
+  import {deriveDictation} from "@app/tools/speech/dictation"
   import {DraftKey} from "@app/tools/drafts"
   import type {Share} from "@app/tools/share"
   import {pushModal} from "@app/navigation/dialogs"
@@ -76,6 +76,7 @@
   }: Props = $props()
 
   const draft = initialValues || edit ? undefined : new DraftKey<Draft>(draftKey)
+  const dictation = deriveDictation(draftKey)
 
   const composer = makeComposer({
     url,
@@ -109,6 +110,10 @@
   )
 
   const empty = $derived(!$composer.text.trim())
+
+  const isTranscriptPending = $derived(
+    includes($dictation?.status, ["transcribing", "transcribed"]),
+  )
 
   const uploading = $derived(isUploading($composer))
   const failed = $derived(hasFailedUpload($composer))
@@ -206,7 +211,6 @@
     )
 
   let view: Composer | undefined = $state()
-  let dictating = $state(Boolean(getDictation(draftKey)))
 
   $effect(() => {
     if ($composer.text.trim()) {
@@ -271,14 +275,10 @@
       submitKeys={isMobile ? submitOnModEnter(submit) : submitOnEnter(submit)}
       {onKeyDown} />
   </div>
-  {#if emptyAction && empty && !dictating}
+  {#if emptyAction && empty && !$dictation}
     {@render emptyAction()}
-  {:else if dictating || (empty && !disabled)}
-    <DictationButton
-      key={draftKey}
-      bind:dictating
-      onTranscript={insertTranscript}
-      onVoiceNote={attachVoiceNote} />
+  {:else if isTranscriptPending || (empty && !disabled)}
+    <DictationButton key={draftKey} onTranscript={insertTranscript} onVoiceNote={attachVoiceNote} />
   {:else}
     <Button
       data-tip="{window.navigator.platform.includes('Mac') ? 'cmd' : 'ctrl'}+enter to send"

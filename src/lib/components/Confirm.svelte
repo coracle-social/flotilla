@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type {MaybeAsync} from "@welshman/lib"
   import {preventDefault} from "@lib/html"
   import AltArrowLeft from "@assets/icons/alt-arrow-left.svg?dataurl"
   import AltArrowRight from "@assets/icons/alt-arrow-right.svg?dataurl"
@@ -15,11 +16,12 @@
   type Props = {
     title?: string
     subtitle?: string
-    message: any
-    confirm: any
+    message: string
+    confirmLabel?: string
+    confirm: () => MaybeAsync<unknown>
   }
 
-  const {subtitle = "", message, confirm, ...restProps}: Props = $props()
+  const {subtitle = "", message, confirmLabel = "Confirm", confirm, ...restProps}: Props = $props()
 
   let loading = $state(false)
 
@@ -50,7 +52,7 @@
       Go back
     </Button>
     <Button type="submit" class="button button-primary" disabled={loading}>
-      <Spinner {loading}>Confirm</Spinner>
+      <Spinner {loading}>{confirmLabel}</Spinner>
       <Icon icon={AltArrowRight} />
     </Button>
   </ModalFooter>

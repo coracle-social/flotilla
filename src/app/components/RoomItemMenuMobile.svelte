@@ -37,20 +37,22 @@
   import {deriveRoomPermissions, deriveUserAdminDelete} from "@app/areas/spaces/rooms"
   import {ENABLE_ZAPS, HIDE_NOSTR} from "@app/core/env"
   import {makeContentPath} from "@app/navigation/pages"
-  import {shareEvent} from "@app/components/flows/share"
-  import {readEventAloud} from "@app/components/flows/readAloud"
-  import {toggleMessagePin} from "@app/components/flows/pins"
-  import {pushModal} from "@app/navigation/dialogs"
+  import {popModal, pushModal} from "@app/navigation/dialogs"
   import {publishReaction} from "@app/areas/spaces"
+  import {hasReadableText} from "@app/tools/render"
+  import {shareEvent} from "@app/components/flows/share"
+  import {readOutLoud} from "@app/components/flows/speech"
+  import {toggleMessagePin} from "@app/components/flows/pins"
 
   type Props = {
     url: string
     event: TrustedEvent
+    quoted?: TrustedEvent
     reply: () => void
     edit?: () => void
   }
 
-  const {url, event, reply, edit}: Props = $props()
+  const {url, event, quoted, reply, edit}: Props = $props()
 
   const h = tagValue(tagSpec("h"), event.tags) ?? ""
   const path = makeContentPath(url, event.kind, getIdOrAddress(event))
@@ -58,10 +60,11 @@
   const permissions = deriveRoomPermissions(url, h)
   const adminDelete = deriveUserAdminDelete(url, event)
   const isPinned = $derived($pinIds.includes(event.id))
+  const canReadOutLoud = hasReadableText(quoted ?? event)
   const tile = "button h-auto flex-col gap-1.5 py-4 text-xs"
 
   const onEmoji = (emoji: string) => {
-    history.back()
+    popModal()
     publishReaction(url, event, {content: emoji, tags: []})
   }
 
@@ -79,23 +82,23 @@
     )
 
   const sendReply = () => {
-    history.back()
+    popModal()
     reply()
   }
 
   const sendEdit = () => {
-    history.back()
+    popModal()
     edit?.()
   }
 
   const share = () => {
-    history.back()
+    popModal()
     shareEvent(url, "Message", event)
   }
 
   const read = () => {
-    history.back()
-    readEventAloud(event)
+    popModal()
+    readOutLoud(quoted ?? event)
   }
 
   const showInfo = () => pushModal(EventInfo, {url, event}, {replaceState: true})
@@ -113,7 +116,7 @@
   }
 
   const togglePin = () => {
-    history.back()
+    popModal()
     toggleMessagePin(url, h, event)
   }
 
@@ -160,10 +163,12 @@
             Add to Library
           </Button>
           <BookmarkButton {url} {event} class="button button-neutral w-full" />
-          <Button class="button button-neutral w-full" onclick={read}>
-            <Icon size={4} icon={VolumeLoud} />
-            Read Out Loud
-          </Button>
+          {#if canReadOutLoud}
+            <Button class="button button-neutral w-full" onclick={read}>
+              <Icon size={4} icon={VolumeLoud} />
+              Read Out Loud
+            </Button>
+          {/if}
           {#if h}
             <Button class="button button-neutral w-full" onclick={createThread}>
               <Icon size={4} icon={NotesMinimalistic} />

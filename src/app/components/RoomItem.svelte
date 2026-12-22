@@ -102,7 +102,7 @@
 
   const edit = canEdit(event) ? () => onEdit(event) : undefined
 
-  const onTap = () => pushModal(RoomItemMenuMobile, {url, event, reply, edit})
+  const onTap = () => pushModal(RoomItemMenuMobile, {url, event, quoted: $innerEvent, reply, edit})
 
   const openProfile = () =>
     pushModal(ProfileDetail, {pubkey: event.pubkey, url, h: tagValue(tagSpec("h"), event.tags)})
@@ -210,7 +210,7 @@
       {/if}
       <MenuButton
         component={RoomItemMenu}
-        componentProps={{url, event}}
+        componentProps={{url, event, quoted: $innerEvent}}
         placement="top"
         strayMargin={50}
         iconSize={4}

@@ -1,3 +1,4 @@
+import {readable} from "svelte/store"
 import {endCalls} from "@app/tools/calls"
 import type {CallSource} from "@app/tools/calls"
 import type {PickSource} from "@app/areas/spaces/calls/screenShare"
@@ -13,7 +14,11 @@ export const leaveVoiceRoom = async () => {
   return engine.leaveVoiceRoom()
 }
 
-export const voiceRoomCall: CallSource = {isActive: isCallActive, end: leaveVoiceRoom}
+export const voiceRoomCall: CallSource = {
+  isActive: isCallActive,
+  isIncoming: readable(false),
+  end: leaveVoiceRoom,
+}
 
 // A room switch leaves the last room itself, so only the user's other calls end first.
 export const joinVoiceRoom = async (url: string, h: string, media: JoinMedia) => {

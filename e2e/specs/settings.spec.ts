@@ -1,10 +1,13 @@
 import {MINUTE} from "@welshman/lib"
+import {APP_DATA, makeEvent} from "@welshman/util"
 import type {Page} from "@playwright/test"
 import {
   DUFFLEPUD_ORIGIN,
   dialog,
   expect,
   mockDufflepud,
+  mockSpeech,
+  openMessageMenu,
   openRoomDetail,
   relayCard,
   roomPath,
@@ -409,4 +412,144 @@ test("US-189 leave a space and join it again at your default level", async ({see
   await page.getByRole("link", {name: "Alerts"}).click()
 
   await expect(overridesCard(page)).toContainText("None yet")
+})
+
+const speechService = (page: Page) => page.getByLabel("Speech service")
+
+const apiKey = (page: Page) => page.getByLabel("API key", {exact: true})
+
+const saveSettings = (page: Page) => page.getByRole("button", {name: "Save Changes"}).click()
+
+test("US-215 choose a speech service, or none", async ({seed, as}) => {
+  await seed(({relay, user}) => {
+    const space = relay("space")
+
+    space.room("general", {name: "General"})
+    space.join(user.alice, "general")
+
+    space.relayList(user.alice)
+  })
+
+  const page = await as(users.alice, "/settings/content")
+
+  await speechService(page).selectOption({label: "PPQ"})
+  await saveSettings(page)
+
+  // A named service only answers with a key, so saving it without one would leave read out loud silently broken.
+  await expect(toast(page)).toContainText("Enter your PPQ API key, or choose None.")
+
+  await apiKey(page).fill("ppq-test")
+  await saveSettings(page)
+
+  await expect(toast(page)).toContainText("Your settings have been saved!")
+
+  await waitForToastToClear(page)
+  await page.reload()
+
+  await expect(speechService(page)).toHaveValue("ppq")
+  await expect(apiKey(page)).toHaveValue("ppq-test")
+
+  await speechService(page).selectOption({label: "None"})
+
+  // Choosing another service starts over, so one service's key never goes to another.
+  await expect(apiKey(page)).toHaveCount(0)
+
+  await saveSettings(page)
+
+  await expect(toast(page)).toContainText("Your settings have been saved!")
+
+  await waitForToastToClear(page)
+  await page.reload()
+
+  await expect(speechService(page)).toHaveValue("none")
+  await expect(apiKey(page)).toHaveCount(0)
+})
+
+test("US-216 use a speech server of your own", async ({seed, as}) => {
+  await seed(({relay, user}) => {
+    const space = relay("space")
+
+    space.room("general", {name: "General"})
+    space.join(user.alice, "general")
+
+    space.relayList(user.alice)
+  })
+
+  const page = await as(users.alice, "/settings/content")
+  const serverUrl = page.getByLabel("Server URL")
+
+  await speechService(page).selectOption({label: "Custom"})
+  await serverUrl.fill("ftp://speech.test/v1")
+  await saveSettings(page)
+
+  await expect(toast(page)).toContainText(
+    "Enter the server's full URL, starting with https or http.",
+  )
+
+  await serverUrl.fill("https://me:secret@speech.test/v1?model=kokoro")
+  await saveSettings(page)
+
+  await expect(toast(page)).toContainText("without a login, a query or a fragment")
+
+  await serverUrl.fill("https://speech.test/v1/")
+  await saveSettings(page)
+
+  await expect(toast(page)).toContainText("Enter a transcription model, a speech model, or both.")
+
+  // A server of your own can do without a key.
+  await page.getByLabel("Speech model").fill("kokoro")
+  await page.getByLabel("Speech voice").fill("af_bella")
+  await saveSettings(page)
+
+  await expect(toast(page)).toContainText("Your settings have been saved!")
+  await expect(serverUrl).toHaveValue("https://speech.test/v1")
+
+  await waitForToastToClear(page)
+  await page.reload()
+
+  await expect(speechService(page)).toHaveValue("custom")
+  await expect(serverUrl).toHaveValue("https://speech.test/v1")
+  await expect(apiKey(page)).toHaveValue("")
+  await expect(page.getByLabel("Transcription model")).toHaveValue("")
+  await expect(page.getByLabel("Speech model")).toHaveValue("kokoro")
+  await expect(page.getByLabel("Speech voice")).toHaveValue("af_bella")
+})
+
+test("US-217 keep speech set up from an older version", async ({seed, as}) => {
+  const words = "the ferry runs late on sundays"
+
+  const scenario = await seed(({relay, user, at}) => {
+    const space = relay("space")
+
+    space.room("general", {name: "General"})
+    space.join(user.alice, "general")
+    space.join(user.bob, "general")
+
+    space.relayList(user.alice)
+
+    // Before there was a choice of service, the settings held only an OpenRouter key. The reader takes plain json too.
+    space.event(user.alice, () =>
+      makeEvent(APP_DATA, {
+        tags: [["d", "flotilla/settings"]],
+        content: JSON.stringify({openrouter_key: "sk-or-old"}),
+      }),
+    )
+
+    space.message(user.bob, "general", words, at(10, MINUTE))
+  })
+
+  const page = await as(users.alice, "/settings/content")
+  const tts = await mockSpeech(page.context())
+
+  await expect(speechService(page)).toHaveValue("openrouter")
+  await expect(apiKey(page)).toHaveValue("sk-or-old")
+
+  await page.goto(roomPath(scenario.space("space").url, "general"))
+  await openMessageMenu(page, words)
+  await page.getByRole("button", {name: "Read Out Loud"}).click()
+
+  // This device hasn't agreed to send OpenRouter anything, so the first read asks before it does.
+  await dialog(page, "Send messages to OpenRouter?").getByRole("button", {name: "Continue"}).click()
+
+  await expect.poll(() => tts.spoken).toEqual([expect.stringContaining(words)])
 })

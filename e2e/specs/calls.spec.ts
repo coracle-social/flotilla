@@ -8,6 +8,7 @@ import {
   expect,
   makeCallRelay,
   makeTestUser,
+  mockSpeech,
   pageBar,
   test,
   toast,
@@ -499,4 +500,125 @@ test("US-209 a call that can't connect says so on both sides", async ({seed, as}
   await expect(callScreen(bob)).toContainText("Connecting…")
   await expect(callScreen(bob)).toContainText("The call couldn't connect", {timeout: 45_000})
   await expect(callScreen(alice)).toContainText("The call couldn't connect")
+})
+
+// The actions button only shows on hover, and the popover it opens holds Read out loud.
+const readOutLoud = async (page: Page, text: string) => {
+  await page
+    .locator("[data-event]")
+    .filter({hasText: text})
+    .getByRole("button", {name: "Message actions"})
+    .click()
+  await page.getByRole("button", {name: "Read out loud"}).click()
+}
+
+const enableReadOutLoud = async (page: Page) => {
+  const enable = dialog(page, "Enable read out loud?")
+
+  await enable.getByLabel("Speech service").selectOption({label: "OpenRouter"})
+  await enable.getByLabel("API key").fill("sk-or-test")
+  await enable.getByRole("button", {name: "Enable read out loud"}).click()
+}
+
+const readOutLoudPlayer = (page: Page) =>
+  page.locator("div.border-t").filter({has: page.getByRole("button", {name: "Stop reading"})})
+
+test("US-210 read a message out loud during a call", async ({seed, as}) => {
+  const words = "bring the spare oars"
+
+  await seed(({relay, user, at}) => {
+    const space = relay("space")
+
+    seedCaller(space, user.alice, "Alice Anchor")
+    seedCaller(space, user.bob, "Bob Barnacle")
+    seedFriends(space, user.alice, user.bob)
+    space.dm(user.bob, [user.alice], words, at(1, MINUTE))
+  })
+
+  const calls = makeCallRelay()
+  const alice = await as(users.alice, "/")
+  const bob = await as(users.bob, "/")
+  const tts = await mockSpeech(alice.context())
+  const leave = dialog(alice, "Leave the call?")
+
+  await openConversation(alice, calls, users.bob)
+  await openConversation(bob, calls, users.alice)
+
+  await callButton(alice).click()
+  await accept(bob)
+
+  await expect(callScreen(alice)).toContainText(TIMER)
+
+  await callScreen(alice).getByRole("button", {name: "Minimize the call"}).click()
+  await readOutLoud(alice, words)
+
+  // Nothing can read it yet, so the call isn't put to her until a service is set up.
+  const enable = dialog(alice, "Enable read out loud?")
+
+  await expect(enable).toBeVisible()
+  await expect(leave).toHaveCount(0)
+
+  await enable.getByRole("button", {name: "Go back"}).click()
+
+  await expect(enable).toHaveCount(0)
+  await expect(callBanner(alice)).toContainText(TIMER)
+  await expect(callScreen(bob)).toContainText(TIMER)
+
+  // Saving the service is agreeing to send it messages, so the call is put to her next.
+  await readOutLoud(alice, words)
+  await enableReadOutLoud(alice)
+
+  await expect(leave).toBeVisible()
+  expect(tts.spoken).toEqual([])
+
+  await leave.getByRole("button", {name: "Leave and read"}).click()
+
+  await expect(callScreen(bob)).toContainText("Call ended")
+  await expect.poll(() => tts.spoken).toEqual([words])
+  await expect(readOutLoudPlayer(alice)).toContainText("a message from Bob Barnacle")
+})
+
+test("US-211 a call that rings while a message is read", async ({seed, as}) => {
+  const words = "bring the spare oars"
+
+  await seed(({relay, user, at}) => {
+    const space = relay("space")
+
+    seedCaller(space, user.alice, "Alice Anchor")
+    seedCaller(space, user.bob, "Bob Barnacle")
+    seedFriends(space, user.alice, user.bob)
+    space.dm(user.bob, [user.alice], words, at(1, MINUTE))
+  })
+
+  const calls = makeCallRelay()
+  const alice = await as(users.alice, "/")
+  const bob = await as(users.bob, "/")
+  const tts = await mockSpeech(alice.context(), 30)
+  const player = readOutLoudPlayer(alice)
+
+  await openConversation(alice, calls, users.bob)
+  await openConversation(bob, calls, users.alice)
+
+  await callButton(bob).click()
+
+  await expect(callScreen(alice)).toContainText("Incoming voice call")
+
+  await callScreen(alice).getByRole("button", {name: "Minimize the call"}).click()
+
+  // She hasn't answered, so she isn't in the call, and reading leaves it ringing.
+  await readOutLoud(alice, words)
+  await enableReadOutLoud(alice)
+
+  await expect.poll(() => tts.spoken).toEqual([words])
+  await expect(player).toContainText("a message from Bob Barnacle")
+  await expect(dialog(alice, "Leave the call?")).toHaveCount(0)
+  await expect(callBanner(alice)).toContainText("Incoming voice call")
+  await expect(callScreen(bob)).toContainText("Ringing…")
+
+  // Answering puts the reading away, so it doesn't talk over the call.
+  await callBanner(alice).getByRole("button", {name: "Open the call"}).click()
+  await accept(alice)
+
+  await expect(callScreen(alice)).toContainText(TIMER)
+  await expect(player).toHaveCount(0)
 })

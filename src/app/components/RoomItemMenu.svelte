@@ -23,24 +23,27 @@
   import {roomPinLists} from "@app/core/plugins"
   import {HIDE_NOSTR} from "@app/core/env"
   import {deriveRoomPermissions, deriveUserAdminDelete} from "@app/areas/spaces/rooms"
-  import {shareEvent} from "@app/components/flows/share"
-  import {readEventAloud} from "@app/components/flows/readAloud"
-  import {toggleMessagePin} from "@app/components/flows/pins"
   import {pushModal} from "@app/navigation/dialogs"
+  import {hasReadableText} from "@app/tools/render"
+  import {shareEvent} from "@app/components/flows/share"
+  import {readOutLoud} from "@app/components/flows/speech"
+  import {toggleMessagePin} from "@app/components/flows/pins"
 
   type Props = {
     url: string
     event: TrustedEvent
+    quoted?: TrustedEvent
     onClick: () => void
   }
 
-  const {url, event, onClick}: Props = $props()
+  const {url, event, quoted, onClick}: Props = $props()
 
   const h = tagValue(tagSpec("h"), event.tags) ?? ""
   const pinIds = $roomPinLists.pins(url, h).$
   const permissions = deriveRoomPermissions(url, h)
   const adminDelete = deriveUserAdminDelete(url, event)
   const isPinned = $derived($pinIds.includes(event.id))
+  const canReadOutLoud = hasReadableText(quoted ?? event)
 
   const share = () => {
     onClick()
@@ -54,7 +57,7 @@
 
   const read = () => {
     onClick()
-    readEventAloud(event)
+    readOutLoud(quoted ?? event)
   }
 
   const createThread = () => {
@@ -116,12 +119,14 @@
   <li>
     <BookmarkButton {url} {event} {onClick} />
   </li>
-  <li>
-    <Button onclick={read}>
-      <Icon size={4} icon={VolumeLoud} />
-      Read Out Loud
-    </Button>
-  </li>
+  {#if canReadOutLoud}
+    <li>
+      <Button onclick={read}>
+        <Icon size={4} icon={VolumeLoud} />
+        Read Out Loud
+      </Button>
+    </li>
+  {/if}
   {#if h}
     <li>
       <Button onclick={createThread}>

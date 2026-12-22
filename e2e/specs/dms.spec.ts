@@ -688,9 +688,6 @@ test("US-183 choose which rules let a conversation out of Requests", async ({see
 })
 
 test("US-184 read a message out loud from the phone's message sheet", async ({seed, as}) => {
-  // DM-2: the sheet's history.back() lands after the prompt's pushState and closes the prompt too
-  test.fail()
-
   const words = "the harbour closes at dusk tonight"
 
   let his!: SeededRumor
@@ -731,13 +728,6 @@ test("US-184 read a message out loud from the phone's message sheet", async ({se
   await enable.getByLabel("Speech service").selectOption({label: "OpenRouter"})
   await enable.getByLabel("API key").fill("sk-or-test")
   await enable.getByRole("button", {name: "Enable read out loud"}).click()
-
-  // The text would go to the service just chosen, so the app names it before sending anything.
-  const warning = dialog(alice, "Send messages to OpenRouter?")
-
-  await expect(warning).toBeVisible()
-  expect(tts.spoken).toEqual([])
-  await warning.getByRole("button", {name: "Continue"}).click()
 
   await expect.poll(() => tts.spoken).toEqual([expect.stringContaining(words)])
 })

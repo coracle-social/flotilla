@@ -1,9 +1,13 @@
+import {sum} from "@welshman/lib"
+
 const WAV_BIT_DEPTH = 16
 
 const WAV_HEADER_LENGTH = 44
 
-export const toWav = (audio: AudioBuffer) => {
-  const {numberOfChannels, sampleRate, length} = audio
+// One wav of the buffers played in turn, which share the first one's channels and rate.
+export const toWav = (buffers: AudioBuffer[]) => {
+  const [{numberOfChannels, sampleRate}] = buffers
+  const length = sum(buffers.map(buffer => buffer.length))
   const bytesPerFrame = (numberOfChannels * WAV_BIT_DEPTH) / 8
   const dataLength = length * bytesPerFrame
   const wav = new ArrayBuffer(WAV_HEADER_LENGTH + dataLength)
@@ -27,18 +31,20 @@ export const toWav = (audio: AudioBuffer) => {
   ascii(36, "data")
   view.setUint32(40, dataLength, true)
 
-  const channels = Array.from({length: numberOfChannels}, (_, i) => audio.getChannelData(i))
-
   let offset = WAV_HEADER_LENGTH
 
-  for (let frame = 0; frame < length; frame++) {
-    for (const samples of channels) {
-      // A decoded sample runs from -1 to 1, and the two ends of a signed 16 bit range differ in size.
-      const sample = Math.max(-1, Math.min(1, samples[frame]))
+  for (const buffer of buffers) {
+    const channels = Array.from({length: numberOfChannels}, (_, i) => buffer.getChannelData(i))
 
-      view.setInt16(offset, Math.round(sample * (sample < 0 ? 0x8000 : 0x7fff)), true)
+    for (let frame = 0; frame < buffer.length; frame++) {
+      for (const samples of channels) {
+        // A decoded sample runs from -1 to 1, and the two ends of a signed 16 bit range differ in size.
+        const sample = Math.max(-1, Math.min(1, samples[frame]))
 
-      offset += 2
+        view.setInt16(offset, Math.round(sample * (sample < 0 ? 0x8000 : 0x7fff)), true)
+
+        offset += 2
+      }
     }
   }
 

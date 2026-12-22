@@ -1,32 +1,32 @@
 <script lang="ts">
   import Lock from "@assets/icons/lock-keyhole.svg?dataurl"
-  import type {VoiceTask} from "@lib/audio/voice"
+  import type {SpeechTask} from "@lib/speech/provider"
   import Field from "@lib/components/Field.svelte"
   import Icon from "@lib/components/Icon.svelte"
   import Link from "@app/components/Link.svelte"
   import {PLATFORM_NAME} from "@app/core/env"
-  import type {VoiceService} from "@app/core/settings"
+  import type {SpeechService} from "@app/core/settings"
   import {
-    CUSTOM_VOICE_SERVICE,
-    NO_VOICE_SERVICE,
-    getVoicePreset,
-    makeVoiceService,
-    voicePresets,
-  } from "@app/tools/audio/service"
+    CUSTOM_SPEECH_SERVICE,
+    NO_SPEECH_SERVICE,
+    getSpeechPreset,
+    makeSpeechService,
+    speechPresets,
+  } from "@app/tools/speech/service"
 
   type Props = {
-    service: VoiceService
-    task?: VoiceTask
+    service: SpeechService
+    task?: SpeechTask
   }
 
   let {service = $bindable(), task}: Props = $props()
 
-  const preset = $derived(getVoicePreset(service.preset))
-  const isCustom = $derived(service.preset === CUSTOM_VOICE_SERVICE)
+  const preset = $derived(getSpeechPreset(service.preset))
+  const isCustom = $derived(service.preset === CUSTOM_SPEECH_SERVICE)
 
   // Starting over clears the key, so one service's key never goes to another.
   const onPresetChange = (event: Event & {currentTarget: HTMLSelectElement}) => {
-    service = makeVoiceService(event.currentTarget.value)
+    service = makeSpeechService(event.currentTarget.value)
   }
 
   const onUrlFocus = () => {
@@ -50,15 +50,15 @@
   {#snippet input()}
     <select
       class="select input w-full"
-      name="voice-service"
+      name="speech-service"
       aria-label="Speech service"
       value={service.preset}
       onchange={onPresetChange}>
-      <option value={NO_VOICE_SERVICE}>{task ? "Choose a service" : "None"}</option>
-      {#each voicePresets as { id, name } (id)}
+      <option value={NO_SPEECH_SERVICE}>{task ? "Choose a service" : "None"}</option>
+      {#each speechPresets as { id, name } (id)}
         <option value={id}>{name}</option>
       {/each}
-      <option value={CUSTOM_VOICE_SERVICE}>Custom</option>
+      <option value={CUSTOM_SPEECH_SERVICE}>Custom</option>
     </select>
   {/snippet}
   {#snippet info()}
@@ -68,7 +68,7 @@
     {:else if preset}
       {preset.name} charges your account for each use.
     {:else if !task}
-      Read out loud and dictation can use an online service of your choice.
+      Read Out Loud and dictation can use an online service of your choice.
     {/if}
   {/snippet}
 </Field>
@@ -84,7 +84,7 @@
         onchange={onUrlChange}
         aria-label="Server URL"
         autocomplete="off"
-        name="voice-service-url"
+        name="speech-service-url"
         class="input w-full"
         inputmode="url"
         placeholder="https://speech.example.com/v1" />
@@ -103,7 +103,7 @@
           bind:value={service.key}
           aria-label="API key"
           autocomplete="off"
-          name="voice-service-key"
+          name="speech-service-key"
           class="grow"
           type="password" />
       </label>
@@ -119,7 +119,7 @@
     {/snippet}
   </Field>
 {/if}
-{#if isCustom && task !== "tts"}
+{#if isCustom && task !== "speak"}
   <Field>
     {#snippet label()}
       Transcription Model
@@ -129,7 +129,7 @@
         bind:value={service.transcriptionModel}
         aria-label="Transcription model"
         autocomplete="off"
-        name="voice-service-transcription-model"
+        name="speech-service-transcription-model"
         class="input w-full" />
     {/snippet}
     {#snippet info()}
@@ -140,7 +140,7 @@
     {/snippet}
   </Field>
 {/if}
-{#if isCustom && task !== "stt"}
+{#if isCustom && task !== "transcribe"}
   <Field>
     {#snippet label()}
       Speech Model
@@ -150,7 +150,7 @@
         bind:value={service.speechModel}
         aria-label="Speech model"
         autocomplete="off"
-        name="voice-service-speech-model"
+        name="speech-service-speech-model"
         class="input w-full" />
     {/snippet}
     {#snippet info()}
@@ -169,7 +169,7 @@
         bind:value={service.speechVoice}
         aria-label="Speech voice"
         autocomplete="off"
-        name="voice-service-speech-voice"
+        name="speech-service-speech-voice"
         class="input w-full" />
     {/snippet}
     {#snippet info()}

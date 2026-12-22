@@ -16,10 +16,11 @@
   import Button from "@lib/components/Button.svelte"
   import EmojiPicker from "@lib/components/EmojiPicker.svelte"
   import EventInfo from "@app/components/EventInfo.svelte"
-  import {pushModal} from "@app/navigation/dialogs"
+  import {popModal, pushModal} from "@app/navigation/dialogs"
   import {clip} from "@app/navigation/toast"
   import {publishReaction} from "@app/areas/messages"
-  import {readEventAloud} from "@app/components/flows/readAloud"
+  import {hasReadableText} from "@app/tools/render"
+  import {readOutLoud} from "@app/components/flows/speech"
   import {HIDE_NOSTR} from "@app/core/env"
 
   type Props = {
@@ -32,32 +33,33 @@
   const {event, pubkeys, reply, edit}: Props = $props()
 
   const tile = "button h-auto flex-col gap-1.5 py-4 text-xs"
+  const canReadOutLoud = event.kind === DIRECT_MESSAGE && hasReadableText(event)
 
   const onEmoji = (emoji: string) => {
-    history.back()
+    popModal()
     publishReaction(pubkeys, event, {content: emoji, tags: []})
   }
 
   const showEmojiPicker = () => pushModal(EmojiPicker, {onClick: onEmoji}, {replaceState: true})
 
   const sendReply = () => {
-    history.back()
+    popModal()
     reply()
   }
 
   const sendEdit = () => {
-    history.back()
+    popModal()
     edit?.()
   }
 
   const copyText = () => {
-    history.back()
+    popModal()
     clip(event.content)
   }
 
   const read = () => {
-    history.back()
-    readEventAloud(event)
+    popModal()
+    readOutLoud(event)
   }
 
   const showInfo = () => pushModal(EventInfo, {event}, {replaceState: true})
@@ -98,7 +100,7 @@
             <Icon size={4} icon={Copy} />
             Copy Text
           </Button>
-          {#if event.kind === DIRECT_MESSAGE}
+          {#if canReadOutLoud}
             <Button class="button button-neutral w-full" onclick={read}>
               <Icon size={4} icon={VolumeLoud} />
               Read Out Loud

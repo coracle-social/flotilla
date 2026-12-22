@@ -6,7 +6,7 @@
   import Toast from "@app/components/Toast.svelte"
   import CallBanner from "@app/components/CallBanner.svelte"
   import CallNotices from "@app/components/CallNotices.svelte"
-  import ReadAloudBanner from "@app/components/ReadAloudBanner.svelte"
+  import ReadOutLoudBanner from "@app/components/ReadOutLoudBanner.svelte"
   import PrimaryNav from "@app/components/PrimaryNav.svelte"
   import DirectCallAudio from "@app/components/DirectCallAudio.svelte"
   import DirectCallBanner from "@app/components/DirectCallBanner.svelte"
@@ -64,7 +64,7 @@
   {/if}
   <CallBanner />
   <CallNotices />
-  <ReadAloudBanner />
+  <ReadOutLoudBanner />
   <!-- The mobile nav is fixed over the page, so its footprint is reserved once here. -->
   <div class="h-[calc(var(--saib)+var(--mobile-nav-height))] shrink-0"></div>
 </div>

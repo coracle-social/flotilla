@@ -526,14 +526,15 @@ without looking at the screen.
 Acceptance:
 
 - "Read Out Loud" with no speech service set up asks for one, the same prompt
-  dictation uses, and saving it reads the message that was asked for.
+  dictation uses, and saving it reads the message that was asked for. The prompt says that the message's text goes to the service, including in a direct message, and saving it counts as agreeing to that.
 - A player sits at the bottom of the app naming whose message is being read,
   and closing it stops a read whose audio is still in flight.
 - A quote, a mention or a url in the message is named rather than spelled out.
 - The player starts on its own, pauses, scrubs, and closes, and closing it takes
   it away.
-- Read Out Loud is also in a direct message's menu, for text messages but not file messages.
-- The first Read Out Loud on a device warns that the message's text goes to the speech service, by name, once one is set up and before anything is sent. Going back reads nothing, and continuing doesn't warn again until the service changes.
+- Read Out Loud is in a room message's menu and a direct message's, and only for a message with text, not for a file or a voice note.
+- A message that is nothing but a quote reads the post it is drawn as, under that post's author, rather than "another message".
+- A service set up in Content Settings instead warns, by name, before the first read on a device that the message's text goes to it. Going back reads nothing, and continuing doesn't warn again until the service changes.
 
 ### US-115 — Connect a wallet while sending a zap
 
@@ -783,8 +784,8 @@ As alice on a phone, I want Read Out Loud in a message's sheet to work the first
 
 Acceptance:
 
-- Read Out Loud in a message's long-press sheet closes the sheet and opens "Enable read out loud?", which stays open.
-- Picking a service and saving its key warns that messages go to that service, and continuing reads the message.
+- Read Out Loud in a message's long-press sheet, in a room or a conversation, closes the sheet and opens "Enable read out loud?", which stays open.
+- Picking a service and saving its key reads the message.
 
 ### US-200 — Call someone from a conversation
 
@@ -879,6 +880,35 @@ As alice, I want to be told when a call couldn't connect, so that I don't think 
 Acceptance:
 
 - When a call is answered but no connection forms, both sides show "The call couldn't connect" after 30 seconds, rather than the side whose timer runs out second showing "Call ended" (finding DMC-5).
+
+### US-210 — Read a message out loud during a call
+
+As alice in a call, I want to choose between the call and a message read out loud, so that one doesn't talk over the other and I don't lose the call for nothing.
+
+Acceptance:
+
+- With no speech service set up, Read Out Loud asks for one first and doesn't mention the call, and going back leaves her in the call.
+- Once a service is set up, "Leave the call?" asks before anything is sent, with a "Leave and read" button.
+- Leaving ends the call on both sides and reads the message.
+
+### US-211 — A call that rings while a message is read
+
+As alice, I want a call that rings while I'm reading to stay ringing, and answering it to stop the reading, so that I can pick up without the two talking over each other.
+
+Acceptance:
+
+- A call still ringing for her isn't one she's in, so Read Out Loud doesn't ask to leave it, and it keeps ringing on both sides.
+- Answering a call, or starting one or joining a voice room, stops a message being read out loud.
+
+### US-212 — Replace a speech service key that was turned down
+
+As alice, I want to be asked for a new key when the speech service turns mine down, so that a revoked key doesn't end in a generic error.
+
+Acceptance:
+
+- When the service answers Read Out Loud with a 401, "Enable read out loud?" opens again with the service's own reason, as in "OpenRouter turned down your key: Invalid API key".
+- Any other refusal, such as a 403 for moderated input, shows "Failed to read the message out loud:" with the service's message.
+- Saving another key reads the message she asked for, without a warning.
 
 ## Articles & threads
 
@@ -1396,20 +1426,21 @@ Acceptance:
 
 - The dictation button opens a recording dialog, which records from the moment
   it opens and shows the microphone level while it runs.
-- Asking for a transcript with no provider set up offers to download the speech model, and "Use an online service instead" opens the speech service prompt that reading a message out loud uses. Recording and sending a voice note asks for nothing.
+- Asking for a transcript with no provider set up offers to download the dictation model, and "Use an online service instead" opens the speech service prompt that reading a message out loud uses. Recording and sending a voice note asks for nothing.
 - Both prompts sit over the dialog, and choosing an online service swaps the offer for its prompt. Leaving that prompt returns to the dialog, with the recording still waiting.
-- The first transcript on a device that would send the recording to a speech service warns about it first, over the recorder. The speech model offer doesn't warn, since nothing has left the device yet, so the warning comes once a service is set up, before the recording is sent. Going back returns to the recorder with the recording still waiting, and continuing doesn't warn again until the service changes.
+- The speech service prompt says that recordings go to the service, and saving it counts as agreeing to that, so the transcript follows without another warning.
 - The dialog stays open while a transcription is out, with the button that asked
   for it busy, rather than handing the wait to the composer.
-- A transcription that fails or comes back empty hands the recording back to
-  that dialog, so it can be played, retried, sent or discarded.
+- A transcription that fails or comes back empty says so in that dialog, which
+  keeps the recording so it can be played, tried again, sent or discarded.
+- A key the speech service turns down says so in the dialog with the service's reason, "Update key" opens its prompt over the dialog, and the recording is transcribed once a new key is saved.
 - Choosing to transcribe puts the transcript in the composer, ready to send.
 - Dismissing the dialog while a transcription is out keeps the transcription,
-  and the composer's own button shows the wait instead.
+  and the composer's own button shows the wait instead. A dismissed dialog never reopens by itself: a transcript goes into the composer, and a failure turns the button into "Open recording".
 - Leaving the room while a transcription is still out does not lose it: the
-  transcript lands in the composer that is there when it comes back.
+  transcript goes into the room's composer once it is there.
 
-### US-142 — Transcribe a recording on this device
+### US-218 — Transcribe a recording on this device
 
 As alice, I want my recordings transcribed on my own device, so that dictation costs nothing and the recordings it's confident in stay on my device.
 
@@ -1420,10 +1451,10 @@ Acceptance:
 - With the model downloaded, dictation transcribes on the device and asks for no
   speech service.
 - A recording the model cannot read goes to the speech service rather than being
-  transcribed as something else.
-- With no speech service set up, it says which languages the device reads.
+  transcribed as something else. So does one over five minutes long, and one the model fails on.
+- With no speech service set up, a recording the model cannot read or one over five minutes long says why in the dialog, and "Use a speech service" opens the speech service prompt over it. The service transcribes the recording once it's saved, without the model reading it again.
 - With the model downloaded and no speech service set up, dictation shows no privacy warning.
-- Removing the model hands dictation back to the speech service.
+- Removing the model hands dictation back to the speech service, and the next transcript warns again before a recording goes to it.
 
 ### US-126 — Send a voice note
 
@@ -2033,6 +2064,35 @@ Acceptance:
 
 - Leaving a space removes its own setting and its rooms' settings from the overrides on Settings › Alerts.
 - Joining it again offers the default level in the join dialog, and joining at the default brings none of the old settings back.
+
+### US-215 — Choose a speech service, or none
+
+As alice, I want to pick the online service that reads messages out loud and transcribes my recordings, so that my words go only where I choose.
+
+Acceptance:
+
+- Content Settings offers OpenRouter, PPQ, Together AI, Venice and a custom server, or None.
+- A named service needs an API key, so saving one without a key shows an error and saves nothing.
+- A saved service and its key survive a reload. Choosing None and saving removes the service.
+
+### US-216 — Use a speech server of my own
+
+As alice, I want to point read out loud and dictation at a server I run, so that my words go to no one else.
+
+Acceptance:
+
+- A custom server asks for its URL, a key it can do without, and a transcription model, a speech model or both.
+- Saving refuses a URL that isn't http or https, one with a login, a query or a fragment, and a server with neither model, saying which.
+- The URL is saved without a trailing slash, and the server survives a reload.
+
+### US-217 — Keep speech set up from an older version
+
+As alice, I want what an older version knew about my speech service to carry over, so that upgrading doesn't ask me for it again.
+
+Acceptance:
+
+- An OpenRouter key saved by an older version shows as the OpenRouter service in Content Settings.
+- The first Read Out Loud on a device asks before sending messages to OpenRouter, and continuing reads the message.
 
 ## Admin, moderation & hosting
 

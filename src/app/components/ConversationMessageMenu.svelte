@@ -8,7 +8,8 @@
   import ConversationMessageEmojiButton from "@app/components/ConversationMessageEmojiButton.svelte"
   import EventInfo from "@app/components/EventInfo.svelte"
   import {pushModal} from "@app/navigation/dialogs"
-  import {readEventAloud} from "@app/components/flows/readAloud"
+  import {hasReadableText} from "@app/tools/render"
+  import {readOutLoud} from "@app/components/flows/speech"
   import {HIDE_NOSTR} from "@app/core/env"
   import Pen from "@assets/icons/pen.svg?dataurl"
   import Reply from "@assets/icons/reply-2.svg?dataurl"
@@ -25,11 +26,13 @@
 
   const {event, pubkeys, tippy, replyTo, edit}: Props = $props()
 
+  const canReadOutLoud = event.kind === DIRECT_MESSAGE && hasReadableText(event)
+
   const reply = () => replyTo?.(event)
 
   const read = () => {
     tippy?.hide()
-    readEventAloud(event)
+    readOutLoud(event)
   }
 
   const showInfo = () => {
@@ -50,7 +53,7 @@
       <Icon size={4} icon={Pen} />
     </Button>
   {/if}
-  {#if event.kind === DIRECT_MESSAGE}
+  {#if canReadOutLoud}
     <Button
       aria-label="Read out loud"
       class="button button-neutral button-xs join-item"

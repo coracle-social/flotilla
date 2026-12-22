@@ -225,20 +225,32 @@ export type Tts = {
   // Stops answering. A request that arrives while this is on is held open until `release`.
   hold(): void
   release(): void
+  // Answers a request made with this key the way a service turns down a revoked one, with a 401.
+  refuseKey(key: string): void
 }
 
-// The OpenRouter preset in src/app/tools/audio/service.ts, which is the service the specs pick.
+// The OpenRouter preset in src/app/tools/speech/service.ts, which is the service the specs pick.
 const VOICE_API_URL = "https://openrouter.ai/api/v1"
 
 /** The speech service's text to speech, answering every request with the same silence. Raw pcm is refused. */
 export const mockSpeech = async (context: BrowserContext, seconds = 3): Promise<Tts> => {
   const spoken: string[] = []
+  const refusedKeys: string[] = []
 
   let held: Maybe<Promise<void>>
   let release: Maybe<() => void>
 
   await context.route(`${VOICE_API_URL}/audio/speech`, async route => {
     const {input, response_format} = JSON.parse(route.request().postData() ?? "{}")
+    const key =
+      route
+        .request()
+        .headers()
+        .authorization?.replace(/^Bearer /, "") ?? ""
+
+    if (refusedKeys.includes(key)) {
+      return route.fulfill({status: 401, json: {error: {message: "Invalid API key"}}})
+    }
 
     // The harness has no mp3 encoder, so it answers a wav, which the app decodes either way.
     if (response_format !== "mp3") {
@@ -265,6 +277,9 @@ export const mockSpeech = async (context: BrowserContext, seconds = 3): Promise<
     release: () => {
       release?.()
       held = undefined
+    },
+    refuseKey: (key: string) => {
+      refusedKeys.push(key)
     },
   }
 }

@@ -8,14 +8,15 @@
   import {pushModal} from "@app/navigation/dialogs"
   import {pushToast} from "@app/navigation/toast"
   import {trackSubmit} from "@app/components/flows/submit"
-  import {canServeVoice, getVoiceServiceName, userVoiceService} from "@app/tools/audio/service"
+  import {revokeConsent} from "@app/tools/speech/consent"
+  import {getSpeechServiceName, isServiceReady, userSpeechService} from "@app/tools/speech/service"
 
   const refresh = async () => {
     try {
       ready = await hasLocalStt()
     } catch (error) {
       console.error(error)
-      pushToast({theme: "error", message: "Speech model storage is unavailable on this device."})
+      pushToast({theme: "error", message: "Dictation model storage is unavailable on this device."})
     }
   }
   const download = () => pushModal(LocalSttEnable, {onReady: refresh})
@@ -23,6 +24,8 @@
     error => `Failed to remove the model: ${errorMessage(error)}`,
     async () => {
       await removeLocalStt()
+      // The consent said only the recordings the model can't read leave the device, and now every one does.
+      revokeConsent("transcribe")
       ready = false
     },
   )
@@ -33,7 +36,7 @@
 
 <Field>
   {#snippet label()}
-    <p>Dictation</p>
+    <p>Dictation Model</p>
   {/snippet}
   {#snippet input()}
     <div class="flex">
@@ -51,14 +54,14 @@
   {#snippet info()}
     <p>
       {#if ready}
-        Recordings the model is confident in are transcribed on this device.
+        Recordings the model can read are transcribed on this device.
       {:else}
         Download a model to transcribe recordings on this device.
       {/if}
-      {#if canServeVoice($userVoiceService, "stt")}
-        Any it isn't confident in go to {getVoiceServiceName($userVoiceService)}.
+      {#if isServiceReady($userSpeechService, "transcribe")}
+        Any it can't read go to {getSpeechServiceName($userSpeechService)}.
       {:else}
-        Any it isn't confident in need a speech service.
+        Any it can't read need a speech service.
       {/if}
     </p>
   {/snippet}

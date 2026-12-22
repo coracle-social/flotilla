@@ -1,6 +1,7 @@
-import {ParsedType, parse, renderAsText, summarize} from "@welshman/content"
+import {ParsedType, isLink, parse, renderAsText, summarize} from "@welshman/content"
 import type {Parsed, SummaryName} from "@welshman/content"
 import type {TrustedEvent} from "@welshman/util"
+import {parseImetas} from "@welshman/domain"
 import {profiles} from "@app/core/plugins"
 
 const summaryName: SummaryName = parsed =>
@@ -33,4 +34,13 @@ export const renderEventAsSummary = (event: TrustedEvent) => {
   const lines = splitLines(parse(event))
 
   return renderSummary(lines.find(hasProse) || lines[0] || [])
+}
+
+// A file rides along as a link its imeta names, which leaves nothing to read.
+export const hasReadableText = (event: TrustedEvent) => {
+  const fileUrls = parseImetas(event.tags).map(imeta => imeta.url)
+
+  return parse(event).some(
+    parsed => parsed.raw.trim() && !(isLink(parsed) && fileUrls.includes(parsed.raw)),
+  )
 }

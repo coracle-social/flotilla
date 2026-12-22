@@ -2,8 +2,8 @@ import {int, MINUTE} from "@welshman/lib"
 import {hasLocalStt, transcribeLocally} from "@lib/stt"
 import {sttModel} from "@lib/stt/models"
 import {decodeMono} from "@lib/audio/codec"
-import {VoiceDeclined} from "@lib/audio/voice"
-import type {VoiceProvider} from "@lib/audio/voice"
+import {RecordingDeclined} from "@lib/speech/provider"
+import type {SpeechProvider} from "@lib/speech/provider"
 
 /**
  * The model answers a language it does not read as fluent nonsense in one it does, and the mean
@@ -13,26 +13,27 @@ import type {VoiceProvider} from "@lib/audio/voice"
  */
 const minimumConfidence = 0.76
 
-// Generating speech on a phone is slower than playing it, so only stt runs here.
-export const makeLocalProvider = ({declinedMessage}: {declinedMessage: string}): VoiceProvider => ({
-  name: "local",
+// Generating speech on a phone is slower than playing it, so this provider only transcribes.
+export const localProvider: SpeechProvider = {
   isRemote: false,
   ready: () => hasLocalStt(),
-  stt: async (audio: File, signal?: AbortSignal) => {
+  transcribe: async (audio: File, signal?: AbortSignal) => {
     const samples = await decodeMono(audio, sttModel.sampleRate)
 
     if (samples.length > sttModel.sampleRate * int(5, MINUTE)) {
-      throw new Error(
-        "Transcribe recordings up to five minutes long. You can still send this recording as a voice note.",
+      throw new RecordingDeclined(
+        "This device transcribes recordings up to five minutes long. A speech service can transcribe longer ones.",
       )
     }
 
     const {text, confidence} = await transcribeLocally(samples, signal)
 
     if (text && confidence < minimumConfidence) {
-      throw new VoiceDeclined(declinedMessage)
+      throw new RecordingDeclined(
+        `This device reads ${sttModel.languages}. A speech service can transcribe anything else.`,
+      )
     }
 
     return text
   },
-})
+}

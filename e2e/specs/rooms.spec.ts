@@ -1,4 +1,4 @@
-import {neventEncode} from "nostr-tools/nip19"
+import {neventEncode, npubEncode} from "nostr-tools/nip19"
 import {DAY, HOUR, MINUTE, WEEK, int, now, sortBy} from "@welshman/lib"
 import {
   MESSAGE,
@@ -11,6 +11,7 @@ import {
   tagSpec,
   tagValue,
 } from "@welshman/util"
+import {Thread} from "@welshman/domain"
 import type {Locator, Page} from "@playwright/test"
 import {
   composer,
@@ -21,6 +22,7 @@ import {
   message,
   messageActions,
   messages,
+  mockSpeech,
   openMessageMenu,
   openRoomDetail,
   pageBar,
@@ -867,4 +869,218 @@ test("US-192 keep a run of joins in place while older history loads", async ({se
   // The first week's half drew on its own before the rest arrived, and the row grew where it stood.
   expect(runs.seen[0]).toBe("2 people")
   expect(runs.removed).toBe(0)
+})
+
+// The player sits under the page, and its close button is the one control it always has.
+const readOutLoudPlayer = (page: Page) =>
+  page.locator("div.border-t").filter({has: page.getByRole("button", {name: "Stop reading"})})
+
+// A menu stays in the document for a moment after it closes, so the one to use is the one open.
+const openMenu = (page: Page) => page.locator('.tippy-box[data-state="visible"]')
+
+const readOutLoud = async (page: Page, item: Locator) => {
+  await item.getByRole("button", {name: "More options"}).click()
+  await openMenu(page).getByRole("button", {name: "Read Out Loud"}).click()
+}
+
+const enableReadOutLoud = async (page: Page, key: string) => {
+  const enable = dialog(page, "Enable read out loud?")
+
+  await enable.getByLabel("Speech service").selectOption({label: "OpenRouter"})
+  await enable.getByLabel("API key").fill(key)
+  await enable.getByRole("button", {name: "Enable read out loud"}).click()
+}
+
+test("US-119 have a message read out loud", async ({seed, as}) => {
+  const post = "Mooring fees go up in the spring, so pay for the year before March."
+  const photoUrl = "https://images.test/harbour.png"
+
+  let mentioning!: SeededEvent
+  let quoting!: SeededEvent
+  let photo!: SeededEvent
+
+  const scenario = await seed(({relay, user, at}) => {
+    const space = relay("space")
+
+    space.room("general", {name: "General"})
+    space.room("lounge", {name: "Lounge"})
+    space.join(user.alice, "general")
+    space.join(user.bob, "general", "lounge")
+    space.join(user.carol, "general", "lounge")
+    space.profile(user.bob, {name: "Bob Barnacle"})
+    space.profile(user.carol, {name: "Carol Cutter"})
+    seedChatter(space, user.bob)
+    seedChatter(space, user.carol)
+
+    const thread = space.event(
+      user.carol,
+      () =>
+        space
+          .kind(Thread)
+          .writer()
+          .setRoom(space.url, "lounge")
+          .setTitle("Mooring fees")
+          .setContent(post)
+          .renderTemplate(),
+      at(4, HOUR),
+    )
+
+    mentioning = space.message(
+      user.bob,
+      "general",
+      `ask nostr:${npubEncode(user.carol.pubkey)} about https://tides.test/today`,
+      at(3, HOUR),
+    )
+
+    // Nothing but a reference, which the room draws as the post it points at.
+    quoting = space.event(
+      user.bob,
+      () =>
+        makeEvent(MESSAGE, {
+          content: `nostr:${neventEncode({id: thread.id, relays: [space.url]})}`,
+          tags: [["h", "general"]],
+        }),
+      at(2, HOUR),
+    )
+
+    photo = space.event(
+      user.bob,
+      () =>
+        makeEvent(MESSAGE, {
+          content: photoUrl,
+          tags: [
+            ["h", "general"],
+            ["imeta", `url ${photoUrl}`, "m image/png"],
+          ],
+        }),
+      at(1, HOUR),
+    )
+  })
+
+  const {url} = scenario.space("space")
+  const alice = await as(users.alice, roomPath(url, "general"))
+  const tts = await mockSpeech(alice.context(), 30)
+  const mention = alice.locator(`[data-event="${mentioning.id}"]`)
+  const quote = alice.locator(`[data-event="${quoting.id}"]`)
+  const player = readOutLoudPlayer(alice)
+
+  // The mention is read by the name it's drawn with, so the profile has to be in first.
+  await expect(mention).toContainText("Carol Cutter")
+
+  // No service is set up yet, so reading asks for one, and says what it will be sent.
+  await readOutLoud(alice, mention)
+  await expect(dialog(alice, "Enable read out loud?")).toContainText("In a direct message")
+  await enableReadOutLoud(alice, "sk-or-test")
+
+  await expect.poll(() => tts.spoken).toEqual(["ask Carol Cutter about a link to tides.test"])
+  await expect(player).toContainText("a message from Bob Barnacle")
+  await expect(player.getByRole("button", {name: "Pause message"})).toBeVisible()
+
+  await player.getByRole("button", {name: "Pause message"}).click()
+  await player.getByRole("slider", {name: "Seek within the message"}).evaluate(slider => {
+    if (slider instanceof HTMLInputElement) {
+      slider.value = "12"
+      slider.dispatchEvent(new Event("input", {bubbles: true}))
+    }
+  })
+
+  await expect(player).toContainText("0:12 / 0:30")
+  await expect(player.getByRole("button", {name: "Play message"})).toBeVisible()
+
+  await player.getByRole("button", {name: "Stop reading"}).click()
+
+  await expect(player).toHaveCount(0)
+
+  // The quote is read as the post on screen.
+  await expect(quote).toContainText(post)
+  await readOutLoud(alice, quote)
+
+  await expect.poll(() => tts.spoken).toHaveLength(2)
+  expect(tts.spoken[1]).toBe(post)
+  await expect(player).toContainText("a message from Carol Cutter")
+
+  // A file has nothing to read, as in a direct message.
+  await alice
+    .locator(`[data-event="${photo.id}"]`)
+    .getByRole("button", {name: "More options"})
+    .click()
+
+  await expect(openMenu(alice).getByRole("button", {name: "Share Message"})).toBeVisible()
+  await expect(openMenu(alice).getByRole("button", {name: "Read Out Loud"})).toHaveCount(0)
+})
+
+test("US-184 read a room message out loud from the phone's message sheet", async ({seed, as}) => {
+  const words = "the harbour closes at dusk tonight"
+
+  const scenario = await seed(({relay, user, at}) => {
+    const space = relay("space")
+
+    space.room("general", {name: "General"})
+    space.join(user.alice, "general")
+    space.join(user.bob, "general")
+    space.profile(user.bob, {name: "Bob Barnacle"})
+    space.message(user.bob, "general", words, at(20, MINUTE))
+  })
+
+  const {url} = scenario.space("space")
+
+  // A touch context, so a message's actions are the sheet rather than the hover menu.
+  const alice = await as(users.alice, roomPath(url, "general"), {context: {hasTouch: true}})
+  const tts = await mockSpeech(alice.context())
+
+  await message(alice, words).getByText(words).click()
+
+  const sheet = dialog(alice, "Message actions")
+
+  await sheet.getByRole("button", {name: "More Options"}).click()
+  await sheet.getByRole("button", {name: "Read Out Loud"}).click()
+
+  const enable = dialog(alice, "Enable read out loud?")
+
+  // The sheet goes back through history as the prompt opens, so the prompt has to outlast that back.
+  await expect(sheet).toHaveCount(0)
+  await alice.waitForTimeout(1000)
+  await expect(enable).toBeVisible({timeout: 5_000})
+
+  await enableReadOutLoud(alice, "sk-or-test")
+
+  await expect.poll(() => tts.spoken).toEqual([words])
+})
+
+test("US-212 replace a speech service key that was turned down", async ({seed, as}) => {
+  const words = "the harbour closes at dusk tonight"
+
+  const scenario = await seed(({relay, user, at}) => {
+    const space = relay("space")
+
+    space.room("general", {name: "General"})
+    space.join(user.alice, "general")
+    space.join(user.bob, "general")
+    space.profile(user.bob, {name: "Bob Barnacle"})
+    space.message(user.bob, "general", words, at(20, MINUTE))
+  })
+
+  const {url} = scenario.space("space")
+  const alice = await as(users.alice, roomPath(url, "general"))
+  const tts = await mockSpeech(alice.context())
+
+  tts.refuseKey("sk-or-revoked")
+
+  await readOutLoud(alice, message(alice, words))
+  await enableReadOutLoud(alice, "sk-or-revoked")
+
+  const enable = dialog(alice, "Enable read out loud?")
+
+  // The prompt opens again with the service's own reason, once the first one has gone.
+  await expect(enable.getByText("OpenRouter turned down your key: Invalid API key")).toBeVisible()
+  await expect(enable).toHaveCount(1)
+  expect(tts.spoken).toEqual([])
+
+  await enable.getByLabel("API key").fill("sk-or-fresh")
+  await enable.getByRole("button", {name: "Enable read out loud"}).click()
+
+  // Saving a service is agreeing to send it messages, so the message is read without a warning.
+  await expect.poll(() => tts.spoken).toEqual([words])
+  await expect(readOutLoudPlayer(alice)).toContainText("a message from Bob Barnacle")
+  await expect(dialog(alice, "Send messages to OpenRouter?")).toHaveCount(0)
 })
