@@ -100,7 +100,7 @@
 
 <div class={cx("composer", className)}>
   {#if $composer.cards.length > 0}
-    <div class="flex gap-2 overflow-x-auto p-2 pb-0">
+    <div class="flex gap-2 overflow-x-auto rounded-t-[inherit] p-2 pb-0">
       {#each $composer.cards as card (JSON.stringify(card.entity.value))}
         <ComposerCard {card} {url} attachments={$composer.attachments} onRemove={removeCard} />
       {/each}

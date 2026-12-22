@@ -342,7 +342,7 @@ export const mockTranscriptions = async (context: BrowserContext, text: string):
   }
 }
 
-// getBlossomServer probes the space's own origin, then the user's kind-10063 list, then this.
+// getBlossomServers tries the space's own origin, then the user's kind-10063 list, then this.
 export const DEFAULT_BLOSSOM_ORIGIN = "https://blossom.primal.net"
 
 export type BlossomOptions = {
@@ -357,8 +357,8 @@ export type BlossomHandle = {
   // Holds every upload open until `release`, which makes the in-flight state a fact rather than a race.
   hold(): void
   release(): void
-  // Refuses every upload probe from here on, with a reason the app has to show.
-  refuse(reason: string): void
+  // Refuses every upload probe from here on, with a reason the app has to show, as a 400 unless told otherwise.
+  refuse(reason: string, status?: number): void
 }
 
 /** A blossom server that keeps what it was given, hashing an upload exactly as the real thing would. */
@@ -369,6 +369,7 @@ export const mockBlossom = async (context: BrowserContext, {server}: BlossomOpti
   let held = Promise.resolve()
   let open = () => {}
   let refusal = ""
+  let refusalStatus = 400
 
   const handle: BlossomHandle = {
     install: async context => {
@@ -382,7 +383,7 @@ export const mockBlossom = async (context: BrowserContext, {server}: BlossomOpti
           if (method === "HEAD") {
             if (refusal) {
               return route.fulfill({
-                status: 400,
+                status: refusalStatus,
                 headers: {
                   "X-Reason": refusal,
                   "Access-Control-Allow-Origin": "*",
@@ -427,8 +428,9 @@ export const mockBlossom = async (context: BrowserContext, {server}: BlossomOpti
       })
     },
     release: () => open(),
-    refuse: reason => {
+    refuse: (reason, status = 400) => {
       refusal = reason
+      refusalStatus = status
     },
   }
 

@@ -21,9 +21,9 @@
   const favoritedPubkeys = $derived(remove($user.pubkey, $favorited))
 </script>
 
-<div class="flex flex-col gap-4 text-left">
+<div class="@container flex flex-col gap-4 text-left">
   <div class="flex flex-col gap-2">
-    <div class="relative flex gap-2 sm:gap-4">
+    <div class="relative flex flex-wrap items-start gap-2 sm:gap-4 @lg:flex-nowrap">
       <div class="relative">
         <div class="relative">
           <div
@@ -38,9 +38,11 @@
           </div>
         {/if}
       </div>
-      <div class="min-w-0">
+      <div class="min-w-0 flex-1">
         <RelayName {url} class="truncate whitespace-nowrap text-lg sm:text-xl" />
         <p class="text-xs sm:text-sm opacity-75">{url}</p>
+      </div>
+      <div class="basis-full empty:hidden @lg:basis-auto @lg:shrink-0 @lg:pt-1">
         {@render children?.()}
       </div>
     </div>

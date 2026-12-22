@@ -3,7 +3,7 @@
   import Bookmark from "@assets/icons/nav/bookmark.png"
   import Letter from "@assets/icons/nav/letter.png"
   import Magnifier from "@assets/icons/nav/magnifier.png"
-  import UserRounded from "@assets/icons/user-rounded.svg?dataurl"
+  import User from "@assets/icons/nav/user.png"
   import Settings from "@assets/icons/settings.svg?dataurl"
   import Sidebar from "@assets/icons/sidebar-minimalistic.svg?dataurl"
   import Icon from "@lib/components/Icon.svelte"
@@ -60,7 +60,7 @@
       {#if $userProfile?.picture()}
         <ImageIcon alt="Settings" src={$userProfile.picture()!} class="rounded-full" size={10} />
       {:else}
-        <ImageIcon alt="Settings" src={UserRounded} class="rounded-full" size={8} />
+        <Icon icon={User} size={10} />
       {/if}
     </PrimaryNavItem>
     <PrimaryNavItem

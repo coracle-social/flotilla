@@ -269,6 +269,45 @@ test("US-057 attach and send an image", async ({seed, as}) => {
   await expect(sendButton(alice)).toBeDisabled()
 })
 
+test("US-219 upload where a space keeps its media server for members", async ({seed, as}) => {
+  const scenario = await seed(({relay, user}) => {
+    const space = relay("space")
+
+    space.room("general", {name: "General"})
+    space.join(user.alice, "general")
+    space.profile(user.alice, {name: user.alice.name})
+  })
+
+  const space = scenario.space("space")
+  const spaceOrigin = new URL(space.url.replace(/^ws/, "http")).origin
+
+  // The test relays run no media server, so this one says it does.
+  const relayInfo = {
+    [space.url]: {
+      supported_nips: [1, 9, 11, 29, 40, 42, 43, 45, 50, 59, 62, 70, 77, 86, "BUD-02", "BUD-06"],
+    },
+  }
+
+  const alice = await as(users.alice, roomPath(space.url, "general"), {relayInfo})
+  const spaceMedia = await mockBlossom(alice.context(), {server: spaceOrigin})
+
+  await mockBlossom(alice.context(), {server: DEFAULT_BLOSSOM_ORIGIN})
+  await attachFile(alice, gifFile("first.gif"))
+  await expect(sendButton(alice)).toBeEnabled()
+  await composer(alice).press("Enter")
+
+  await expect(timeline(alice).locator(`img[src^="${spaceOrigin}/"]`)).toBeVisible()
+
+  // caravel's answer to a key it doesn't list as a member.
+  spaceMedia.refuse("only members of this relay can use its media server", 403)
+
+  await attachFile(alice, gifFile("second.gif"))
+  await expect(sendButton(alice)).toBeEnabled()
+  await composer(alice).press("Enter")
+
+  await expect(timeline(alice).locator(`img[src^="${DEFAULT_BLOSSOM_ORIGIN}/"]`)).toBeVisible()
+})
+
 test("US-058 drafts survive navigating away", async ({seed, as}) => {
   await seed(({relay, user, at}) => {
     const space = relay("space")

@@ -1,5 +1,5 @@
 import type {Maybe} from "@welshman/lib"
-import {first, ms, normalizeUrl, parseJson, sha256, simpleCache} from "@welshman/lib"
+import {first, ms, normalizeUrl, parseJson, sha256, simpleCache, uniq} from "@welshman/lib"
 import {canUploadBlob, encryptFile, makeBlossomAuthEvent, uploadBlob} from "@welshman/util"
 import {Nip01Signer} from "@welshman/signer"
 import {app} from "@app/core/app"
@@ -45,13 +45,7 @@ export type GetBlossomServerOptions = {
   url?: string
 }
 
-export const getBlossomServer = async (options: GetBlossomServerOptions = {}) => {
-  if (options.url) {
-    if (await hasBlossomSupport(options.url)) {
-      return normalizeBlossomUrl(options.url)
-    }
-  }
-
+const getUserBlossomServer = () => {
   const $pubkey = app.get().user?.pubkey
 
   if ($pubkey) {
@@ -63,6 +57,17 @@ export const getBlossomServer = async (options: GetBlossomServerOptions = {}) =>
   }
 
   return first(DEFAULT_BLOSSOM_SERVERS)!
+}
+
+// The servers to try in turn: a space's own media server, then the user's, which takes what a space keeps for its members.
+export const getBlossomServers = async (options: GetBlossomServerOptions = {}) => {
+  const userServer = getUserBlossomServer()
+
+  if (options.url && (await hasBlossomSupport(options.url))) {
+    return uniq([normalizeBlossomUrl(options.url), userServer])
+  }
+
+  return [userServer]
 }
 
 export type CompressFileOptions = {
@@ -141,6 +146,52 @@ export const makeImetaTag = (file: File, result: UploadResult) => {
   ]
 }
 
+type ServerUpload = {
+  status: number
+  error?: string
+  task?: {url: string; sha256: string}
+}
+
+const uploadToServer = async (
+  server: string,
+  file: File,
+  hash: string,
+  signal: AbortSignal,
+): Promise<ServerUpload> => {
+  const $signer = app.get().user?.signer || Nip01Signer.ephemeral()
+  const authEvent = await $signer.sign(
+    makeBlossomAuthEvent({action: "upload", server, hashes: [hash]}),
+  )
+
+  // A 404 or a 405 is a server that doesn't implement BUD-06 rather than one saying no.
+  const check = await canUploadBlob(server, {
+    authEvent,
+    signal,
+    headers: {
+      "X-Content-Type": file.type,
+      "X-Content-Length": String(file.size),
+      "X-SHA-256": hash,
+    },
+  })
+
+  if (![200, 404, 405].includes(check.status)) {
+    return {
+      status: check.status,
+      error: check.headers.get("X-Reason") || `${file.name} was refused (HTTP ${check.status})`,
+    }
+  }
+
+  const res = await uploadBlob(server, file, {authEvent, signal})
+  const text = await res.text()
+  const task = parseJson(text)
+
+  if (task?.uploaded) {
+    return {status: res.status, task}
+  }
+
+  return {status: res.status, error: text || `Failed to upload file (HTTP ${res.status})`}
+}
+
 const attemptUpload = async (
   file: File,
   options: UploadFileOptions,
@@ -172,39 +223,22 @@ const attemptUpload = async (
     // A subtype worth putting on a url is a plain word.
     const [, subtype = ""] = type.split("/")
     const ext = /^[a-z0-9]+$/.test(subtype) ? "." + subtype : ""
-    const server = await getBlossomServer(options)
-    const hashes = [await sha256(await file.arrayBuffer())]
-    const $signer = app.get().user?.signer || Nip01Signer.ephemeral()
-    const authTemplate = makeBlossomAuthEvent({action: "upload", server, hashes})
-    const authEvent = await $signer.sign(authTemplate)
+    const hash = await sha256(await file.arrayBuffer())
 
-    // A 404 or a 405 is a server that doesn't implement BUD-06 rather than one saying no.
-    const check = await canUploadBlob(server, {
-      authEvent,
-      signal,
-      headers: {
-        "X-Content-Type": file.type,
-        "X-Content-Length": String(file.size),
-        "X-SHA-256": hashes[0],
-      },
-    })
+    let upload: ServerUpload = {status: 0}
 
-    if (![200, 404, 405].includes(check.status)) {
-      return {error: check.headers.get("X-Reason") || `${name} was refused (HTTP ${check.status})`}
+    for (const server of await getBlossomServers(options)) {
+      upload = await uploadToServer(server, file, hash, signal)
+
+      if (upload.status !== 401 && upload.status !== 403) {
+        break
+      }
     }
 
-    const res = await uploadBlob(server, file, {authEvent, signal})
-    const text = await res.text()
+    const {task, error} = upload
 
-    let task
-    try {
-      task = parseJson(text)
-    } catch (e) {
-      return {error: text}
-    }
-
-    if (!task?.uploaded) {
-      return {error: text || `Failed to upload file (HTTP ${res.status})`}
+    if (!task) {
+      return {error}
     }
 
     // Always append correct file extension if we encrypted the file, or if it's missing

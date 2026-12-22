@@ -1379,6 +1379,18 @@ Acceptance:
   refuses stays in the composer with its reason on its card, and holds back
   sending until it is removed.
 
+### US-219 — Upload where a space keeps its media server for members
+
+As alice, I want an image to upload even when a space's own media server only
+takes uploads from its members, so that posting in a space anyone can post in
+doesn't fail on the picture.
+
+Acceptance:
+
+- In a space whose relay runs a media server, an image is uploaded there.
+- When that server refuses the upload as unauthorized (401 or 403), the image
+  goes to alice's own media server, or the default one, and the message sends.
+
 ### US-142 — An upload that never answers gives up
 
 As alice, I want a stalled upload to fail on its own, so that a server that stops
