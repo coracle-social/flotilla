@@ -12,6 +12,7 @@
   import Bell from "@assets/icons/bell.svg?dataurl"
   import Icon from "@lib/components/Icon.svelte"
   import Button from "@lib/components/Button.svelte"
+  import Spinner from "@lib/components/Spinner.svelte"
   import MenuButton from "@lib/components/MenuButton.svelte"
   import Tooltip from "@lib/components/Tooltip.svelte"
   import Modal from "@lib/components/Modal.svelte"
@@ -31,6 +32,8 @@
   import {publishRoomList} from "@app/tools/publish"
   import {userNotificationSettings} from "@app/tools/alerts/preferences"
   import {pushModal} from "@app/navigation/dialogs"
+  import {pushToast} from "@app/navigation/toast"
+  import {trackSubmit} from "@app/components/flows/submit"
 
   type Props = {
     url: string
@@ -55,13 +58,32 @@
 
   const showNotifications = () => pushModal(NotificationsDialog, {url, h})
 
-  const toggleFavorite = () => {
-    if (isFavorite) {
-      $roomLists.removeRoom(h, url).then(publishRoomList)
-    } else {
-      $roomLists.addRoom(h, url).then(publishRoomList)
-    }
-  }
+  const {loading: savingFavorite, submit: toggleFavorite} = trackSubmit(
+    () => "Failed to update your favorite rooms.",
+    async () => {
+      wantsFavorite = !isFavorite
+
+      try {
+        const command = wantsFavorite
+          ? await $roomLists.addRoom(h, url)
+          : await $roomLists.removeRoom(h, url)
+        const publication = publishRoomList(command)
+
+        // The room moves in the nav once the repository holds the new list, which publishing doesn't wait for.
+        await publication.written()
+
+        publication.getFatalError().then(error => {
+          if (error) {
+            pushToast({theme: "error", message: error})
+          }
+        })
+      } finally {
+        wantsFavorite = undefined
+      }
+    },
+  )
+
+  let wantsFavorite = $state<boolean>()
 </script>
 
 <Modal label="Room details">
@@ -151,10 +173,19 @@
       <strong class="text-lg">Room Settings</strong>
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2">
-          <Icon icon={Bookmark} />
+          {#if $savingFavorite}
+            <Spinner size="xs" />
+          {:else}
+            <Icon icon={Bookmark} />
+          {/if}
           <span>Favorite</span>
         </div>
-        <input type="checkbox" class="toggle" checked={isFavorite} onchange={toggleFavorite} />
+        <input
+          type="checkbox"
+          class="toggle"
+          checked={wantsFavorite ?? isFavorite}
+          disabled={$savingFavorite}
+          onchange={toggleFavorite} />
       </div>
       <Button class="flex items-center justify-between gap-4 text-left" onclick={showNotifications}>
         <div class="flex min-w-0 items-center gap-2">
