@@ -511,17 +511,22 @@ test("US-125 dictate a message", async ({seed, as}) => {
   await expect(enable).toHaveCount(1)
   await expect(recorder).toHaveCount(1)
 
-  // Leaving the prompt hands the recording back to the recorder, still playable.
+  // Leaving the prompt goes back to the recording, which carries on.
   await enable.getByRole("button", {name: "Go back"}).click()
 
   await expect(enable).toHaveCount(0)
-  await expect(recorder.locator("audio")).toBeVisible()
+  await expect(recorder.getByRole("meter")).toBeVisible()
   await recorder.getByRole("button", {name: "Transcribe"}).click()
   await offer.getByRole("button", {name: "Use an online service instead"}).click()
 
   await enable.getByLabel("Speech service").selectOption({label: "OpenRouter"})
   await enable.getByLabel("API key").fill("sk-or-test")
   await enable.getByRole("button", {name: "Enable dictation"}).click()
+
+  // Setting up comes back to the recording, so the user says what they meant before it's transcribed.
+  await expect(enable).toHaveCount(0)
+  await expect(recorder.getByRole("meter")).toBeVisible()
+  await recorder.getByRole("button", {name: "Transcribe"}).click()
 
   // Saving the service is agreeing to send it recordings, so the transcript follows without a warning.
   await expect(composer(alice)).toHaveValue(/the tide turns at six/)
@@ -608,7 +613,10 @@ test("US-218 transcribe a recording on this device", async ({seed, as}) => {
 
   localStt.release()
 
-  // Nothing leaves the device, so the transcript follows the download without a warning.
+  // The download comes back to the recording, and nothing leaves the device, so no warning follows.
+  await expect(offer).toHaveCount(0)
+  await recorder.getByRole("button", {name: "Transcribe"}).click()
+
   await expect(composer(alice)).toHaveValue(/the tide turns at six/)
   await expect(recorder).toHaveCount(0)
 

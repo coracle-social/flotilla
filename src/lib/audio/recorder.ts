@@ -9,6 +9,8 @@ const EXTENSIONS_BY_MIME_TYPE: Record<string, string> = {
 export type Recorder = {
   // The microphone itself, so a level meter can read it while the recording runs.
   track: MediaStreamTrack
+  pause: () => void
+  resume: () => void
   stop: () => void
   // Resolves once recording has stopped, with the audio named for the format the recorder chose.
   audio: Promise<File>
@@ -37,5 +39,11 @@ export const record = async (name: string): Promise<Recorder> => {
     })
   })
 
-  return {track: stream.getAudioTracks()[0], stop: () => recorder.stop(), audio}
+  return {
+    track: stream.getAudioTracks()[0],
+    pause: () => recorder.pause(),
+    resume: () => recorder.resume(),
+    stop: () => recorder.stop(),
+    audio,
+  }
 }

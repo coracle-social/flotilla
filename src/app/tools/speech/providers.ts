@@ -1,4 +1,6 @@
-import type {SpeechProvider} from "@lib/speech/provider"
+import {without} from "@welshman/lib"
+import {getReadyProviders, serves} from "@lib/speech/provider"
+import type {SpeechProvider, SpeechTask} from "@lib/speech/provider"
 import {makeServerProvider} from "@lib/speech/server"
 import {localProvider} from "@lib/speech/local"
 import {ENABLE_LOCAL_STT} from "@app/core/env"
@@ -10,3 +12,12 @@ const server = makeServerProvider(() => getSpeechServer(userSpeechService.get())
 export const speechProviders: SpeechProvider[] = ENABLE_LOCAL_STT
   ? [localProvider, server]
   : [server]
+
+export const isSpeechReady = async (task: SpeechTask, exclude: SpeechProvider[] = []) => {
+  const providers = await getReadyProviders(
+    task,
+    without(exclude, speechProviders).filter(serves(task)),
+  )
+
+  return providers.length > 0
+}

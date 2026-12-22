@@ -21,6 +21,7 @@
     stopDictation,
     transcribeDictation,
   } from "@app/tools/speech/dictation"
+  import {isSpeechReady} from "@app/tools/speech/providers"
   import {getSpeechServiceName, userSpeechService} from "@app/tools/speech/service"
   import {trackSubmit} from "@app/components/flows/submit"
   import {prepareSpeech} from "@app/components/flows/speech"
@@ -33,12 +34,12 @@
   const {key, onVoiceNote}: Props = $props()
 
   const dictation = deriveDictation(key)
-  const started = Date.now()
+  const initial = get(dictation)
+  // Kept once recording stops, so the recorder stays as it was while it closes.
+  const track = initial?.status === "recording" ? initial.recorder.track : undefined
 
   const error = $derived($dictation?.status === "failed" ? $dictation.error : undefined)
-  const audio = $derived(
-    $dictation && $dictation.status !== "recording" ? $dictation.audio : undefined,
-  )
+  const audio = $derived($dictation?.status === "failed" ? $dictation.audio : undefined)
   const source = $derived(audio ? URL.createObjectURL(audio) : undefined)
   const isTranscribing = $derived($dictation?.status === "transcribing")
 
@@ -50,17 +51,20 @@
           ? `${getSpeechServiceName($userSpeechService)} turned down your key: ${error.message}`
           : undefined
 
-      await stopDictation(key)
+      const exclude = $dictation?.declinedBy
+      const recorder = $dictation?.status === "recording" ? $dictation.recorder : undefined
+      const isReady = await isSpeechReady("transcribe", exclude)
 
-      const providers = await prepareSpeech({
-        task: "transcribe",
-        exclude: $dictation?.declinedBy,
-        notice,
-        nested: true,
-      })
+      // Setting up takes long enough that the user comes back to finish the recording, not to a transcript of it.
+      recorder?.pause()
 
-      if (providers) {
+      const providers = await prepareSpeech({task: "transcribe", exclude, notice, nested: true})
+
+      if (providers && (isReady || !recorder)) {
+        await stopDictation(key)
         transcribeDictation(key, providers)
+      } else {
+        recorder?.resume()
       }
     },
   )
@@ -99,7 +103,9 @@
 
   onMount(() => {
     const timer = setInterval(() => {
-      elapsed = (Date.now() - started) / 1000
+      if ($dictation?.status === "recording" && !$preparing) {
+        elapsed += 0.25
+      }
     }, 250)
 
     return () => clearInterval(timer)
@@ -120,12 +126,12 @@
     <ModalHeader>
       <ModalTitle>Record a message</ModalTitle>
     </ModalHeader>
-    {#if $dictation?.status === "recording"}
-      <div class="py-2">
-        <MicLevelMeter track={$dictation.recorder.track} hint={formatDuration(elapsed)} />
-      </div>
-    {:else if source}
+    {#if source}
       <audio controls src={source} preload="metadata" class="w-full"></audio>
+    {:else}
+      <div class="py-2">
+        <MicLevelMeter {track} hint={formatDuration(elapsed)} />
+      </div>
     {/if}
     {#if error instanceof KeyRejected}
       <p class="text-error">

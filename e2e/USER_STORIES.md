@@ -1439,8 +1439,9 @@ Acceptance:
 - The dictation button opens a recording dialog, which records from the moment
   it opens and shows the microphone level while it runs.
 - Asking for a transcript with no provider set up offers to download the dictation model, and "Use an online service instead" opens the speech service prompt that reading a message out loud uses. Recording and sending a voice note asks for nothing.
-- Both prompts sit over the dialog, and choosing an online service swaps the offer for its prompt. Leaving that prompt returns to the dialog, with the recording still waiting.
+- Both prompts sit over the dialog, and choosing an online service swaps the offer for its prompt. The recording pauses while they are open. Leaving them, or finishing the setup, returns to the dialog still recording, so the user records what they meant to say and asks for the transcript again.
 - The speech service prompt says that recordings go to the service, and saving it counts as agreeing to that, so the transcript follows without another warning.
+- While a transcription is out the dialog keeps showing the recorder, and it closes once the transcript is in the composer. Only a failed transcription shows a player.
 - The dialog stays open while a transcription is out, with the button that asked
   for it busy, rather than handing the wait to the composer.
 - A transcription that fails or comes back empty says so in that dialog, which
