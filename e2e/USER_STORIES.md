@@ -1915,6 +1915,14 @@ Acceptance:
 - His profile then says "You have muted this person." where his notes were.
 - Removing his badge and saving makes his notes display normally again.
 
+### US-220 — Mute on one device, muted on all
+
+As alice, I want a mute I make on one device to apply on my others while they're open, so that I don't see the person again before I restart the app.
+
+Acceptance:
+
+- With bob's profile open on two devices, muting him on one says he is muted on the other without a reload.
+
 ### US-170 — Mute words in what the network shows
 
 As alice, I want to mute words, so that public posts about things I don't want

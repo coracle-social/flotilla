@@ -111,6 +111,38 @@ const syncUserLists = () => {
   })
 }
 
+// What the user publishes from another device arrives while the app runs, rather than at its next start.
+const syncUserEvents = () => {
+  const $pubkey = app.get().user?.pubkey
+
+  if ($pubkey) {
+    let controller = new AbortController()
+
+    const unsubscribe = userRelayList.subscribe(async () => {
+      controller.abort()
+      controller = new AbortController()
+
+      const {signal} = controller
+      const scenario = await router.get().resolve([outbox($pubkey)])
+
+      if (!signal.aborted) {
+        network.get().request({
+          signal,
+          relays: scenario.getUrls(),
+          filters: [{authors: [$pubkey], limit: 0}],
+        })
+      }
+    })
+
+    return () => {
+      controller.abort()
+      unsubscribe()
+    }
+  }
+
+  return noop
+}
+
 const syncFollowNetwork = async ($followList: Maybe<FollowListReader>) => {
   const authors = $followList?.pubkeys() ?? []
 
@@ -136,6 +168,7 @@ const syncSearchRelayInfo = () =>
 
 export const registerUser = () => {
   registerSync(syncUserLists)
+  registerSync(syncUserEvents)
   registerSync(syncSearchRelayInfo)
   registerSync(() => userFollowList.subscribe(syncFollowNetwork))
 }

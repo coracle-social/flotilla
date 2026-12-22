@@ -484,6 +484,35 @@ test("US-082 mute an account", async ({seed, as}) => {
   await expect(pageContent(page).getByText("The gulls have taken the mainsail")).toBeVisible()
 })
 
+test("US-220 a mute from another device applies without a reload", async ({seed, as}) => {
+  await seed(({relay, user, at}) => {
+    const space = relay("space")
+
+    space.room("general", {name: "General"})
+    space.join(user.alice, "general")
+    space.join(user.bob, "general")
+    space.profile(user.bob, {name: "Bob Barnacle"})
+    space.relayList(user.alice)
+    space.relayList(user.bob)
+
+    space.event(
+      user.bob,
+      makeEvent(NOTE, {content: "Salt on the rigging this morning", created_at: at(1, HOUR)}),
+    )
+  })
+
+  const phone = await as(users.alice, profilePath(users.bob.pubkey))
+  const laptop = await as(users.alice, profilePath(users.bob.pubkey), {context: DESKTOP})
+
+  await expect(pageContent(phone).getByText("Salt on the rigging this morning")).toBeVisible()
+
+  await pageContent(laptop).getByRole("button", {name: "Profile actions"}).click()
+  await laptop.getByRole("button", {name: "Mute User"}).click()
+
+  await expect(toast(laptop)).toContainText("You have muted this person.")
+  await expect(pageContent(phone).getByText("You have muted this person.")).toBeVisible()
+})
+
 test("US-079 read a person's notes", async ({seed, as}) => {
   let carolNote!: Seeded
   let pinned!: Seeded
