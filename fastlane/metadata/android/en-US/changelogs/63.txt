@@ -1,0 +1,5 @@
+* Call people from direct messages, with voice and video calls
+* New composer that suggests people, rooms, commands and topics, and edit articles with a markdown toolbar
+* Dictate messages and have them read out loud, on the device or through a speech service you choose
+* Redesign notifications around All, Mentions, Badges only and Off, set for each space and room
+* Mute words and DM conversations, and choose which conversations leave Requests

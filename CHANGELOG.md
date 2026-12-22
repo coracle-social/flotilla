@@ -1,5 +1,21 @@
 # Changelog
 
+# 1.17.0
+
+* Call people from direct messages, with voice and video calls
+* New composer that suggests people, rooms, commands and topics, and edit articles with a markdown toolbar
+* Dictate messages and have them read out loud, on the device or through a speech service you choose
+* Redesign notifications around All, Mentions, Badges only and Off, set for each space and room
+* Mute words and DM conversations, and choose which conversations leave Requests
+* Choose your mic and camera before joining a call, react with emoji, and see who's talking
+* Show ongoing voice chats on Home, and label each space by how membership works
+* Sync mutes, follows and settings between your devices while the app is open
+* Find spaces through relay monitors and the room lists of people you follow
+* Play voice notes at once, and upload to your own media server when a space's refuses
+* Edit your articles, and read them on a tidier page
+* Start faster, and show Home's activity from the cache after a reload
+* Fix notification prompts and room image edits that cleared a room's settings
+
 # 1.16.0
 
 * Show the notes your follows liked, reposted or zapped in the network feed
